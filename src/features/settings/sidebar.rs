@@ -19,8 +19,8 @@ use crate::{
     },
 };
 
-const DOCS_URL: &str = "https://github.com/BohdanKrakoviatskyi/Resonance/blob/main/README.md";
-const SUPPORT_URL: &str = "https://github.com/BohdanKrakoviatskyi/Resonance/issues";
+const DOCS_URL: &str = "https://github.com/obsoletehq/resonance/blob/main/README.md";
+const SUPPORT_URL: &str = "https://github.com/obsoletehq/resonance/issues";
 
 /// What the sidebar draws and reports.
 pub struct Sidebar {

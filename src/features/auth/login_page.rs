@@ -21,8 +21,8 @@ use crate::{
     ui::Button,
 };
 
-const TERMS_URL: &str = "https://github.com/BohdanKrakoviatskyi/Resonance/blob/main/LICENSE";
-const PRIVACY_URL: &str = "https://github.com/BohdanKrakoviatskyi/Resonance";
+const TERMS_URL: &str = "https://github.com/obsoletehq/resonance/blob/main/LICENSE";
+const PRIVACY_URL: &str = "https://github.com/obsoletehq/resonance";
 /// Below Tailwind's `md` the brand panel is hidden.
 const BRAND_PANEL_FROM: f32 = 768.;
 

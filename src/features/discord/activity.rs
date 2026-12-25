@@ -10,7 +10,7 @@ use crate::{
     },
 };
 
-const DOWNLOAD_URL: &str = "https://github.com/BohdanKrakoviatskyi/Resonance/releases/latest";
+const DOWNLOAD_URL: &str = "https://github.com/obsoletehq/resonance/releases/latest";
 const MAX_TEXT: usize = 128;
 const MAX_IMAGE_URL: usize = 256;
 

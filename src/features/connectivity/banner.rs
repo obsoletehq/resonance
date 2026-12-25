@@ -13,7 +13,7 @@ use crate::{
     ui::{self, Dialog, DialogActions, DialogButton, ToastOptions, ToastVariant},
 };
 
-const ISSUES_URL: &str = "https://github.com/BohdanKrakoviatskyi/Resonance/issues";
+const ISSUES_URL: &str = "https://github.com/obsoletehq/resonance/issues";
 const TOAST_ID: &str = "connection-status";
 
 fn copy(issue: ConnectionIssue) -> (&'static str, &'static str) {

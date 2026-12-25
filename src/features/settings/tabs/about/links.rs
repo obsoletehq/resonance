@@ -10,12 +10,12 @@ use crate::{
 const LINKS: [(&str, &str, &str); 2] = [
     (
         "settings.about.github",
-        "https://github.com/BohdanKrakoviatskyi/Resonance",
+        "https://github.com/obsoletehq/resonance",
         "icons/mingcute/github-fill.svg",
     ),
     (
         "settings.about.report_issue",
-        "https://github.com/BohdanKrakoviatskyi/Resonance/issues",
+        "https://github.com/obsoletehq/resonance/issues",
         "icons/mingcute/flag1-line.svg",
     ),
 ];

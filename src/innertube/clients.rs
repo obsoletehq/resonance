@@ -18,7 +18,7 @@ use crate::storage::data_dir;
 const BUNDLED: &str = include_str!("clients.json");
 /// A new client version reaches installed apps from here, without a release.
 const REMOTE_URL: &str =
-    "https://raw.githubusercontent.com/BohdanKrakoviatskyi/Resonance/main/src-tauri/clients.json";
+    "https://raw.githubusercontent.com/obsoletehq/resonance/main/src/innertube/clients.json";
 const REMOTE_MAX_AGE_SECS: u64 = 12 * 3600;
 const REMOTE_TIMEOUT: Duration = Duration::from_secs(5);
 const GATE_TTL: Duration = Duration::from_secs(10 * 60);
