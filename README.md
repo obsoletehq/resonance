@@ -3,6 +3,7 @@
 A native desktop music player for YouTube Music, SoundCloud and local files, written in Rust with [GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui).
 
 <img width="1312" height="892" alt="image" src="https://github.com/user-attachments/assets/022019ad-c3cb-46a6-bee7-964b739b8f9b" />
+<img width="1344" height="336" alt="obsolete-banner2" src="https://github.com/user-attachments/assets/71f7e079-05a7-42c2-8f8a-ecf912da3dd7" />
 
 ## Features
 
