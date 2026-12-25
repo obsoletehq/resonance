@@ -1,7 +1,6 @@
 //! Updates from the GitHub releases of this repository.
 //!
-//! The repository also holds Resonance on Tauri (`v*`) and its phone app (`mobile-v*`), so the
-//! releases of this player are told apart by their tag, `resonance-v<version>`. An update is one
+//! Releases of this player are told apart by their tag, `resonance-v<version>`. An update is one
 //! executable. It replaces the running one only when its minisign signature is good and names
 //! exactly that file, so neither another version nor the installer of another app can pass for it.
 
@@ -26,7 +25,7 @@ pub const VERSION: &str = match option_env!("RESONANCE_VERSION") {
     Some(version) => version,
     None => env!("CARGO_PKG_VERSION"),
 };
-const REPOSITORY: &str = "BohdanKrakoviatskyi/Resonance";
+const REPOSITORY: &str = "obsoletehq/resonance";
 const TAG_PREFIX: &str = "resonance-v";
 const LEGACY_TAG_PREFIX: &str = "liner-v";
 /// The other half is the `TAURI_SIGNING_PRIVATE_KEY` secret of the repository, which signs the
