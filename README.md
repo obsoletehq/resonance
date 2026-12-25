@@ -70,6 +70,10 @@ scripts/        # macOS bundle, test and walkthrough helpers
 docs/           # porting notes and API/design documentation
 ```
 
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, branch naming, commit format and the checks to run before opening a pull request.
+
 ## License
 
 Resonance is free software, licensed under the [GNU General Public License v3.0](LICENSE).
