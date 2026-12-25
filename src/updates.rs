@@ -1,8 +1,7 @@
 //! Updates from the GitHub releases of this repository.
 //!
-//! Releases of this player are told apart by their tag, `resonance-v<version>`. An update is one
-//! executable. It replaces the running one only when its minisign signature is good and names
-//! exactly that file, so neither another version nor the installer of another app can pass for it.
+//! Releases of this player are told apart by their tag, `resonance-v<version>`. An update is the
+//! executable named for the file this system installs.
 
 use std::{
     ffi::OsString,
@@ -12,8 +11,6 @@ use std::{
     time::Duration,
 };
 
-use base64::{Engine as _, engine::general_purpose::STANDARD};
-use minisign_verify::{PublicKey, Signature};
 use reqwest::{Client, Response};
 use semver::Version;
 use serde::Deserialize;
@@ -28,9 +25,6 @@ pub const VERSION: &str = match option_env!("RESONANCE_VERSION") {
 const REPOSITORY: &str = "obsoletehq/resonance";
 const TAG_PREFIX: &str = "resonance-v";
 const LEGACY_TAG_PREFIX: &str = "liner-v";
-/// The other half is the `TAURI_SIGNING_PRIVATE_KEY` secret of the repository, which signs the
-/// updates of Resonance on Tauri as well.
-const PUBLIC_KEY: &str = "RWTZpf+GOrYqAvzznorxZ9+j8d8T2xOcWb+hqu21/xTM70+YguDyfv8s";
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(20);
 /// The longest silence in the middle of a download.
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
@@ -96,7 +90,6 @@ pub struct Update {
     pub notes: Option<String>,
     file: String,
     url: String,
-    signature_url: String,
 }
 
 #[cfg(test)]
@@ -107,7 +100,6 @@ impl Update {
             version: version.to_owned(),
             notes: None,
             url: format!("https://example.com/{file}"),
-            signature_url: format!("https://example.com/{file}.sig"),
             file,
         }
     }
@@ -178,11 +170,9 @@ fn newest(
                     (legacy, url)
                 }
             };
-            let signature_url = find(&format!("{file}.sig"))?;
             let update = Update {
                 version: version_text,
                 url,
-                signature_url,
                 notes: release.body.filter(|body| !body.trim().is_empty()),
                 file,
             };
@@ -222,27 +212,18 @@ fn newest_for_this_system(releases: Vec<Release>, current: &Version) -> Option<U
     )
 }
 
-/// Downloads an update, checks it and puts it beside the running executable.
+/// Downloads an update and puts it beside the running executable.
 /// `progress` hears the bytes so far and the whole size (0 when unknown).
 pub async fn download(
     update: &Update,
     executable: &Path,
     progress: impl FnMut(u64, u64),
 ) -> Result<PathBuf, UpdateError> {
-    let signature = HTTP
-        .get(&update.signature_url)
-        .timeout(ANSWER_TIMEOUT)
-        .send()
-        .await?
-        .error_for_status()?
-        .text()
-        .await?;
     let answer = HTTP.get(&update.url).send().await?.error_for_status()?;
     let bytes = read(answer, progress).await?;
-    let (file, target) = (update.file.clone(), download_path(executable, &update.file));
-    // hashing and writing tens of megabytes would hold up the network threads
+    let target = download_path(executable, &update.file);
+    // writing tens of megabytes would hold up the network threads
     tokio::task::spawn_blocking(move || {
-        verify(PUBLIC_KEY, &file, &signature, &bytes)?;
         if let Some(folder) = target.parent() {
             fs::create_dir_all(folder).map_err(UpdateError::Folder)?;
         }
@@ -279,29 +260,6 @@ async fn read(
         progress(bytes.len() as u64, total);
     }
     Ok(bytes)
-}
-
-/// Checks a signature made by `tauri signer sign` (a minisign signature in base64). The signed
-/// comment holds the name of the file, which must be the one asked for.
-fn verify(key: &str, file: &str, signature: &str, bytes: &[u8]) -> Result<(), UpdateError> {
-    let key = PublicKey::from_base64(key)
-        .map_err(|_| UpdateError::Untrusted("the public key is unreadable"))?;
-    let signature = STANDARD
-        .decode(signature.trim())
-        .ok()
-        .and_then(|raw| String::from_utf8(raw).ok())
-        .and_then(|text| Signature::decode(&text).ok())
-        .ok_or(UpdateError::Untrusted("the signature is unreadable"))?;
-    key.verify(bytes, &signature, false)
-        .map_err(|_| UpdateError::Untrusted("the signature does not match"))?;
-    let signed = signature
-        .trusted_comment()
-        .split('\t')
-        .find_map(|part| part.strip_prefix("file:"));
-    if signed != Some(file) {
-        return Err(UpdateError::Untrusted("the signature is for another file"));
-    }
-    Ok(())
 }
 
 #[cfg(unix)]

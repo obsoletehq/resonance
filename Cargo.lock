@@ -4219,12 +4219,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
 
 [[package]]
-name = "minisign-verify"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "beec7eed7f5c4e28fcd0d431e33deda1cc005573e05cf652d00039e7a8877075"
-
-[[package]]
 name = "miniz_oxide"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6028,7 +6022,6 @@ name = "resonance-gpui"
 version = "2.0.1"
 dependencies = [
  "anyhow",
- "base64 0.22.1",
  "bytes",
  "chrono",
  "cpal",
@@ -6044,7 +6037,6 @@ dependencies = [
  "image",
  "log",
  "m3u8-rs",
- "minisign-verify",
  "opus-pure",
  "parking_lot",
  "qrcode",
