@@ -19,9 +19,9 @@ use reqwest::{Client, Response};
 use semver::Version;
 use serde::Deserialize;
 
-/// The release this build came from: the workflow stamps preview builds with the tag's version, so
-/// a preview compares itself with the one after it. A build from the source tree has only the
-/// package version.
+/// The release this build came from: the workflow stamps a release with its version, so an
+/// installed copy compares itself with the one after it. A build from the source tree has only
+/// the package version.
 pub const VERSION: &str = match option_env!("RESONANCE_VERSION") {
     Some(version) => version,
     None => env!("CARGO_PKG_VERSION"),

@@ -1,18 +1,15 @@
-# The GPUI player (branch v2).
+# The GPUI player.
 #
 # - Manual runs only.
 # - A run tests the app on Linux, builds Windows, Linux and Apple Silicon macOS, and publishes a
-#   signed preview release.
-#
-# The release is a prerelease on purpose: Resonance on Tauri takes its own updates from the
-# "latest" release of this repository, and a prerelease never becomes the latest one.
-name: Resonance preview release
+#   signed release.
+name: Resonance release
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Preview version, e.g. 2.0.1-preview.1 (default: package version + preview run number)"
+        description: "Release version, e.g. 2.0.1 (default: the version in Cargo.toml)"
         required: false
         type: string
 
@@ -32,7 +29,6 @@ jobs:
     timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
-      preview_version: ${{ steps.version.outputs.preview_version }}
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v5
@@ -44,17 +40,12 @@ jobs:
         env:
           VERSION_INPUT: ${{ inputs.version }}
         run: |
-          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-          preview="${VERSION_INPUT}"
-          if [ -z "$preview" ]; then
-            preview="${version}-preview.${GITHUB_RUN_NUMBER}"
-            if [ "${GITHUB_RUN_ATTEMPT}" != "1" ]; then
-              preview="${preview}.${GITHUB_RUN_ATTEMPT}"
-            fi
+          version="${VERSION_INPUT}"
+          if [ -z "$version" ]; then
+            version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "preview_version=$preview" >> "$GITHUB_OUTPUT"
-          echo "tag=resonance-v$preview" >> "$GITHUB_OUTPUT"
+          echo "tag=resonance-v$version" >> "$GITHUB_OUTPUT"
 
   build:
     needs: plan
@@ -73,9 +64,9 @@ jobs:
       run:
         shell: bash
     env:
-      VERSION: ${{ needs.plan.outputs.preview_version }}
-      # the build knows which release it is, so a preview compares itself with the next preview
-      RESONANCE_VERSION: ${{ needs.plan.outputs.preview_version }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      # the build knows which release it is, so an installed copy compares itself with the next one
+      RESONANCE_VERSION: ${{ needs.plan.outputs.version }}
       MACOSX_DEPLOYMENT_TARGET: "12.0"
     steps:
       - uses: actions/checkout@v5
@@ -119,7 +110,7 @@ jobs:
       - run: rustup toolchain install
       - uses: swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.ref == 'refs/heads/v2' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # the tests need the same libraries as the build, and the same release artifacts, so they
       # run beside it rather than in a job of their own that compiles the tree a second time
       - name: Test
@@ -222,8 +213,8 @@ jobs:
         run: |
           (cd out && sha256sum -- *.exe *.dmg *.AppImage > SHA256SUMS)
           gh release create "${{ needs.plan.outputs.tag }}" \
-            --target "$GITHUB_SHA" --prerelease --generate-notes \
-            --title "Resonance v${{ needs.plan.outputs.preview_version }}"
+            --target "$GITHUB_SHA" --generate-notes \
+            --title "Resonance v${{ needs.plan.outputs.version }}"
           # the three files add up to 100 MB and one connection to the upload host was good for
           # ~340 kB/s, so they go up at the same time instead of one after another
           status=0
