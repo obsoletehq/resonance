@@ -14,6 +14,7 @@ mod window_controls;
 
 #[allow(unused_imports)]
 pub use backdrop::PageBackdropLayer;
+pub(crate) use window_controls::uses_native_controls;
 pub use frame::AppFrame;
 #[allow(unused_imports)]
 pub use right_drawer::RightDrawer;
