@@ -13,7 +13,7 @@ use super::{
 use crate::{
     i18n::t,
     router::Router,
-    theme::{ActiveTheme as _, radius},
+    theme::{ActiveTheme as _, layout, radius},
     ui::{TOOLTIP_DELAY, tooltip},
 };
 
@@ -77,7 +77,7 @@ impl Render for Header {
             .flex_none()
             .items_center()
             .gap(px(8.))
-            .ml(px(8.))
+            .ml(px(layout::HISTORY_INSET))
             .child(
                 arrow(
                     "history-back",

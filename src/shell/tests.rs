@@ -122,7 +122,8 @@ fn snapshot_shell_dark() {
         &mut shot,
         PlatformInput::MouseDown(MouseDownEvent {
             button: MouseButton::Right,
-            position: point(px(33.), px(409.)),
+            // the playlist sits higher on macOS, where the sidebar logo is hidden
+            position: point(px(33.), px(if cfg!(target_os = "macos") { 390. } else { 409. })),
             modifiers: Modifiers::default(),
             click_count: 1,
             first_mouse: false,

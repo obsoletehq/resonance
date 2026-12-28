@@ -17,7 +17,7 @@ use crate::{
         YoutubeLibrary,
         profile::Identity,
     },
-    theme::{self, ActiveTheme as _, radius},
+    theme::{self, ActiveTheme as _, layout, radius},
     ui::{TOOLTIP_DELAY, UserAvatar, brand_mark, tooltip_box},
 };
 
@@ -120,16 +120,19 @@ impl Sidebar {
             .flex_col()
             .items_center()
             .gap(px(8.))
-            .pt(px(11.))
+            .pt(px(layout::SIDEBAR_NAV_TOP))
             .pb(px(14.))
-            .child(
-                div()
-                    .id("sidebar-logo")
-                    .mb(px(9.))
-                    .cursor_pointer()
-                    .on_click(|_, _, cx| navigate(Route::Home, cx))
-                    .child(brand_mark(accent).w(px(33.4)).h(px(23.2))),
-            )
+            // macOS has native traffic lights here instead of the brand mark.
+            .when(!cfg!(target_os = "macos"), |nav| {
+                nav.child(
+                    div()
+                        .id("sidebar-logo")
+                        .mb(px(9.))
+                        .cursor_pointer()
+                        .on_click(|_, _, cx| navigate(Route::Home, cx))
+                        .child(brand_mark(accent).w(px(33.4)).h(px(23.2))),
+                )
+            })
             .child(
                 nav_button(
                     "nav-home",

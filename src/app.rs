@@ -12,7 +12,7 @@ use crate::{
     router::Router,
     shell::AppFrame,
     state, storage,
-    theme::{ActiveTheme as _, Theme, font, radius},
+    theme::{ActiveTheme as _, Theme, font, layout, radius},
     window_state,
 };
 
@@ -98,9 +98,20 @@ fn open_main_window(cx: &mut App) {
         titlebar: Some(TitlebarOptions {
             title: Some("Resonance".into()),
             appears_transparent: true,
-            // the shell draws its own window controls; keep the native ones out of sight
-            traffic_light_position: Some(gpui::point(px(-100.), px(-100.))),
+            traffic_light_position: Some(if cfg!(target_os = "macos") {
+                // macOS uses the native controls in the top-left of the shell.
+                gpui::point(
+                    px(layout::MAC_TRAFFIC_LIGHTS.0),
+                    px(layout::MAC_TRAFFIC_LIGHTS.1),
+                )
+            } else {
+                // elsewhere the shell draws its own window controls
+                gpui::point(px(-100.), px(-100.))
+            }),
         }),
+        // The top strip is drawn by the shell on macOS: drag areas move the window themselves,
+        // so AppKit must not treat the header as a system titlebar and swallow its clicks.
+        app_owns_titlebar_drag: cfg!(target_os = "macos"),
         // Wayland groups a window with its .desktop entry by app id.
         #[cfg(target_os = "linux")]
         app_id: Some("resonance".into()),

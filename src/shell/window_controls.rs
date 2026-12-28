@@ -62,9 +62,9 @@ fn glyph(kind: Glyph, color: Hsla) -> impl IntoElement + use<> {
     })
 }
 
-/// In macOS fullscreen the system draws its own controls.
-pub fn uses_native_controls(window: &Window) -> bool {
-    cfg!(target_os = "macos") && window.is_fullscreen()
+/// macOS always uses its native traffic lights; elsewhere the shell draws its own controls.
+pub fn uses_native_controls(_window: &Window) -> bool {
+    cfg!(target_os = "macos")
 }
 
 /// On Windows the system itself moves, sizes and closes the window from the areas marked for it:
