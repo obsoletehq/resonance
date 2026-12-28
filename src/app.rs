@@ -34,7 +34,7 @@ fn bind_quit(cx: &mut App) {
 }
 
 /// The Dock icon was clicked, or the app was opened again: the window comes back.
-fn show_main_window(cx: &mut App) {
+pub(crate) fn show_main_window(cx: &mut App) {
     let main = cx
         .windows()
         .into_iter()
@@ -71,6 +71,7 @@ pub fn run() -> anyhow::Result<()> {
         crate::ui::init_text_input(cx);
         crate::ui::init_toasts(cx);
         crate::player::Player::init(cx);
+        crate::platform::init(cx);
         crate::bridge::init(cx);
         features::shortcuts::init(cx);
         features::overlay::init(cx);
@@ -145,6 +146,7 @@ struct Root {
 
 impl Root {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        crate::platform::attach_window(window, cx);
         let appearance = cx.observe_window_appearance(window, |_, window, cx| {
             state::apply_theme(window.appearance(), cx);
         });
