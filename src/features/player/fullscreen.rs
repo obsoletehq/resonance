@@ -383,7 +383,7 @@ fn close(cx: &mut App) {
     Player::global(cx).update(cx, |player, cx| player.set_fullscreen(false, cx));
 }
 
-/// `FullscreenFrameGlass`: a dim 6px frame whose bottom corners curve inward.
+/// `FullscreenFrameGlass`: a dim 6px frame whose corners curve inward.
 fn frame_glass() -> impl IntoElement {
     canvas(
         |_, _, _| (),
@@ -393,9 +393,9 @@ fn frame_glass() -> impl IntoElement {
             let color = black(0.35);
             let (edge, corner) = (px(6.), px(18.));
             for (x, y, width, height) in [
-                (px(0.), px(0.), w, edge),
-                (px(0.), edge, edge, h - edge - corner),
-                (w - edge, edge, edge, h - edge - corner),
+                (corner, px(0.), w - corner * 2., edge),
+                (px(0.), corner, edge, h - corner * 2.),
+                (w - edge, corner, edge, h - corner * 2.),
                 (corner, h - edge, w - corner * 2., edge),
             ] {
                 window.paint_quad(fill(Bounds::new(at(x, y), size(width, height)), color));
@@ -409,6 +409,17 @@ fn frame_glass() -> impl IntoElement {
                 path.arc_to(radii, px(0.), false, mirrored, at(x(18.), h - edge));
                 path.line_to(at(x(18.), h));
                 path.line_to(at(x(0.), h));
+                path.close();
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, color);
+                }
+                // The top corners stay rounded when the notches fade out.
+                let mut path = PathBuilder::fill();
+                path.move_to(at(x(0.), corner));
+                path.line_to(at(x(6.), corner));
+                path.arc_to(radii, px(0.), false, !mirrored, at(x(18.), edge));
+                path.line_to(at(x(18.), px(0.)));
+                path.line_to(at(x(0.), px(0.)));
                 path.close();
                 if let Ok(path) = path.build() {
                     window.paint_path(path, color);
