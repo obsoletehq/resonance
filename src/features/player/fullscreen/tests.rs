@@ -129,6 +129,19 @@ fn snapshot_fullscreen_missing() {
 
 #[test]
 #[ignore = "draws pictures"]
+fn snapshot_fullscreen_idle() {
+    let song = track("snapshot-idle");
+    restore(&song, 61_000);
+    let mut shot = open(1200., 780., ThemeMode::Dark);
+    // past IDLE, then let the chrome fade finish before the picture is taken
+    shot.settle(Duration::from_millis(6_000));
+    shot.save("fullscreen-idle-start");
+    shot.settle(Duration::from_millis(800));
+    println!("{}", shot.save("fullscreen-idle").display());
+}
+
+#[test]
+#[ignore = "draws pictures"]
 fn snapshot_stats_and_report() {
     use crate::{features::lyrics::ReportLyricsDialog, features::player::StatsModal};
     let song = track("snapshot-stats");

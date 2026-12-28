@@ -15,7 +15,7 @@ use crate::{
     router::Router,
     runtime,
     state::{Modals, MotionPrefs, MusicService, SearchHistory, Services},
-    theme::{self, ActiveTheme as _, radius},
+    theme::{self, ActiveTheme as _, layout, radius},
     ui::{Spinner, TextInput, TextInputEvent},
     util::ease,
 };
@@ -32,8 +32,14 @@ const BAR_WIDTH: f32 = 660.;
 const ISLAND_TOP: f32 = BAR_TOP + BAR_HEIGHT + 8.;
 const RESULTS_HEIGHT: f32 = 500.;
 const HISTORY_HEIGHT: f32 = 480.;
+/// Top of the sidebar Search button, relative to the window.
+const SEARCH_BUTTON_TOP: f32 = if cfg!(target_os = "macos") {
+    layout::WINDOW_PADDING_F32 + layout::SIDEBAR_NAV_TOP + 36. + 8.
+} else {
+    104.
+};
 /// The sidebar button the popup grows out of: x, y, width, height.
-const BUTTON: [f32; 4] = [12., 104., 44., 36.];
+const BUTTON: [f32; 4] = [12., SEARCH_BUTTON_TOP, 44., 36.];
 
 /// The search popup over the window, open while `Modals::search_open`.
 pub struct SearchPanel {

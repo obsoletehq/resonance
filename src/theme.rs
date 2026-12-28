@@ -192,11 +192,26 @@ pub mod font {
 /// Shell metrics from `AppFrame.tsx`.
 pub mod layout {
     use super::{Pixels, px};
-    pub const WINDOW_PADDING: Pixels = px(6.);
+    pub const WINDOW_PADDING: Pixels = px(WINDOW_PADDING_F32);
+    pub const WINDOW_PADDING_F32: f32 = 6.;
     pub const SIDEBAR: Pixels = px(56.);
     pub const HEADER: Pixels = px(28.);
     pub const RIGHT_DRAWER: Pixels = px(440.);
     pub const PAGE_RADIUS: Pixels = px(14.);
+    /// Top-left of the native macOS traffic-light close button, in window coordinates.
+    pub const MAC_TRAFFIC_LIGHTS: (f32, f32) = (14., 13.);
+    /// Bottom of the native macOS titlebar container around the traffic lights.
+    pub const MAC_TITLEBAR_CLEARANCE: Pixels = px(MAC_TRAFFIC_LIGHTS.1 * 2. + 14.);
+    /// Space above the sidebar navigation stack, inside the sidebar column.
+    pub const SIDEBAR_NAV_TOP: f32 = if cfg!(target_os = "macos") { 32. } else { 11. };
+    /// Left inset of the history arrows inside the header.
+    pub const HISTORY_INSET: f32 = if cfg!(target_os = "macos") { 22. } else { 8. };
+    /// Height of the drag strip at the top of the sidebar column.
+    pub const SIDEBAR_DRAG: Pixels = if cfg!(target_os = "macos") {
+        px(38.)
+    } else {
+        px(16.)
+    };
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

@@ -93,6 +93,9 @@ pub struct AppFrame {
     focus: FocusHandle,
     playing: Playing,
     fullscreen: Slide,
+    /// Whether the macOS titlebar and traffic lights are currently hidden under the player.
+    #[cfg(target_os = "macos")]
+    native_titlebar_hidden: bool,
     search_was_open: bool,
     pub(super) import_card: ImportCard,
     _subscriptions: Vec<Subscription>,
@@ -133,6 +136,8 @@ impl AppFrame {
             focus,
             playing: playing(cx),
             fullscreen: Slide::default(),
+            #[cfg(target_os = "macos")]
+            native_titlebar_hidden: false,
             search_was_open: false,
             import_card: ImportCard::default(),
             _subscriptions: subscriptions,
@@ -326,6 +331,20 @@ impl Render for AppFrame {
         let login = *Router::global(cx).read(cx).current() == Route::Login;
         let fullscreen = self.playing.fullscreen;
         let slide = self.fullscreen.advance(fullscreen, window);
+        // The fullscreen player covers the window, so the native titlebar must not sit above it.
+        // While it slides away, bring the titlebar back as soon as the overlay's top edge clears
+        // the traffic-light strip, instead of waiting for the whole slide to finish.
+        #[cfg(target_os = "macos")]
+        {
+            let overlay_top = viewport.height * (1. - slide);
+            let covered = fullscreen
+                || (slide > 0. && overlay_top < layout::MAC_TITLEBAR_CLEARANCE);
+            let hidden = !login && covered;
+            if hidden != self.native_titlebar_hidden {
+                window.set_native_titlebar_visibility(!hidden);
+                self.native_titlebar_hidden = hidden;
+            }
+        }
 
         let root = div()
             .id("app-frame")
@@ -374,7 +393,7 @@ impl Render for AppFrame {
                 .top_0()
                 .left_0()
                 .w(px(2. * GAP) + layout::SIDEBAR)
-                .h(px(16.));
+                .h(layout::SIDEBAR_DRAG);
             let row = div()
                 .flex()
                 .size_full()

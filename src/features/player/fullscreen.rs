@@ -12,7 +12,7 @@ use std::{
 
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, AppContext as _, Bounds, Context, Entity,
-    FontWeight, InteractiveElement as _, IntoElement, MouseMoveEvent, ParentElement as _,
+    FontWeight, Hsla, InteractiveElement as _, IntoElement, MouseMoveEvent, ParentElement as _,
     PathBuilder, Pixels, Render, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
     Window, canvas, div, fill, point, prelude::FluentBuilder as _, px, size, svg,
 };
@@ -22,6 +22,7 @@ use crate::{
     features::lyrics::{LyricsNotchControls, LyricsState, LyricsView, Phase},
     i18n::t,
     player::{Player, PlayerStatus, Repeat},
+    shell::uses_native_controls,
     state::Library,
     theme::{self, Colors, black, radius, white},
     ui::{Notch, NotchAlign, NotchTone, Spinner, sync_layer, use_layer},
@@ -383,41 +384,86 @@ fn close(cx: &mut App) {
     Player::global(cx).update(cx, |player, cx| player.set_fullscreen(false, cx));
 }
 
-/// `FullscreenFrameGlass`: a dim 6px frame whose bottom corners curve inward.
-fn frame_glass() -> impl IntoElement {
+/// One inner corner of the frame glass: the wedge between the 6px band and
+/// the content's 12px corner arc.
+fn paint_glass_corner(
+    bounds: Bounds<Pixels>,
+    mirrored: bool,
+    bottom: bool,
+    color: Hsla,
+    window: &mut Window,
+) {
+    let (w, h) = (bounds.size.width, bounds.size.height);
+    let at = |x: Pixels, y: Pixels| bounds.origin + point(x, y);
+    let (edge, corner) = (px(6.), px(18.));
+    let x = |x: f32| if mirrored { w - px(x) } else { px(x) };
+    let radii = point(px(12.), px(12.));
+    let mut path = PathBuilder::fill();
+    if bottom {
+        path.move_to(at(x(6.), h - edge));
+        path.line_to(at(x(6.), h - corner));
+        path.arc_to(radii, px(0.), false, mirrored, at(x(18.), h - edge));
+    } else {
+        path.move_to(at(x(6.), px(6.)));
+        path.line_to(at(x(18.), px(6.)));
+        path.arc_to(radii, px(0.), false, mirrored, at(x(6.), corner));
+    }
+    path.close();
+    if let Ok(path) = path.build() {
+        window.paint_path(path, color);
+    }
+}
+
+/// `FullscreenFrameGlass`: a dim 6px frame whose corners curve inward. The top
+/// right corner is left to the controls notch while it is on screen.
+fn frame_glass(round_top_right: bool) -> impl IntoElement {
     canvas(
         |_, _, _| (),
-        |bounds: Bounds<Pixels>, (), window, _| {
+        move |bounds: Bounds<Pixels>, (), window, _| {
             let (w, h) = (bounds.size.width, bounds.size.height);
             let at = |x: Pixels, y: Pixels| bounds.origin + point(x, y);
             let color = black(0.35);
-            let (edge, corner) = (px(6.), px(18.));
+            let edge = px(6.);
             for (x, y, width, height) in [
                 (px(0.), px(0.), w, edge),
-                (px(0.), edge, edge, h - edge - corner),
-                (w - edge, edge, edge, h - edge - corner),
-                (corner, h - edge, w - corner * 2., edge),
+                (px(0.), h - edge, w, edge),
+                (px(0.), edge, edge, h - edge * 2.),
+                (w - edge, edge, edge, h - edge * 2.),
             ] {
                 window.paint_quad(fill(Bounds::new(at(x, y), size(width, height)), color));
             }
-            let radii = point(px(12.), px(12.));
-            for mirrored in [false, true] {
-                let x = |x: f32| if mirrored { w - px(x) } else { px(x) };
-                let mut path = PathBuilder::fill();
-                path.move_to(at(x(0.), h - corner));
-                path.line_to(at(x(6.), h - corner));
-                path.arc_to(radii, px(0.), false, mirrored, at(x(18.), h - edge));
-                path.line_to(at(x(18.), h));
-                path.line_to(at(x(0.), h));
-                path.close();
-                if let Ok(path) = path.build() {
-                    window.paint_path(path, color);
-                }
+            paint_glass_corner(bounds, false, true, color, window);
+            paint_glass_corner(bounds, true, true, color, window);
+            if round_top_right {
+                paint_glass_corner(bounds, true, false, color, window);
             }
         },
     )
     .absolute()
     .inset_0()
+}
+
+/// The top left corner of the frame glass. It fades in under the close notch
+/// as the notch fades out, so the two glass layers never double up.
+fn frame_glass_top_left(visible: bool) -> impl IntoElement {
+    div()
+        .absolute()
+        .inset_0()
+        .child(
+            canvas(
+                |_, _, _| (),
+                |bounds: Bounds<Pixels>, (), window, _| {
+                    paint_glass_corner(bounds, false, false, black(0.35), window);
+                },
+            )
+            .absolute()
+            .inset_0(),
+        )
+        .with_animation(
+            ("fullscreen-frame-glass-top-left", usize::from(visible)),
+            Animation::new(CHROME_FADE),
+            move |this, t| this.opacity(if visible { 1. - t } else { t }),
+        )
 }
 
 impl Render for FullscreenPlayer {
@@ -470,6 +516,7 @@ impl Render for FullscreenPlayer {
             )
         });
         let notch = self.top_notch(cx);
+        let controls_notch = self.open && !uses_native_controls(window);
 
         div()
             .id("fullscreen-player")
@@ -486,7 +533,8 @@ impl Render for FullscreenPlayer {
             .child(div().absolute().inset_0().bg(Colors::dark().bg_primary))
             .child(div().absolute().inset_0().child(backdrop))
             .child(div().absolute().inset_0().bg(black(0.4)))
-            .child(frame_glass())
+            .child(frame_glass(!controls_notch))
+            .child(frame_glass_top_left(self.chrome))
             .child(
                 div()
                     .absolute()

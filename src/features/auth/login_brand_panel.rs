@@ -24,7 +24,11 @@ pub fn login_brand_panel(art: &Rc<RefCell<ArtCache>>, cx: &App) -> impl IntoElem
         .justify_between()
         .h_full()
         .overflow_hidden()
-        .p(px(28.))
+        .pl(px(28.))
+        .pr(px(28.))
+        .pb(px(28.))
+        // clear the native macOS traffic lights above the brand mark
+        .pt(px(if cfg!(target_os = "macos") { 48. } else { 28. }))
         .child(
             div()
                 .absolute()
