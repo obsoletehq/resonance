@@ -158,7 +158,7 @@ fn start(hwnd: Option<*mut std::ffi::c_void>, cx: &mut App) {
         return;
     }
 
-    let entity = cx.new(|cx| {
+    let entity = cx.new(|cx: &mut Context<DesktopMediaControls>| {
         let commands = cx.spawn(async move |_this, cx| {
             while let Some(command) = rx.next().await {
                 let _ = cx.update(|cx| match command {
@@ -200,7 +200,7 @@ fn start(hwnd: Option<*mut std::ffi::c_void>, cx: &mut App) {
             }),
         ];
 
-        let mut this = Self {
+        let mut this = DesktopMediaControls {
             controls,
             sent: Sent {
                 snapshot: None,
