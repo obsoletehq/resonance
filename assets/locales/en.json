@@ -900,6 +900,10 @@
         "title": "Sync library",
         "description": "Show playlists from your YouTube account in the library next to Resonance playlists."
       },
+      "sync_history": {
+        "title": "Sync listening history",
+        "description": "Report plays and watch time to YouTube Music so they appear in your listening history and yearly recaps."
+      },
       "sign_out_with_resonance": {
         "title": "Sign out with Resonance",
         "description": "Also sign out of YouTube when you sign out of your Resonance account."

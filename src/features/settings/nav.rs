@@ -320,6 +320,13 @@ const SETTING_ITEMS: &[(TabId, &[&str])] = &[
     (
         TabId::Youtube,
         &[
+            "settings.youtube.sync_history.title",
+            "settings.youtube.sync_history.description",
+        ],
+    ),
+    (
+        TabId::Youtube,
+        &[
             "settings.youtube.sign_out_with_resonance.title",
             "settings.youtube.sign_out_with_resonance.description",
         ],

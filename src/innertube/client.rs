@@ -186,6 +186,7 @@ pub(super) async fn post_with_cookies(
         "client": client_context(profile, ""),
         "user": { "lockedSafetyMode": false },
     });
+    let auth_user = web_session::auth_user();
     let response = http()
         .post(format!(
             "{}/youtubei/v1/{endpoint}?prettyPrint=false{query}",
@@ -198,7 +199,7 @@ pub(super) async fn post_with_cookies(
         .header(header::USER_AGENT, profile.user_agent.unwrap_or(BROWSER))
         .header(header::AUTHORIZATION, authorization)
         .header(header::COOKIE, cookies)
-        .header("x-goog-authuser", "0")
+        .header("x-goog-authuser", auth_user)
         .header("x-origin", profile.origin)
         .header("x-youtube-client-name", profile.id)
         .header("x-youtube-client-version", profile.version)

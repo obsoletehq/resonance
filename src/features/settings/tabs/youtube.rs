@@ -89,6 +89,18 @@ impl Render for YoutubeTab {
                     preferences.sync_library,
                     |preferences, on| preferences.sync_library = on,
                 )),
+            )
+            .row(
+                SettingRow::keyed(
+                    "settings.youtube.sync_history.title",
+                    "settings.youtube.sync_history.description",
+                )
+                .icon("icons/mingcute/time-line.svg")
+                .control(permission(
+                    "youtube-sync-history",
+                    preferences.sync_history,
+                    |preferences, on| preferences.sync_history = on,
+                )),
             );
         div()
             .flex()

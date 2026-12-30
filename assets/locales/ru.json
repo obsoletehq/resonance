@@ -900,6 +900,10 @@
         "title": "Синхронизировать библиотеку",
         "description": "Показывать плейлисты из аккаунта YouTube в библиотеке рядом с плейлистами Resonance."
       },
+      "sync_history": {
+        "title": "Sync listening history",
+        "description": "Report plays and watch time to YouTube Music so they appear in your listening history and yearly recaps."
+      },
       "sign_out_with_resonance": {
         "title": "Выходить вместе с Resonance",
         "description": "Выходить из YouTube, когда вы выходите из аккаунта Resonance."

@@ -507,7 +507,15 @@ impl Backend for YouTube {
         if !status.is_success() {
             return Err(Error::http("player", status.as_u16()));
         }
-        Ok(answer.json().await?)
+        let json: Value = answer.json().await?;
+        if client.key == MUSIC_KEY
+            && account.is_some()
+            && super::tracking::is_enabled()
+            && let Some(urls) = super::tracking::parse_playback_urls(&json)
+        {
+            super::tracking::remember_urls(video_id, urls);
+        }
+        Ok(json)
     }
 
     async fn solve(&self, signature: Option<&str>, n: Option<&str>) -> Result<Solved> {

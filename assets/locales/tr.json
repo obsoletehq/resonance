@@ -700,6 +700,10 @@
         "title": "Kitaplığı eşitle",
         "description": "YouTube hesabındaki çalma listelerini kitaplıkta Resonance çalma listelerinin yanında gösterir."
       },
+      "sync_history": {
+        "title": "Sync listening history",
+        "description": "Report plays and watch time to YouTube Music so they appear in your listening history and yearly recaps."
+      },
       "sign_out_with_resonance": {
         "title": "Resonance ile çıkış yap",
         "description": "Resonance hesabından çıkış yaptığında YouTube'dan da çıkış yapar."

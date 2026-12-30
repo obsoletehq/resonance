@@ -60,6 +60,15 @@ impl Stored {
             .filter(|cookies| cookie(cookies, SIGNING_COOKIE).is_some())
     }
 
+    fn auth_user(&self) -> &str {
+        self.headers
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case("x-goog-authuser"))
+            .map(|(_, value)| value.trim())
+            .filter(|value| !value.is_empty())
+            .unwrap_or("0")
+    }
+
     fn info(&self) -> AccountInfo {
         let given = |text: &str| Some(text.to_owned()).filter(|text| !text.is_empty());
         AccountInfo {
@@ -158,6 +167,17 @@ pub fn is_signed_in() -> bool {
 /// The stored `Cookie` header.
 pub(super) fn cookies() -> Option<String> {
     with_state(|state| state.stored.as_ref()?.cookies().map(str::to_owned))
+}
+
+/// The stored `X-Goog-AuthUser` value (defaults to `"0"`), read from memory.
+pub(super) fn auth_user() -> String {
+    with_state(|state| {
+        state
+            .stored
+            .as_ref()
+            .map(|stored| stored.auth_user().to_owned())
+            .unwrap_or_else(|| "0".into())
+    })
 }
 
 /// The account as last seen.
