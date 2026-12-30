@@ -893,6 +893,10 @@
         "title": "Синхронізувати бібліотеку",
         "description": "Показувати плейлисти з акаунта YouTube у бібліотеці поруч із плейлистами Resonance."
       },
+      "sync_history": {
+        "title": "Sync listening history",
+        "description": "Report plays and watch time to YouTube Music so they appear in your listening history and yearly recaps."
+      },
       "sign_out_with_resonance": {
         "title": "Виходити разом із Resonance",
         "description": "Виходити з YouTube, коли ви виходите з акаунта Resonance."

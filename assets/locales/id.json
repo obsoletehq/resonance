@@ -703,6 +703,10 @@
         "title": "Sinkronkan pustaka",
         "description": "Tampilkan playlist dari akun YouTube-mu di pustaka, di samping playlist Resonance."
       },
+      "sync_history": {
+        "title": "Sync listening history",
+        "description": "Report plays and watch time to YouTube Music so they appear in your listening history and yearly recaps."
+      },
       "sign_out_with_resonance": {
         "title": "Keluar bersama Resonance",
         "description": "Ikut keluar dari YouTube saat kamu keluar dari akun Resonance."

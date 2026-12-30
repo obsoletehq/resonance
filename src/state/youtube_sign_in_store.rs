@@ -25,6 +25,7 @@ pub struct YoutubePreferences {
     pub account_playback: bool,
     pub prompt_sign_in: bool,
     pub sync_library: bool,
+    pub sync_history: bool,
     #[serde(alias = "signOutWithLiner")]
     pub sign_out_with_resonance: bool,
 }
@@ -35,6 +36,7 @@ impl Default for YoutubePreferences {
             account_playback: true,
             prompt_sign_in: true,
             sync_library: true,
+            sync_history: true,
             sign_out_with_resonance: false,
         }
     }

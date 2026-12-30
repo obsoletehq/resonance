@@ -712,6 +712,10 @@
         "title": "Sincronizar biblioteca",
         "description": "Mostra as playlists da sua conta do YouTube na biblioteca ao lado das playlists do Resonance."
       },
+      "sync_history": {
+        "title": "Sync listening history",
+        "description": "Report plays and watch time to YouTube Music so they appear in your listening history and yearly recaps."
+      },
       "sign_out_with_resonance": {
         "title": "Sair junto com o Resonance",
         "description": "Também sai do YouTube quando você sai da sua conta do Resonance."

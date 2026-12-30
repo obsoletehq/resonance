@@ -15,6 +15,7 @@ pub mod lyrics;
 pub mod mappers;
 mod player_js;
 pub mod profiles;
+pub mod tracking;
 pub mod visitor_data;
 pub mod web_session;
 
