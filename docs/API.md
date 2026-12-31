@@ -5,7 +5,7 @@ Read the source for the details; this is the index.
 ## util
 - `ease`, `format`, `cover::sized`. `cover::{check_picked_file, render_cover (blocking), center_crop_of, output_side_of}`
 - `blur::blurred(url, sigma)`: sigma in pixels of a <=64px thumbnail
-- `color::{dominant(url), banner(url) -> BannerColors, cached_banner, rgb_alpha, rgb_to_hsl, hsl_to_rgb, Hsv, hsv_to_hex, hex_to_hsv, is_hex_color, relative_luminance}`
+- `color::{banner(url) -> BannerColors, cached_banner, rgb_alpha, rgb_to_hsl, hsl_to_rgb, Hsv, hsv_to_hex, hex_to_hsv}`
 
 ## ui, display parts (`new(..)`, then builder methods)
 - `CoverImage::new(url).size|display_size(px).radius(px).corners(c).grayscale(b).opacity(f).placeholder(c).pulse().wide().fallback(|w,cx| el).fallback_icon(path).hover_group(name)`. Round the image itself: GPUI does not clip children to rounded parents.

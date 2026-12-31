@@ -127,9 +127,10 @@ fn with_state<T>(work: impl FnOnce(&mut State) -> T) -> T {
 fn write(state: &mut State, stored: Option<Stored>) {
     let written = match &stored {
         Some(stored) => storage::write_private(&path(), stored),
-        None => storage::auth_paths(path())
-            .iter()
-            .try_for_each(|path| storage::remove_private(path)),
+        None => storage::auth_paths(path()).into_iter().fold(Ok(()), |first, path| {
+            let result = storage::remove_private(&path);
+            first.and(result)
+        }),
     };
     if let Err(error) = written {
         log::error!("youtube music session file: {error}");

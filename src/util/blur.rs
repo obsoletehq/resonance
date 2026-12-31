@@ -97,10 +97,11 @@ pub(crate) async fn load_bytes(url: String) -> anyhow::Result<Bytes> {
             }
             Ok(response.bytes().await?)
         } else {
-            let path = url.strip_prefix("file://").unwrap_or(&url);
-            tokio::fs::read(path)
+            let path = cover::file_path(&url)
+                .ok_or_else(|| anyhow!("invalid file path {url}"))?;
+            tokio::fs::read(&path)
                 .await
-                .with_context(|| format!("reading {path}"))
+                .with_context(|| format!("reading {}", path.display()))
                 .map(Bytes::from)
         }
     })

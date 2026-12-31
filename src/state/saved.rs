@@ -177,9 +177,11 @@ impl SavedLibrary {
     }
 
     pub fn remove(&mut self, track_ids: &[String]) {
+        let wanted: std::collections::HashSet<&str> =
+            track_ids.iter().map(String::as_str).collect();
         let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.records)
             .into_iter()
-            .partition(|record| track_ids.contains(&record.track.id));
+            .partition(|record| wanted.contains(record.track.id.as_str()));
         self.records = kept;
         for record in &gone {
             delete(&self.audio_path(record));

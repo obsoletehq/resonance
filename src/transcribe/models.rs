@@ -6,6 +6,7 @@ use std::{
         Arc,
         atomic::{AtomicU64, Ordering},
     },
+    time::Duration,
 };
 
 use tokio::io::AsyncWriteExt as _;
@@ -13,11 +14,14 @@ use tokio::io::AsyncWriteExt as _;
 use crate::{
     innertube::{self, Error, Result},
     storage,
+    util::sha256::Sha256,
 };
 
-const BASE_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/";
+const BASE_URL: &str =
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/";
 /// Anything smaller is a broken download.
 const SMALLEST_BYTES: u64 = 10 << 20;
+const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Quantized models: much smaller, nearly the same accuracy.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -54,6 +58,14 @@ impl Model {
             Self::Base => "ggml-base-q5_1.bin",
             Self::Small => "ggml-small-q5_1.bin",
             Self::Medium => "ggml-medium-q5_0.bin",
+        }
+    }
+
+    fn sha256(self) -> &'static str {
+        match self {
+            Self::Base => "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            Self::Small => "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+            Self::Medium => "19fea4b380c3a618ec4723c3eef2eb785ffba0d0538cf43f8f235e7b3b34220f",
         }
     }
 
@@ -105,7 +117,7 @@ pub async fn download(model: Model, received: Arc<Received>) -> Result<()> {
     let disk =
         |error: std::io::Error| Error::Unplayable(format!("the model is not saved: {error}"));
     let target = model.path();
-    let part = Part(target.with_extension("part"));
+    let part = Part(storage::unique_temp(&target));
     if let Some(folder) = target.parent() {
         tokio::fs::create_dir_all(folder).await.map_err(disk)?;
     }
@@ -119,9 +131,14 @@ pub async fn download(model: Model, received: Arc<Received>) -> Result<()> {
     let total = response.content_length().unwrap_or(0);
     received.total.store(total, Ordering::Relaxed);
     let mut file = tokio::fs::File::create(&part.0).await.map_err(disk)?;
+    let mut hasher = Sha256::new();
     let mut bytes = 0;
-    while let Some(chunk) = response.chunk().await? {
+    while let Some(chunk) = tokio::time::timeout(CHUNK_TIMEOUT, response.chunk())
+        .await
+        .map_err(|_| Error::Network("the model download stalled".into()))??
+    {
         file.write_all(&chunk).await.map_err(disk)?;
+        hasher.update(&chunk);
         bytes += chunk.len() as u64;
         received.bytes.store(bytes, Ordering::Relaxed);
     }
@@ -129,6 +146,9 @@ pub async fn download(model: Model, received: Arc<Received>) -> Result<()> {
     drop(file);
     if bytes < SMALLEST_BYTES || (total > 0 && bytes != total) {
         return Err(Error::Network("the download is incomplete".into()));
+    }
+    if hasher.finalize_hex() != model.sha256() {
+        return Err(Error::Unplayable("the model checksum does not match".into()));
     }
     tokio::fs::rename(&part.0, &target).await.map_err(disk)
 }

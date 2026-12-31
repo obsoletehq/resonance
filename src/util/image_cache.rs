@@ -25,7 +25,7 @@ struct Cache {
 impl Cache {
     fn trim_to(&mut self, limit: usize) -> Vec<Box<dyn FnOnce(&mut App)>> {
         let mut expired: Vec<Box<dyn FnOnce(&mut App)>> = Vec::new();
-        while self.bytes > limit {
+        while self.bytes > limit || (limit == 0 && !self.order.is_empty()) {
             let Some(oldest) = self.order.pop_front() else {
                 break;
             };
@@ -57,9 +57,12 @@ pub fn asset_id<A: Asset>(key: &A::Source) -> u64 {
     hasher.finish()
 }
 
-/// Pixel bytes an image occupies in memory.
+/// Pixel bytes an image occupies in memory across all frames.
 pub fn image_bytes(image: &RenderImage) -> usize {
-    image.as_bytes(0).map_or(0, |bytes| bytes.len())
+    (0..image.frame_count())
+        .filter_map(|index| image.as_bytes(index))
+        .map(<[u8]>::len)
+        .sum()
 }
 
 /// Records a picture that is about to be drawn. If the cache outgrows its budget, the least
@@ -164,9 +167,17 @@ mod tests {
         assert!(cache.sizes.contains_key(&3));
         assert_eq!(cache.order.iter().copied().collect::<Vec<_>>(), vec![3]);
 
-        let evicted = cache.trim_to(0);
+        let mut evicted = cache.trim_to(0);
         assert_eq!(evicted.len(), 1);
         assert_eq!(cache.bytes, 0);
+        assert!(cache.sizes.is_empty());
+        assert!(cache.order.is_empty());
+
+        cache.sizes.insert(99, 0);
+        cache.order.push_back(99);
+        cache.evict.insert(99, Box::new(|_| {}));
+        evicted = cache.trim_to(0);
+        assert_eq!(evicted.len(), 1);
         assert!(cache.sizes.is_empty());
         assert!(cache.order.is_empty());
     }
