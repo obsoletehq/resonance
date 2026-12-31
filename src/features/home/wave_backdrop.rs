@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 
-use gpui::{App, Asset, Corners, IntoElement, RenderImage, Styled as _, Window, canvas, px};
+use gpui::{
+    App, Asset, ContentMask, Corners, IntoElement, RenderImage, Styled as _, Window, canvas, px,
+};
 use image::{GrayImage, Luma, Rgba, RgbaImage, imageops};
 
 use crate::{
@@ -128,14 +130,16 @@ pub fn wave_backdrop(cx: &App) -> impl IntoElement {
         },
         |bounds, picture, window, _| {
             if let Some(picture) = picture {
-                // the margin hangs over the page, which clips it, so the blend the atlas makes
-                // at the picture's edge never shows inside it
+                // The margin hangs outside `bounds`; clip to `bounds` so the sprite atlas edge
+                // blend at the bottom (mid-page, unlike top/left/right) never shows as a seam.
                 let run = bounds.dilate(px(RING as f32 * SHRINK));
-                if let Err(error) =
-                    window.paint_image(run, run, Corners::default(), picture, 0, false)
-                {
-                    log::warn!("wave backdrop: {error}");
-                }
+                window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                    if let Err(error) =
+                        window.paint_image(run, run, Corners::default(), picture, 0, false)
+                    {
+                        log::warn!("wave backdrop: {error}");
+                    }
+                });
             }
         },
     )
