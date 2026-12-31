@@ -45,3 +45,45 @@ impl RenderOnce for PlayIcon {
             .text_color(self.color.unwrap_or(cx.colors().text_primary))
     }
 }
+
+#[derive(IntoElement)]
+pub struct PauseIcon {
+    size: Pixels,
+    color: Option<Hsla>,
+}
+
+impl PauseIcon {
+    pub fn new() -> Self {
+        Self {
+            size: px(16.),
+            color: None,
+        }
+    }
+
+    pub fn size(mut self, size: Pixels) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// `svg()` does not inherit color; defaults to `text_primary`.
+    pub fn color(mut self, color: Hsla) -> Self {
+        self.color = Some(color);
+        self
+    }
+}
+
+impl Default for PauseIcon {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RenderOnce for PauseIcon {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        svg()
+            .path("icons/mingcute/pause-fill.svg")
+            .flex_none()
+            .size(self.size)
+            .text_color(self.color.unwrap_or(cx.colors().text_primary))
+    }
+}

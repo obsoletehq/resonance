@@ -30,7 +30,7 @@ use crate::{
     i18n::{t, t_with},
     innertube::{self, catalog},
     models::{ArtistDetails, Release, ReleaseType, Track, TrackArtist},
-    player::Player,
+    player::{Player, PlayerStatus},
     router::CollectionKind,
     runtime,
     state::{
@@ -40,7 +40,7 @@ use crate::{
     },
     theme::{ActiveTheme as _, font, text},
     ui::{
-        Button, CoverImage, OverlayScrollbar, PlayIcon, ScrollableRow, StickyHeader,
+        Button, CoverImage, OverlayScrollbar, PauseIcon, PlayIcon, ScrollableRow, StickyHeader,
         hero_subtitle_line,
     },
     util::{cover, ease::cubic_bezier, format},
@@ -133,13 +133,28 @@ pub struct ArtistPage {
     /// The data arrived after the skeleton: fade it in.
     faded: bool,
     profile: Entity<ArtistProfileModal>,
+    playback: (Option<SharedString>, PlayerStatus),
     _library: Subscription,
+    _player: Subscription,
 }
 
 impl ArtistPage {
     pub fn new(id: SharedString, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let profile = cx.new(|cx| ArtistProfileModal::new(window, cx));
         let library = cx.observe(&Library::global(cx), |_, _, cx| cx.notify());
+        let player = Player::global(cx);
+        let playback = {
+            let state = player.read(cx).state();
+            (state.context.clone(), state.status)
+        };
+        let player_sub = cx.observe(&player, |this: &mut Self, player, cx| {
+            let state = player.read(cx).state();
+            let next = (state.context.clone(), state.status);
+            if next != this.playback {
+                this.playback = next;
+                cx.notify();
+            }
+        });
         let mut page = Self {
             id,
             data: None,
@@ -149,7 +164,9 @@ impl ArtistPage {
             show_all: false,
             faded: false,
             profile,
+            playback,
             _library: library,
+            _player: player_sub,
         };
         page.reload(cx);
         page
@@ -217,6 +234,10 @@ impl ArtistPage {
             .collect()
     }
 
+    fn context(&self) -> SharedString {
+        format!("artist:{}", self.id).into()
+    }
+
     fn play(&self, index: usize, cx: &mut Context<Self>) {
         let Some(data) = &self.data else {
             return;
@@ -225,7 +246,7 @@ impl ArtistPage {
         let Some(track) = queue.get(index).cloned() else {
             return;
         };
-        let (context, cover) = (data.name.clone().into(), Self::cover_url(data));
+        let (context, cover) = (self.context(), Self::cover_url(data));
         Player::global(cx).update(cx, |player, cx| {
             player.play_track(track, queue, Some(context), cover, cx)
         });
@@ -236,12 +257,22 @@ impl ArtistPage {
         self.play(0, cx);
     }
 
+    fn toggle_play(&self, cx: &mut Context<Self>) {
+        let context = self.context();
+        let active = Player::global(cx).read(cx).state().is_context_active(&context);
+        if active {
+            Player::global(cx).update(cx, |player, cx| player.toggle_play_pause(cx));
+        } else {
+            self.play_all(cx);
+        }
+    }
+
     fn shuffle(&self, cx: &mut Context<Self>) {
         let Some(data) = &self.data else {
             return;
         };
         let queue = Self::queue(data);
-        let (context, cover) = (data.name.clone().into(), Self::cover_url(data));
+        let (context, cover) = (self.context(), Self::cover_url(data));
         Player::global(cx).update(cx, |player, cx| {
             player.clear_queue(cx);
             player.play_shuffled(queue, Some(context), cover, None, cx);
@@ -366,12 +397,31 @@ impl ArtistPage {
         let saved = Library::global(cx)
             .read(cx)
             .is_saved(SavedKind::Artist, &self.id);
+        let is_playing = Player::global(cx)
+            .read(cx)
+            .state()
+            .is_playing_context(&self.context());
         let play = hero_sized(Button::new("artist-play"))
+            .min_w(px(132.))
             .px(px(22.))
             .disabled(empty)
-            .child(PlayIcon::new().size(px(16.)).color(colors.btn_primary_text))
-            .child(t("artist.play"))
-            .on_click(cx.listener(|page, _, _, cx| page.play_all(cx)));
+            .child(if is_playing {
+                PauseIcon::new()
+                    .size(px(16.))
+                    .color(colors.btn_primary_text)
+                    .into_any_element()
+            } else {
+                PlayIcon::new()
+                    .size(px(16.))
+                    .color(colors.btn_primary_text)
+                    .into_any_element()
+            })
+            .child(t(if is_playing {
+                "common.pause"
+            } else {
+                "artist.play"
+            }))
+            .on_click(cx.listener(|page, _, _, cx| page.toggle_play(cx)));
         let shuffle = glass_action("artist-shuffle", "icons/lu/lu-shuffle.svg", 18., cx)
             .disabled(empty)
             .tooltip(t("common.shuffle"))

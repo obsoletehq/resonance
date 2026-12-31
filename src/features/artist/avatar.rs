@@ -44,11 +44,22 @@ impl Asset for AvatarAsset {
 pub struct ArtistAvatar {
     artists: Vec<TrackArtist>,
     size: Pixels,
+    trailing_gap: Pixels,
 }
 
 impl ArtistAvatar {
     pub fn new(artists: Vec<TrackArtist>, size: Pixels) -> Self {
-        Self { artists, size }
+        Self {
+            artists,
+            size,
+            trailing_gap: px(0.),
+        }
+    }
+
+    /// Trailing gap applied only when at least one artist avatar actually renders.
+    pub fn trailing_gap(mut self, gap: Pixels) -> Self {
+        self.trailing_gap = gap;
+        self
     }
 }
 
@@ -103,7 +114,14 @@ impl RenderOnce for ArtistAvatar {
                 .child(inner)
         };
 
-        let mut stack = div().relative().flex_none().w(width).h(size);
+        let mut stack = div()
+            .relative()
+            .flex_none()
+            .w(width)
+            .h(size)
+            .when(!urls.is_empty() && self.trailing_gap > px(0.), |s| {
+                s.mr(self.trailing_gap)
+            });
         for (index, url) in urls.into_iter().enumerate().rev() {
             stack = stack.child(circle(index, url));
         }
