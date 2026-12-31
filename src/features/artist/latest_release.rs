@@ -13,10 +13,11 @@ use crate::{
     },
     i18n::t,
     models::{Release, ReleaseType},
+    player::Player,
     router::{CollectionKind, Preview},
     runtime,
     theme::{ActiveTheme as _, black, radius, text, white},
-    ui::{CoverImage, DropdownMenu, ExplicitBadge, PlayIcon, tooltip},
+    ui::{CoverImage, DropdownMenu, ExplicitBadge, PauseIcon, PlayIcon, tooltip},
 };
 
 #[derive(IntoElement)]
@@ -71,9 +72,18 @@ impl RenderOnce for LatestReleaseCard {
             details.push(format!("{count} {}", t("collection.tracks_count")));
         }
 
+        let context = format!("album:{id}");
+        let is_playing = Player::global(cx)
+            .read(cx)
+            .state()
+            .is_playing_context(&context);
         let play = {
             let (state, id) = (state.clone(), id.clone());
             move |cx: &mut App| {
+                if Player::global(cx).read(cx).state().is_context_active(&context) {
+                    Player::global(cx).update(cx, |player, cx| player.toggle_play_pause(cx));
+                    return;
+                }
                 let request = runtime::io(fetch_collection(CollectionKind::Album, id.to_string()));
                 let id = id.clone();
                 let task = cx.spawn(async move |cx| {
@@ -95,7 +105,11 @@ impl RenderOnce for LatestReleaseCard {
             .bg(colors.border_alpha_14)
             .cursor_pointer()
             .tab_index(0)
-            .tooltip(tooltip(t("artist.play")))
+            .tooltip(tooltip(t(if is_playing {
+                "common.pause"
+            } else {
+                "artist.play"
+            })))
             .when(!cover.is_empty(), |button| {
                 button.child(
                     CoverImage::new(cover.clone())
@@ -112,14 +126,19 @@ impl RenderOnce for LatestReleaseCard {
                     .justify_center()
                     .rounded(radius::CONTROL)
                     .bg(black(0.45))
-                    .opacity(0.)
+                    .opacity(if is_playing { 1. } else { 0. })
                     .group_hover("latest-play", |overlay| overlay.opacity(1.))
-                    // the triangle's visual centre sits left of its box
-                    .child(
+                    // the play triangle's visual centre sits left of its box
+                    .child(if is_playing {
+                        div()
+                            .child(PauseIcon::new().size(px(16.)).color(white(1.)))
+                            .into_any_element()
+                    } else {
                         div()
                             .pl(px(2.))
-                            .child(PlayIcon::new().size(px(16.)).color(white(1.))),
-                    ),
+                            .child(PlayIcon::new().size(px(16.)).color(white(1.)))
+                            .into_any_element()
+                    }),
             )
             .on_click(move |_, _, cx| play(cx));
 
