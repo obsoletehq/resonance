@@ -7,12 +7,14 @@ use std::{
 };
 
 use parking_lot::Mutex;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     innertube::{self, catalog},
     models::{SearchResult, Shelf, Track, TrackArtist},
-    soundcloud,
+    runtime, soundcloud,
     state::MusicService,
+    storage,
 };
 
 const FRESH: Duration = Duration::from_secs(10 * 60);
@@ -20,7 +22,7 @@ const ROW_LIMIT: usize = 20;
 const PLAYLIST_LIMIT: usize = 8;
 
 /// An album or public playlist card.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Card {
     pub id: String,
     pub title: String,
@@ -32,7 +34,7 @@ pub struct Card {
 }
 
 /// What the shelves hold, by kind.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Feed {
     pub albums: Vec<Card>,
     /// The most played songs on the shelves, the most played first.
@@ -104,12 +106,55 @@ type Kept = HashMap<MusicService, (Instant, Arc<Feed>)>;
 
 static CACHE: LazyLock<Mutex<Kept>> = LazyLock::new(Default::default);
 
+fn feed_path(service: MusicService) -> std::path::PathBuf {
+    let name = match service {
+        MusicService::Youtube => "youtube",
+        MusicService::SoundCloud => "soundcloud",
+    };
+    storage::data_dir().join(format!("home_feed_{name}.json"))
+}
+
+fn load_from_disk(service: MusicService) -> Option<Arc<Feed>> {
+    let bytes = std::fs::read(feed_path(service)).ok()?;
+    let feed: Feed = serde_json::from_slice(&bytes).ok()?;
+    (!feed.is_empty()).then(|| Arc::new(feed))
+}
+
+fn save_to_disk(service: MusicService, feed: Arc<Feed>) {
+    if feed.is_empty() {
+        return;
+    }
+    runtime::detach(async move {
+        let _ = tokio::task::spawn_blocking(move || {
+            let path = feed_path(service);
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            if let Ok(json) = serde_json::to_vec(&*feed) {
+                use std::sync::atomic::{AtomicU64, Ordering};
+                static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+                let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+                let tmp = path.with_extension(format!("json.{}.{seq}.tmp", std::process::id()));
+                let moved = std::fs::write(&tmp, json).and_then(|()| std::fs::rename(&tmp, &path));
+                if moved.is_err() {
+                    let _ = std::fs::remove_file(&tmp);
+                }
+            }
+        })
+        .await;
+    });
+}
+
 /// The last answer of a service and whether it is still fresh.
+/// Falls back to the last persisted feed (marked stale) so cold start renders immediately.
 pub fn cached(service: MusicService) -> Option<(Arc<Feed>, bool)> {
-    CACHE
-        .lock()
-        .get(&service)
-        .map(|(at, feed)| (feed.clone(), at.elapsed() < FRESH))
+    if let Some((at, feed)) = CACHE.lock().get(&service) {
+        return Some((feed.clone(), at.elapsed() < FRESH));
+    }
+    let disk = load_from_disk(service)?;
+    let stale_at = Instant::now().checked_sub(FRESH).unwrap_or_else(Instant::now);
+    CACHE.lock().insert(service, (stale_at, disk.clone()));
+    Some((disk, false))
 }
 
 /// Keeps `feed` for the next visit; a partial one is shown but asked for again.
@@ -120,7 +165,10 @@ pub fn keep(service: MusicService, feed: Arc<Feed>, complete: bool) {
     } else {
         now.checked_sub(FRESH).unwrap_or(now)
     };
-    CACHE.lock().insert(service, (at, feed));
+    CACHE.lock().insert(service, (at, feed.clone()));
+    if complete && !feed.is_empty() {
+        save_to_disk(service, feed);
+    }
 }
 
 /// Both pages at once. One failing keeps the other; the error is for when nothing came.
@@ -183,5 +231,37 @@ mod tests {
             ["b", "a"]
         );
         assert!(combine(down(), down()).is_err());
+    }
+
+    #[test]
+    fn persists_and_restores_feed_from_disk_as_stale() {
+        let service = MusicService::SoundCloud;
+        let path = feed_path(service);
+        let _ = std::fs::remove_file(&path);
+        CACHE.lock().remove(&service);
+
+        let feed = Arc::new(Feed {
+            albums: vec![Card {
+                id: "alb-1".into(),
+                title: "Test Album".into(),
+                artists: vec![TrackArtist {
+                    id: None,
+                    name: "Artist".into(),
+                }],
+                author: String::new(),
+                cover_url: "https://example.com/c.jpg".into(),
+            }],
+            ..Feed::default()
+        });
+        let data = serde_json::to_vec(&*feed).expect("serialize");
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        std::fs::write(&path, data).expect("write");
+
+        let (restored, fresh) = cached(service).expect("restored from disk");
+        assert!(!fresh);
+        assert_eq!(restored, feed);
+
+        CACHE.lock().remove(&service);
+        let _ = std::fs::remove_file(&path);
     }
 }
