@@ -79,8 +79,15 @@ pub fn run() -> anyhow::Result<()> {
         cx.on_app_quit(|_| async { storage::flush() }).detach();
         bind_quit(cx);
         cx.on_window_closed(|cx, _| {
-            if !keeps_running_without_windows(std::env::consts::OS) && cx.windows().is_empty() {
-                cx.quit();
+            if cx.windows().is_empty() {
+                if keeps_running_without_windows(std::env::consts::OS) {
+                    crate::util::image_cache::trim_to(0, cx);
+                    crate::util::blur::clear_caches();
+                    crate::features::collection::clear_stale_collections();
+                    cx.defer(|_| crate::util::image_cache::release_unused_memory());
+                } else {
+                    cx.quit();
+                }
             }
         })
         .detach();

@@ -25,6 +25,8 @@ const PLAYER_CACHE_TTL: Duration = Duration::from_secs(6 * 3600);
 const SOLVE_TIMEOUT: Duration = Duration::from_secs(10);
 const QJS_EVAL_DEADLINE: Duration = Duration::from_secs(8);
 const QJS_PREPROCESS_DEADLINE: Duration = Duration::from_secs(30);
+/// Release QuickJS runtime and compiled player script after inactivity.
+const QJS_IDLE_UNLOAD: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Debug)]
 struct CachedPlayerBundle {
@@ -38,10 +40,6 @@ struct CachedPlayerBundle {
 type SolveReply = oneshot::Sender<Result<(Option<String>, Option<String>), String>>;
 
 enum WorkerMsg {
-    Warmup {
-        player_id: String,
-        preprocessed_js: String,
-    },
     Solve {
         player_id: String,
         preprocessed_js: String,
@@ -113,24 +111,11 @@ impl PlayerJsSolver {
         let cache_dir = data_dir().join(CACHE_DIR);
         let _ = std::fs::create_dir_all(&cache_dir);
         let initial_bundle = load_latest_disk_bundle(&cache_dir);
-        let solver = Self {
+        Self {
             cache_dir,
-            bundle: Mutex::new(initial_bundle.clone()),
+            bundle: Mutex::new(initial_bundle),
             init_lock: AsyncMutex::new(()),
             worker_tx: Mutex::new(None),
-        };
-        if let Some(b) = initial_bundle {
-            solver.warmup_worker(&b.player_id, &b.preprocessed_js);
-        }
-        solver
-    }
-
-    fn warmup_worker(&self, player_id: &str, preprocessed_js: &str) {
-        if let Ok(tx) = self.ensure_worker() {
-            let _ = tx.send(WorkerMsg::Warmup {
-                player_id: player_id.to_string(),
-                preprocessed_js: preprocessed_js.to_string(),
-            });
         }
     }
 
@@ -154,7 +139,6 @@ impl PlayerJsSolver {
             if let Ok(mut g) = self.bundle.lock() {
                 *g = Some(disk_bundle.clone());
             }
-            self.warmup_worker(&disk_bundle.player_id, &disk_bundle.preprocessed_js);
             return Ok((disk_bundle.player_id, disk_bundle.sts));
         }
 
@@ -170,7 +154,6 @@ impl PlayerJsSolver {
         if let Ok(mut g) = self.bundle.lock() {
             *g = Some(bundle);
         }
-        self.warmup_worker(&player_id, &preprocessed_js);
         Ok((player_id, sts))
     }
 
@@ -263,24 +246,23 @@ impl PlayerJsSolver {
 
 fn run_qjs_worker(rx: mpsc::Receiver<WorkerMsg>) {
     let mut loaded: Option<LoadedQjsSolver> = None;
-    while let Ok(msg) = rx.recv() {
+    loop {
+        let msg = if loaded.is_some() {
+            rx.recv_timeout(QJS_IDLE_UNLOAD)
+        } else {
+            rx.recv().map_err(Into::into)
+        };
         match msg {
-            WorkerMsg::Invalidate => {
+            Ok(WorkerMsg::Invalidate) => {
                 loaded = None;
             }
-            WorkerMsg::Warmup {
-                player_id,
-                preprocessed_js,
-            } => {
-                let _ = ensure_loaded_qjs(&mut loaded, &player_id, &preprocessed_js);
-            }
-            WorkerMsg::Solve {
+            Ok(WorkerMsg::Solve {
                 player_id,
                 preprocessed_js,
                 sig,
                 n,
                 reply,
-            } => {
+            }) => {
                 let res = solve_on_worker_thread(
                     &mut loaded,
                     &player_id,
@@ -290,6 +272,10 @@ fn run_qjs_worker(rx: mpsc::Receiver<WorkerMsg>) {
                 );
                 let _ = reply.send(res);
             }
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                loaded = None;
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => return,
         }
     }
 }

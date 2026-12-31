@@ -20,11 +20,11 @@ use crate::{
     runtime,
 };
 
-const CHUNK: u64 = 1024 * 1024;
-/// How far past the reader the download may run.
-const READ_AHEAD: u64 = 16 * CHUNK;
+const CHUNK: u64 = 512 * 1024;
+/// How far past the reader the download may run (3 MiB, ~2.5 min of Opus).
+const READ_AHEAD: u64 = 6 * CHUNK;
 /// How much already played audio stays in memory, so short seeks back do not refetch it.
-const KEEP_BEHIND: u64 = 2 * CHUNK;
+const KEEP_BEHIND: u64 = CHUNK;
 const HEAD_BYTES: usize = 256 * 1024;
 const RETRIES: u32 = 3;
 /// How many other urls are tried for one piece.

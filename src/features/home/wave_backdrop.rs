@@ -6,7 +6,10 @@ use std::sync::Arc;
 use gpui::{App, Asset, Corners, IntoElement, RenderImage, Styled as _, Window, canvas, px};
 use image::{GrayImage, Luma, Rgba, RgbaImage, imageops};
 
-use crate::{theme::ActiveTheme as _, util::blur};
+use crate::{
+    theme::ActiveTheme as _,
+    util::{blur, image_cache},
+};
 
 const HEIGHT: f32 = 520.;
 /// Logical pixels per baked one.
@@ -103,7 +106,25 @@ pub fn wave_backdrop(cx: &App) -> impl IntoElement {
             // steps of 32px keep a resize from baking a picture per frame
             let width = (f32::from(bounds.size.width) / 32.).ceil() as u32 * 32;
             let key = Key { width, color, dark };
-            window.use_asset::<Shape>(&key, cx).flatten()
+            let picture = window.use_asset::<Shape>(&key, cx).flatten();
+            if let Some(ref image) = picture {
+                let asset_id = image_cache::asset_id::<Shape>(&key);
+                let bytes = image_cache::image_bytes(image);
+                image_cache::track(
+                    asset_id,
+                    bytes,
+                    move || {
+                        Box::new(move |cx| {
+                            if let Some(Some(image)) = cx.fetch_asset::<Shape>(&key) {
+                                cx.drop_image(image, None);
+                            }
+                            cx.remove_asset::<Shape>(&key);
+                        })
+                    },
+                    cx,
+                );
+            }
+            picture
         },
         |bounds, picture, window, _| {
             if let Some(picture) = picture {

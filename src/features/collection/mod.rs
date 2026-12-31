@@ -15,7 +15,8 @@ pub use album_card::AlbumCard;
 pub use buttons::{glass_action, hero_sized};
 #[allow(unused_imports)]
 pub use cache::{
-    cached as cached_collection, fetch as fetch_collection, prefetch as prefetch_collection,
+    cached as cached_collection, clear_stale as clear_stale_collections, fetch as fetch_collection,
+    prefetch as prefetch_collection,
 };
 #[allow(unused_imports)]
 pub use menu::release_menu_items;

@@ -21,7 +21,7 @@ use crate::models::Track;
 pub const DEFAULT_LIMIT_BYTES: u64 = 3 * 1024 * 1024 * 1024;
 pub const MIN_LIMIT_BYTES: u64 = 250 * 1024 * 1024;
 const HEAD_LIMIT_BYTES: usize = 256 * 1024;
-const HEAD_ENTRIES: usize = 32;
+const HEAD_ENTRIES: usize = 8;
 
 /// The extension of a standalone audio file, by its first bytes.
 pub fn audio_extension(bytes: &[u8]) -> Option<&'static str> {
@@ -519,7 +519,7 @@ mod tests {
     }
 
     #[test]
-    fn head_cache_keeps_256_kib_and_32_entries() {
+    fn head_cache_keeps_256_kib_and_8_entries() {
         let root = super::super::test_data_dir().join("head-cache-test");
         let mut cache = AudioCache::open(root);
         let big = vec![1u8; 300 * 1024];
