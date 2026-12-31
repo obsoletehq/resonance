@@ -1,6 +1,7 @@
 //! Cover addresses at the wanted size, and the local playlist cover (`playlistCover.ts`).
 
 use std::{
+    borrow::Cow,
     path::{Path, PathBuf},
     sync::LazyLock,
 };
@@ -57,6 +58,34 @@ pub fn sized(url: &str, px: u32) -> String {
     match SQUARE_SIZE.as_ref() {
         Some(regex) => regex.replace(url, format!("=s{px}").as_str()).into_owned(),
         None => url.to_owned(),
+    }
+}
+
+/// Strips volatile YouTube signing query params (`sqp`, `rs`) on `i.ytimg.com` URLs so
+/// memory and disk caches reuse the same image when YouTube rotates tokens between requests.
+pub fn canonical_cache_url(url: &str) -> Cow<'_, str> {
+    if !url.contains("i.ytimg.com/") {
+        return Cow::Borrowed(url);
+    }
+    let Some((base, query)) = url.split_once('?') else {
+        return Cow::Borrowed(url);
+    };
+    let mut kept = Vec::new();
+    let mut stripped = false;
+    for pair in query.split('&') {
+        if pair.starts_with("sqp=") || pair.starts_with("rs=") {
+            stripped = true;
+        } else if !pair.is_empty() {
+            kept.push(pair);
+        }
+    }
+    if !stripped {
+        return Cow::Borrowed(url);
+    }
+    if kept.is_empty() {
+        Cow::Owned(base.to_owned())
+    } else {
+        Cow::Owned(format!("{base}?{}", kept.join("&")))
     }
 }
 
@@ -192,5 +221,23 @@ mod tests {
             file_path("file:///tmp/what?/cover.png").as_deref(),
             Some(Path::new("/tmp/what?/cover.png"))
         );
+    }
+
+    #[test]
+    fn canonical_cache_url_strips_volatile_ytimg_signing_params() {
+        let a = "https://i.ytimg.com/pl_c/PL123/studio_square_thumbnail.jpg?sqp=AAA&rs=111";
+        let b = "https://i.ytimg.com/pl_c/PL123/studio_square_thumbnail.jpg?sqp=BBB&rs=222";
+        assert_eq!(
+            canonical_cache_url(a),
+            "https://i.ytimg.com/pl_c/PL123/studio_square_thumbnail.jpg"
+        );
+        assert_eq!(canonical_cache_url(a), canonical_cache_url(b));
+        let other = "https://i.ytimg.com/vi/abc/hqdefault.jpg?v=2&sqp=AAA&rs=111";
+        assert_eq!(
+            canonical_cache_url(other),
+            "https://i.ytimg.com/vi/abc/hqdefault.jpg?v=2"
+        );
+        let google = "https://lh3.googleusercontent.com/abc=w384-h384";
+        assert_eq!(canonical_cache_url(google), google);
     }
 }

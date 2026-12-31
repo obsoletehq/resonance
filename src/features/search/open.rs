@@ -1,7 +1,5 @@
 //! What a chosen result does (`handlePlayFromSearch`, `handleNavigateItem`, `openRelease.ts`).
 
-use std::time::Duration;
-
 use gpui::Context;
 
 use super::{
@@ -9,15 +7,11 @@ use super::{
     model::{Hit, HitKind},
 };
 use crate::{
-    innertube::catalog,
+    features::collection::{ReleaseHint, open_release},
     player::Player,
     router::{CollectionKind, Preview, Route, navigate},
-    runtime,
     state::{Modals, SearchHistory},
 };
-
-/// How long a release is looked up before its page opens anyway.
-const QUICK_LOOK: Duration = Duration::from_millis(350);
 
 pub(super) fn close_search(cx: &mut gpui::App) {
     Modals::global(cx).update(cx, |modals, cx| modals.close_search(cx));
@@ -31,7 +25,6 @@ impl SearchPanel {
 
     /// The row itself: songs play, everything else opens.
     pub(super) fn activate(&mut self, hit: Hit, cx: &mut Context<Self>) {
-        self.release = None;
         if hit.kind != HitKind::Track {
             self.open_hit(hit, cx);
             return;
@@ -73,43 +66,16 @@ impl SearchPanel {
                 .filter(|url| !url.is_empty())
                 .map(Into::into),
         };
-        let collection = if kind == HitKind::Album {
-            CollectionKind::Album
-        } else {
-            CollectionKind::Playlist
-        };
-        let route = Route::Collection {
-            kind: collection,
-            id: id.clone().into(),
-            preview,
-        };
-        if collection == CollectionKind::Playlist {
+        if kind == HitKind::Playlist {
+            let route = Route::Collection {
+                kind: CollectionKind::Playlist,
+                id: id.into(),
+                preview,
+            };
             navigate(route, cx);
             return;
         }
-        // YouTube calls many releases a "Single": only one that really holds one track is played
-        let album = id.clone();
-        self.release = Some(cx.spawn(async move |_, cx| {
-            let lookup = runtime::io(async move {
-                tokio::time::timeout(QUICK_LOOK, catalog::album(&album)).await
-            })
-            .await;
-            cx.update(|cx| match lookup {
-                Ok(Ok(Ok(release))) if release.tracks.len() == 1 => {
-                    let cover = release.cover.map(|cover| cover.url.into());
-                    Player::global(cx).update(cx, |player, cx| {
-                        player.clear_queue(cx);
-                        player.play_queue(
-                            release.tracks,
-                            0,
-                            Some(format!("album:{id}").into()),
-                            cover,
-                            cx,
-                        );
-                    });
-                }
-                _ => navigate(route, cx),
-            });
-        }));
+        // Detached lookup inside open_release so closing search cannot cancel navigation.
+        open_release(id.into(), preview, ReleaseHint::default(), cx);
     }
 }

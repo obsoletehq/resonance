@@ -12,7 +12,10 @@ use gpui::{
 use crate::{
     theme::{ActiveTheme as _, font, radius, text},
     ui::{Skeleton, action_row, button_block, hero_subtitle_line},
-    util::color::{self, BannerColors},
+    util::{
+        color::{self, BannerColors},
+        cover,
+    },
 };
 
 const CROSSFADE: Duration = Duration::from_millis(600);
@@ -145,10 +148,18 @@ struct BannerGradient {
     placeholder: bool,
 }
 
+fn same_source(a: Option<&str>, b: Option<&str>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => cover::canonical_cache_url(a) == cover::canonical_cache_url(b),
+        (None, None) => true,
+        _ => false,
+    }
+}
+
 impl RenderOnce for BannerGradient {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let state = window.use_keyed_state(self.id, cx, |_, _| GradientState::default());
-        if state.read(cx).source != self.source {
+        if !same_source(state.read(cx).source.as_deref(), self.source.as_deref()) {
             let source = self.source.clone();
             state.update(cx, |state, cx| state.load(source, cx));
         }
