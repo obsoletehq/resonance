@@ -24,24 +24,51 @@ impl AssetSource for Assets {
     }
 }
 
+/// Decorative fonts only shown in the profile modal and its font picker.
+const OPTIONAL_FONT_PREFIXES: [&str; 5] = [
+    "fonts/ComicNeue",
+    "fonts/LibreBarcode128Text",
+    "fonts/PixelifySans",
+    "fonts/Playfair",
+    "fonts/RubikBrokenFax",
+];
+
+fn is_optional_font(name: &str) -> bool {
+    OPTIONAL_FONT_PREFIXES
+        .iter()
+        .any(|prefix| name.starts_with(prefix))
+}
+
 pub fn load_fonts(cx: &App) -> anyhow::Result<()> {
     let fonts = Assets::iter()
-        .filter(|name| name.starts_with("fonts/") && name.ends_with(".ttf"))
+        .filter(|name| name.starts_with("fonts/") && name.ends_with(".ttf") && !is_optional_font(name))
         .filter_map(|name| Assets::get(&name).map(|file| file.data))
         .collect();
     cx.text_system().add_fonts(fonts)
 }
 
+/// Loads profile-only decorative fonts on first use.
+pub fn load_optional_fonts(cx: &App) {
+    static LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if LOADED.load(std::sync::atomic::Ordering::Acquire) {
+        return;
+    }
+    let fonts = Assets::iter()
+        .filter(|name| name.starts_with("fonts/") && name.ends_with(".ttf") && is_optional_font(name))
+        .filter_map(|name| Assets::get(&name).map(|file| file.data))
+        .collect();
+    match cx.text_system().add_fonts(fonts) {
+        Ok(()) => LOADED.store(true, std::sync::atomic::Ordering::Release),
+        Err(error) => log::error!("optional fonts: {error}"),
+    }
+}
+
 /// Loads cover art for GPUI's `img()`.
-pub struct ImageHttpClient(reqwest::Client);
+pub struct ImageHttpClient;
 
 impl ImageHttpClient {
     pub fn new() -> anyhow::Result<Arc<Self>> {
-        Ok(Arc::new(Self(
-            reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(20))
-                .build()?,
-        )))
+        Ok(Arc::new(Self))
     }
 }
 
@@ -58,13 +85,16 @@ impl HttpClient for ImageHttpClient {
         &self,
         request: Request<AsyncBody>,
     ) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
-        let client = self.0.clone();
         let method = request.method().as_str().to_owned();
         let url = request.uri().to_string();
         async move {
             anyhow::ensure!(method == "GET", "only GET is supported for images");
             let (status, body) = crate::runtime::io(async move {
-                let response = client.get(url).send().await?;
+                let response = crate::innertube::http()
+                    .get(url)
+                    .timeout(std::time::Duration::from_secs(20))
+                    .send()
+                    .await?;
                 let status = response.status().as_u16();
                 anyhow::Ok((status, response.bytes().await?))
             })
@@ -74,5 +104,24 @@ impl HttpClient for ImageHttpClient {
                 .body(AsyncBody::from(body.to_vec()))?)
         }
         .boxed()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_profile_decorative_fonts_are_deferred() {
+        let optional: Vec<_> = Assets::iter()
+            .filter(|name| name.starts_with("fonts/") && name.ends_with(".ttf") && is_optional_font(name))
+            .collect();
+        let core: Vec<_> = Assets::iter()
+            .filter(|name| name.starts_with("fonts/") && name.ends_with(".ttf") && !is_optional_font(name))
+            .collect();
+        assert_eq!(optional.len(), 8);
+        assert!(core.iter().any(|name| name.contains("ResonanceSans-Regular")));
+        assert!(core.iter().any(|name| name.contains("ResonanceDisplay-Bold")));
+        assert!(core.iter().any(|name| name.contains("GeistMono-Regular")));
     }
 }

@@ -18,8 +18,8 @@ use crate::{
 };
 
 const STALE: Duration = Duration::from_secs(5 * 60);
-const KEPT: usize = 40;
-const MAX_TRACKS: usize = 4000;
+const KEPT: usize = 12;
+const MAX_TRACKS: usize = 1000;
 
 type Slot = (bool, String);
 type Key = (CollectionKind, String);
@@ -174,6 +174,30 @@ pub async fn fetch(kind: CollectionKind, id: String) -> innertube::Result<Arc<Co
     }
 }
 
+/// Drops cached pages older than `STALE` to free memory while hidden or closed.
+pub fn clear_stale() {
+    let mut cache = CACHE.lock();
+    let expired: Vec<Slot> = cache
+        .entries
+        .iter()
+        .filter(|(_, entry)| {
+            entry
+                .cell
+                .get()
+                .is_some_and(|(at, _)| at.elapsed() > STALE)
+        })
+        .map(|(key, _)| key.clone())
+        .collect();
+    for key in expired {
+        if let Some(entry) = cache.entries.remove(&key) {
+            cache.tracks = cache.tracks.saturating_sub(entry.tracks());
+        }
+        if let Some(at) = cache.order.iter().position(|slot| slot == &key) {
+            cache.order.remove(at);
+        }
+    }
+}
+
 /// Starts loading a page the pointer is pressing on.
 pub fn prefetch(kind: CollectionKind, id: &str) {
     let id = id.to_owned();
@@ -201,7 +225,7 @@ mod tests {
     fn trims_old_pages_when_the_count_or_tracks_grow() {
         let mut cache = Cache::default();
         for index in 0..KEPT + 1 {
-            add(&mut cache, (false, format!("page-{index}")), 100);
+            add(&mut cache, (false, format!("page-{index}")), 10);
         }
         let newest = (false, format!("page-{KEPT}"));
         assert_eq!(cache.entries.len(), KEPT);

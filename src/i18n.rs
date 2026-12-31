@@ -29,10 +29,18 @@ pub const LOCALES: [(&str, &str, &str); 11] = [
 
 type Dictionary = HashMap<String, SharedString>;
 
+fn active_dictionary(code: &str) -> Dictionary {
+    if code == "en" {
+        Dictionary::new()
+    } else {
+        dictionary(code)
+    }
+}
+
 static ENGLISH: LazyLock<Dictionary> = LazyLock::new(|| dictionary("en"));
 static ACTIVE: LazyLock<RwLock<(&'static str, Dictionary)>> = LazyLock::new(|| {
     let code = stored_locale();
-    RwLock::new((code, dictionary(code)))
+    RwLock::new((code, active_dictionary(code)))
 });
 
 fn flatten(prefix: &str, value: &Value, out: &mut Dictionary) {
@@ -84,7 +92,7 @@ pub fn set_locale(code: &str) {
     let Some(code) = known(code) else { return };
     storage::save(STORAGE_KEY, &code);
     if let Ok(mut active) = ACTIVE.write() {
-        *active = (code, dictionary(code));
+        *active = (code, active_dictionary(code));
     }
 }
 
@@ -105,4 +113,15 @@ pub fn t_with(key: &str, values: &[(&str, &str)]) -> SharedString {
         text = text.replace(&format!("{{{name}}}"), value);
     }
     text.into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn english_locale_reuses_fallback_without_duplicating_dictionary() {
+        assert!(active_dictionary("en").is_empty());
+        assert!(!ENGLISH.is_empty());
+    }
 }

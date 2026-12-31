@@ -407,7 +407,7 @@ pub struct Chain {
     stretched: Vec<[f32; 2]>,
     resampler: Resampler,
     pitch: PitchShifter,
-    reverb: Reverb,
+    reverb: Option<Reverb>,
     equalizer: Equalizer,
 }
 
@@ -421,7 +421,7 @@ impl Chain {
             stretched: Vec::new(),
             resampler: Resampler::default(),
             pitch: PitchShifter::new(),
-            reverb: Reverb::new(output_rate),
+            reverb: None,
             equalizer: Equalizer::default(),
         };
         chain.set_params(params);
@@ -436,7 +436,14 @@ impl Chain {
         } else {
             0.0
         };
-        self.reverb.set_wet(wet);
+        if wet > 0.0 {
+            let reverb = self
+                .reverb
+                .get_or_insert_with(|| Reverb::new(self.output_rate));
+            reverb.set_wet(wet);
+        } else {
+            self.reverb = None;
+        }
         self.equalizer.set(params.eq_enabled, &params.eq_gains);
         self.params = params;
     }
@@ -471,7 +478,9 @@ impl Chain {
         }
         let output_rate = f64::from(self.output_rate);
         self.pitch.process(output_rate, &mut out[from..]);
-        self.reverb.process(&mut out[from..]);
+        if let Some(reverb) = self.reverb.as_mut() {
+            reverb.process(&mut out[from..]);
+        }
         self.equalizer.process(output_rate, &mut out[from..]);
     }
 }
@@ -564,6 +573,20 @@ mod tests {
         );
         assert!(close(shifted.len() as f64, 96_000.0, 100.0));
         assert!(pitch_of(&shifted) > 650.0, "{}", pitch_of(&shifted));
+    }
+
+    #[test]
+    fn reverb_is_allocated_lazily_and_dropped_when_disabled() {
+        let mut chain = Chain::new(48_000, 48_000, DspParams::default());
+        assert!(chain.reverb.is_none());
+        chain.set_params(DspParams {
+            reverb_enabled: true,
+            reverb_level: 0.5,
+            ..DspParams::default()
+        });
+        assert!(chain.reverb.is_some());
+        chain.set_params(DspParams::default());
+        assert!(chain.reverb.is_none());
     }
 
     #[test]

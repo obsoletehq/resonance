@@ -265,7 +265,8 @@ impl RenderOnce for CoverImage {
             return base.child(picture).children(overlay);
         }
 
-        let max_side = ((self.display * 2.).ceil().max(1.) as u32).div_ceil(64) * 64;
+        let scale = window.scale_factor().clamp(1., 2.);
+        let max_side = ((self.display * scale).ceil().max(1.) as u32).div_ceil(64) * 64;
         let key = CoverKey {
             url: cover::sized(&self.url, max_side).into(),
             square: self.square,

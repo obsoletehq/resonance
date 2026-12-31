@@ -22,9 +22,9 @@ use crate::{
 
 /// Longest side of the thumbnail that gets blurred.
 const BLUR_SIDE: u32 = 64;
-const CACHE_SIZE: usize = 64;
+const CACHE_SIZE: usize = 16;
 /// How many decoded source pictures are kept, in bytes.
-const DECODED_BYTES: usize = 32 * 1024 * 1024;
+const DECODED_BYTES: usize = 4 * 1024 * 1024;
 /// How many pictures are decoded at the same time.
 const DECODERS: usize = 4;
 
@@ -225,6 +225,19 @@ pub async fn blurred(url: String, sigma: f32) -> anyhow::Result<Arc<RenderImage>
     let result = render_image(blurred);
     CACHE.lock().insert(key, result.clone());
     Ok(result)
+}
+
+/// Drops cached source images and blurred thumbnails to release RAM when idle or hidden.
+pub(crate) fn clear_caches() {
+    {
+        let mut decoded = DECODED.lock();
+        decoded.entries.clear();
+        decoded.order.clear();
+        decoded.bytes = 0;
+    }
+    let mut blurred = CACHE.lock();
+    blurred.map.clear();
+    blurred.order.clear();
 }
 
 #[cfg(test)]

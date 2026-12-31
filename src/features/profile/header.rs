@@ -54,6 +54,7 @@ pub(super) struct Shown {
 
 impl ProfileModal {
     pub(super) fn shown(&self, cx: &App) -> Shown {
+        crate::assets::load_optional_fonts(cx);
         let identity = Identity::read(cx);
         let profile = Profile::global(cx).read(cx);
         let mut shown = Shown {

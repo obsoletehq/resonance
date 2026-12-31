@@ -20,7 +20,7 @@ static RUNTIME: OnceLock<Runtime> = OnceLock::new();
 /// Builds the runtime. Call once at startup, before any [`io`].
 pub fn init() -> std::io::Result<()> {
     let runtime = Builder::new_multi_thread()
-        .worker_threads(4)
+        .worker_threads(2)
         .thread_name("resonance-io")
         .enable_all()
         .build()?;
@@ -31,7 +31,7 @@ pub fn init() -> std::io::Result<()> {
 fn runtime() -> &'static Runtime {
     RUNTIME.get_or_init(|| {
         Builder::new_multi_thread()
-            .worker_threads(4)
+            .worker_threads(2)
             .enable_all()
             .build()
             .expect("the tokio runtime starts")

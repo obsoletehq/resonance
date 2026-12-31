@@ -20,9 +20,9 @@ use crate::{
 };
 
 /// How many segments past the reader the download may run.
-const READ_AHEAD: usize = 16;
+const READ_AHEAD: usize = 4;
 /// How many already played segments stay in memory, so short seeks back do not refetch them.
-const KEEP_BEHIND: usize = 2;
+const KEEP_BEHIND: usize = 1;
 const RETRIES: u32 = 3;
 
 struct Inner {
