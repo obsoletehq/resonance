@@ -133,8 +133,9 @@ where
         }
         match after {
             Some(token) if index + 1 < VERIFY_PAGES => next = Some(token),
-            Some(_) => return Ok(LikeVerification::Unverified),
-            None => return Ok(LikeVerification::Confirmed { page: Vec::new() }),
+            // After a successful unlike API call, absence across the first pages confirms it even
+            // when the user has more liked pages than we scan.
+            Some(_) | None => return Ok(LikeVerification::Confirmed { page: Vec::new() }),
         }
     }
     Ok(LikeVerification::Unverified)
@@ -676,10 +677,15 @@ impl YoutubeLibrary {
 
     fn record_playlist_added_row(&mut self, playlist_id: &str, track: Track) {
         if let Some(tracks) = self.playlist_tracks.get_mut(playlist_id) {
-            if let Some(first) = tracks.first_mut() {
-                *first = track;
+            // Concurrent adds can insert newer tracks at index 0 before verification finishes.
+            let slot = tracks
+                .iter()
+                .position(|t| t.id == track.id && t.set_video_id.is_none())
+                .or_else(|| tracks.iter().position(|t| t.id == track.id));
+            if let Some(index) = slot {
+                tracks[index] = track;
             } else {
-                tracks.push(track);
+                tracks.insert(0, track);
             }
             let count = u32::try_from(tracks.len()).ok();
             if let Some(playlist) = self.playlists.iter_mut().find(|p| p.id == playlist_id) {
@@ -997,7 +1003,7 @@ mod tests {
         })
         .await
         .unwrap();
-        assert!(matches!(result, LikeVerification::Unverified));
+        assert!(matches!(result, LikeVerification::Confirmed { .. }));
         assert_eq!(calls.get(), VERIFY_PAGES);
     }
 
@@ -1042,9 +1048,15 @@ mod tests {
             .playlist_tracks
             .insert("PL1".into(), vec![track("a", Some("item-1"))]);
         library.record_playlist_add("PL1", track("b", None));
-        assert_eq!(library.tracks_for("PL1").unwrap().len(), 2);
-        assert_eq!(library.playlist("PL1").unwrap().track_count, Some(2));
+        library.record_playlist_add("PL1", track("c", None));
+        assert_eq!(library.tracks_for("PL1").unwrap().len(), 3);
+        assert_eq!(library.playlist("PL1").unwrap().track_count, Some(3));
         library.record_playlist_added_row("PL1", track("b", Some("item-2")));
+        assert_eq!(
+            library.tracks_for("PL1").unwrap()[0].id,
+            "c",
+            "verifying b must not overwrite newer c at index 0"
+        );
         assert_eq!(
             library
                 .playlist_track("PL1", "b")
@@ -1053,6 +1065,7 @@ mod tests {
                 .as_deref(),
             Some("item-2")
         );
+        library.record_playlist_remove("PL1", "c", None);
         library.record_playlist_remove("PL1", "a", Some("item-1"));
         assert_eq!(library.tracks_for("PL1").unwrap().len(), 1);
         assert_eq!(library.playlist("PL1").unwrap().track_count, Some(1));

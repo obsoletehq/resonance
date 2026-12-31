@@ -4,10 +4,7 @@ mod activity;
 mod client;
 mod ipc;
 
-use std::{
-    collections::HashMap,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use gpui::{App, AppContext as _, Context, Entity, Global, Subscription, Task};
 use tokio::sync::watch;
@@ -22,7 +19,7 @@ use crate::{
     player::{Player, PlayerStatus},
     runtime,
     state::DiscordSettings,
-    util::cover,
+    util::{blur::Lru, cover},
 };
 pub use client::ConnectionStatus;
 
@@ -33,6 +30,7 @@ const SEEK_AFTER_MS: u64 = 2_500;
 const COVER_SIDE: u32 = 544;
 /// How long quitting waits for the presence to be cleared (GPUI gives 100ms).
 const CLEAR_WITHIN: Duration = Duration::from_millis(90);
+const CACHE_CAPACITY: usize = 256;
 
 /// Whether the Discord app is reachable, for the settings.
 pub fn status() -> ConnectionStatus {
@@ -49,8 +47,8 @@ struct Presence {
     desired: watch::Sender<Desired>,
     sent: Sent,
     /// Square artwork of tracks that came with a video thumbnail; `None` when there is none.
-    covers: HashMap<String, Option<String>>,
-    photos: HashMap<String, Option<String>>,
+    covers: Lru<String, Option<String>>,
+    photos: Lru<String, Option<String>>,
     cover_task: Option<(String, Task<()>)>,
     photo_task: Option<(String, Task<()>)>,
     _subscriptions: [Subscription; 3],
@@ -63,7 +61,8 @@ fn moved(before: &Sent, now: &Option<Listening>, at: Instant) -> bool {
     match (&before.listening, now) {
         (Some(old), Some(new)) => {
             let played = if old.status == PlayerStatus::Playing {
-                at.duration_since(before.at).as_millis() as u64
+                (at.duration_since(before.at).as_millis() as f64
+                    * f64::from(old.playback_rate.max(0.0))) as u64
             } else {
                 0
             };
@@ -104,8 +103,8 @@ impl Presence {
                 listening: None,
                 at: Instant::now(),
             },
-            covers: HashMap::new(),
-            photos: HashMap::new(),
+            covers: Lru::new(CACHE_CAPACITY),
+            photos: Lru::new(CACHE_CAPACITY),
             cover_task: None,
             photo_task: None,
             _subscriptions: subscriptions,
@@ -114,7 +113,7 @@ impl Presence {
 
     fn listening(&mut self, cx: &mut Context<Self>) -> Option<Listening> {
         let player = Player::global(cx);
-        let (track, status, position_ms, duration_ms) = {
+        let (track, status, position_ms, duration_ms, playback_rate) = {
             let player = player.read(cx);
             let track = player.current_track()?.clone();
             let duration = match player.state().duration_ms {
@@ -126,6 +125,7 @@ impl Presence {
                 player.state().status,
                 player.position_now(),
                 duration,
+                player.state().playback_rate,
             )
         };
         let settings = DiscordSettings::global(cx).read(cx).values().clone();
@@ -153,6 +153,7 @@ impl Presence {
             artist_image_url,
             position_ms,
             duration_ms,
+            playback_rate,
         })
     }
 
@@ -165,7 +166,7 @@ impl Presence {
         }
         let id = track.id.clone();
         if let Some(found) = self.covers.get(&id) {
-            return found.clone().unwrap_or(base);
+            return found.unwrap_or(base);
         }
         if self
             .cover_task
@@ -192,10 +193,11 @@ impl Presence {
     }
 
     fn artist_photo(&mut self, artist_id: &str, cx: &mut Context<Self>) -> Option<String> {
-        if let Some(found) = self.photos.get(artist_id) {
-            return found.clone();
+        let key = artist_id.to_owned();
+        if let Some(found) = self.photos.get(&key) {
+            return found;
         }
-        let id = artist_id.to_owned();
+        let id = key;
         if self
             .photo_task
             .as_ref()
@@ -286,6 +288,7 @@ mod tests {
             artist_image_url: None,
             position_ms: 1_000,
             duration_ms: 100_000,
+            playback_rate: 1.0,
         };
         let sent = Sent {
             listening: Some(listening.clone()),

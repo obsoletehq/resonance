@@ -5,7 +5,10 @@ use std::{
     fs,
     io::Write as _,
     path::{Path, PathBuf},
-    sync::{Arc, OnceLock},
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicU64, Ordering},
+    },
     time::Duration,
 };
 
@@ -20,9 +23,25 @@ const LEGACY_DATA_DIR: &str = "liner-gpui";
 struct Storage {
     dir: PathBuf,
     pending: Mutex<HashMap<String, String>>,
+    write_lock: Mutex<()>,
 }
 
 static STORAGE: OnceLock<Arc<Storage>> = OnceLock::new();
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+/// A temp sibling path unique within this process so concurrent writes cannot collide.
+pub(crate) fn unique_temp(path: &Path) -> PathBuf {
+    let mut name = path
+        .file_name()
+        .map(ToOwned::to_owned)
+        .unwrap_or_default();
+    name.push(format!(
+        ".{}.{}.tmp",
+        std::process::id(),
+        TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    path.with_file_name(name)
+}
 
 fn storage() -> &'static Arc<Storage> {
     STORAGE.get_or_init(|| {
@@ -33,6 +52,7 @@ fn storage() -> &'static Arc<Storage> {
         Arc::new(Storage {
             dir,
             pending: Mutex::default(),
+            write_lock: Mutex::default(),
         })
     })
 }
@@ -62,8 +82,17 @@ pub(crate) fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)? {
         let entry = entry?;
+        let file_type = entry.file_type()?;
         let target = to.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
+        if file_type.is_symlink() {
+            #[cfg(unix)]
+            {
+                let link_target = fs::read_link(entry.path())?;
+                std::os::unix::fs::symlink(link_target, &target)?;
+            }
+            continue;
+        }
+        if file_type.is_dir() {
             copy_dir(&entry.path(), &target)?;
         } else {
             fs::copy(entry.path(), target)?;
@@ -243,8 +272,7 @@ pub fn write_private<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
-    let temporary = path.with_extension("tmp");
-    remove_private(&temporary)?;
+    let temporary = unique_temp(path);
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -253,8 +281,14 @@ pub fn write_private<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()
         options.mode(0o600);
     }
     let raw = serde_json::to_vec(value)?;
-    options.open(&temporary)?.write_all(&raw)?;
-    fs::rename(&temporary, path)
+    let written = options
+        .open(&temporary)
+        .and_then(|mut file| file.write_all(&raw).and_then(|()| file.sync_all()))
+        .and_then(|()| fs::rename(&temporary, path));
+    if written.is_err() {
+        let _ = remove_private(&temporary);
+    }
+    written
 }
 
 /// Deletes a private file; a missing one is fine.
@@ -293,15 +327,28 @@ pub fn flush() {
 }
 
 fn write(storage: &Storage, key: &str) {
-    let raw = match storage.pending.lock().remove(key) {
-        Some(raw) => raw,
-        None => return,
-    };
+    let _guard = storage.write_lock.lock();
     let path = file(&storage.dir, key);
-    let temporary = path.with_extension("tmp");
-    if let Err(error) = fs::write(&temporary, &raw).and_then(|()| fs::rename(&temporary, &path)) {
-        log::error!("cannot write {key}: {error}");
-        storage.pending.lock().entry(key.to_owned()).or_insert(raw);
+    loop {
+        let raw = match storage.pending.lock().get(key).cloned() {
+            Some(raw) => raw,
+            None => return,
+        };
+        let temporary = unique_temp(&path);
+        match fs::write(&temporary, &raw).and_then(|()| fs::rename(&temporary, &path)) {
+            Ok(()) => {
+                let mut pending = storage.pending.lock();
+                if pending.get(key).is_some_and(|current| current == &raw) {
+                    pending.remove(key);
+                    return;
+                }
+            }
+            Err(error) => {
+                let _ = fs::remove_file(&temporary);
+                log::error!("cannot write {key}: {error}");
+                return;
+            }
+        }
     }
 }
 

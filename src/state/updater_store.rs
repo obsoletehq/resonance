@@ -3,7 +3,7 @@
 use std::{path::PathBuf, time::Duration};
 
 use futures::{StreamExt as _, channel::mpsc};
-use gpui::{App, Context, EventEmitter, Task};
+use gpui::{App, AppContext as _, Context, EventEmitter, Task};
 
 use super::Notify;
 use crate::{
@@ -214,20 +214,33 @@ impl Updater {
 
     /// Puts the downloaded update in place and starts it.
     pub fn install(&mut self, cx: &mut Context<Self>) {
-        let Some((downloaded, executable)) = self.downloaded.clone() else {
+        let Some((downloaded, executable)) = self.downloaded.take() else {
             return;
         };
-        match updates::install(&downloaded, &executable) {
-            Ok(()) => {
-                self.downloaded = None;
-                self.status = UpdaterStatus::Idle;
-                storage::flush();
-                cx.set_restart_path(updates::restart_path(&executable));
-                cx.restart();
-            }
-            Err(error) => self.fail(&error),
-        }
-        cx.notify();
+        let work = cx.background_spawn({
+            let downloaded = downloaded.clone();
+            let executable = executable.clone();
+            async move { updates::install(&downloaded, &executable) }
+        });
+        self.work = Some(cx.spawn(async move |this, cx| {
+            let outcome = work.await;
+            let _ = this.update(cx, |this, cx| {
+                this.work = None;
+                match outcome {
+                    Ok(()) => {
+                        this.status = UpdaterStatus::Idle;
+                        storage::flush();
+                        cx.set_restart_path(updates::restart_path(&executable));
+                        cx.restart();
+                    }
+                    Err(error) => {
+                        this.downloaded = Some((downloaded, executable));
+                        this.fail(&error);
+                    }
+                }
+                cx.notify();
+            });
+        }));
     }
 
     /// Offers this version no more, unless the listener checks by hand.

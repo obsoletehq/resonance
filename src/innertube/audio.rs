@@ -20,7 +20,7 @@ use std::{
 
 use futures::{StreamExt, TryStreamExt, stream::FuturesUnordered};
 use parking_lot::Mutex;
-use reqwest::header;
+use reqwest::{StatusCode, header};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use url::Url;
@@ -897,6 +897,17 @@ fn cleanup_inflight(video_id: &str, lock: &Arc<tokio::sync::Mutex<()>>) {
     }
 }
 
+struct InflightGuard<'a> {
+    video_id: &'a str,
+    lock: &'a Arc<tokio::sync::Mutex<()>>,
+}
+
+impl Drop for InflightGuard<'_> {
+    fn drop(&mut self) {
+        cleanup_inflight(self.video_id, self.lock);
+    }
+}
+
 async fn resolve_shared(
     backend: &impl Backend,
     registry: &Registry,
@@ -908,18 +919,18 @@ async fn resolve_shared(
         return Ok(stream);
     }
     let lock = inflight_lock(video_id);
-    let guard = lock.lock().await;
+    let _cleanup = InflightGuard {
+        video_id,
+        lock: &lock,
+    };
+    let _guard = lock.lock().await;
     if let Some(stream) = cached(video_id) {
-        drop(guard);
-        cleanup_inflight(video_id, &lock);
         return Ok(stream);
     }
     let result = resolve_using(backend, registry, gates, signed_in, video_id).await;
     if let Ok(stream) = &result {
         remember_resolved(video_id, stream.clone());
     }
-    drop(guard);
-    cleanup_inflight(video_id, &lock);
     result
 }
 
@@ -1022,6 +1033,25 @@ fn range_request(url: &str, start: u64, end: u64) -> reqwest::RequestBuilder {
     request
 }
 
+fn is_range_eof(status: StatusCode, content_range: Option<&str>, start: u64, got: u64) -> bool {
+    if status != StatusCode::PARTIAL_CONTENT {
+        return false;
+    }
+    let Some(value) = content_range.and_then(|raw| raw.strip_prefix("bytes ")) else {
+        return false;
+    };
+    let Some((range, total)) = value.split_once('/') else {
+        return false;
+    };
+    let Ok(total) = total.trim().parse::<u64>() else {
+        return false;
+    };
+    let Some((_, last)) = range.split_once('-') else {
+        return false;
+    };
+    last.trim().parse::<u64>().ok() == total.checked_sub(1) && start + got == total
+}
+
 async fn fetch_range_with_stall(
     url: &str,
     start: u64,
@@ -1036,6 +1066,11 @@ async fn fetch_range_with_stall(
     if !status.is_success() {
         return Err(stream_error(status));
     }
+    let content_range = response
+        .headers()
+        .get(reqwest::header::CONTENT_RANGE)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned);
     let expected = end - start + 1;
     let mut bytes = Vec::with_capacity(expected.min(4 * 1024 * 1024) as usize);
     let mut stream = response.bytes_stream();
@@ -1043,12 +1078,18 @@ async fn fetch_range_with_stall(
         .await
         .map_err(|_| Error::Network(format!("chunk {start}-{end} stalled")))?
     {
-        bytes.extend_from_slice(&chunk?);
+        let chunk = chunk?;
+        if bytes.len() as u64 + chunk.len() as u64 > expected {
+            return Err(Error::Network(format!(
+                "chunk {start}-{end} exceeded {expected} bytes"
+            )));
+        }
+        bytes.extend_from_slice(&chunk);
     }
-    if bytes.len() as u64 != expected {
+    let got = bytes.len() as u64;
+    if got != expected && !is_range_eof(status, content_range.as_deref(), start, got) {
         return Err(Error::Network(format!(
-            "chunk {start}-{end} returned {} of {expected} bytes",
-            bytes.len()
+            "chunk {start}-{end} returned {got} of {expected} bytes"
         )));
     }
     Ok(bytes)
@@ -1066,7 +1107,7 @@ pub async fn download_range(url: impl AsRef<str>, start: u64, end: u64) -> Resul
     }
     let mut result = fetch_range(url, start, end).await;
     for _ in 1..CHUNK_ATTEMPTS {
-        if result.is_ok() {
+        if result.as_ref().is_ok() || result.as_ref().is_err_and(|e| !e.is_retryable()) {
             break;
         }
         result = fetch_range(url, start, end).await;
@@ -1153,6 +1194,29 @@ pub async fn download_all(
     let bytes = download_whole(url).await?;
     on_progress(bytes.len() as u64, bytes.len() as u64);
     Ok(bytes)
+}
+
+#[cfg(test)]
+#[test]
+fn accepts_short_final_chunk_when_content_range_matches_eof() {
+    assert!(is_range_eof(
+        StatusCode::PARTIAL_CONTENT,
+        Some("bytes 100-149/150"),
+        100,
+        50
+    ));
+    assert!(!is_range_eof(
+        StatusCode::PARTIAL_CONTENT,
+        Some("bytes 100-149/200"),
+        100,
+        50
+    ));
+    assert!(!is_range_eof(
+        StatusCode::OK,
+        Some("bytes 100-149/150"),
+        100,
+        50
+    ));
 }
 
 #[cfg(test)]

@@ -248,7 +248,7 @@ mod imp {
 
     async fn fetch_artwork(client: &reqwest::Client, raw_url: &str) -> Option<Vec<u8>> {
         if raw_url.starts_with("file://") {
-            let path = url::Url::parse(raw_url).ok()?.to_file_path().ok()?;
+            let path = cover::file_path(raw_url)?;
             return tokio::fs::read(path).await.ok();
         }
         if raw_url.starts_with("http://") || raw_url.starts_with("https://") {

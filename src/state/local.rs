@@ -42,7 +42,7 @@ pub fn write_atomic(target: &Path, data: &[u8]) -> std::io::Result<()> {
 /// A `file://` cover for a picture on disk.
 pub fn file_cover(path: &Path) -> Cover {
     Cover {
-        url: format!("file://{}", path.display()),
+        url: crate::util::cover::file_url(path),
         width: None,
         height: None,
     }

@@ -199,8 +199,12 @@ impl Cache {
         let mut expired = Vec::new();
         let now = Instant::now();
         // Shed large banners/heroes first so sidebar and row thumbnails stay warm on reopen.
-        self.evict_tier(false, now, false, &mut expired, |c| c.total_bytes() > limit);
-        self.evict_tier(true, now, false, &mut expired, |c| c.total_bytes() > limit);
+        self.evict_tier(false, now, false, &mut expired, |c| {
+            c.total_bytes() > limit || (limit == 0 && !c.entries.is_empty())
+        });
+        self.evict_tier(true, now, false, &mut expired, |c| {
+            c.total_bytes() > limit || (limit == 0 && !c.entries.is_empty())
+        });
         expired
     }
 
@@ -248,9 +252,12 @@ pub fn asset_id<A: Asset>(key: &A::Source) -> u64 {
     hasher.finish()
 }
 
-/// Pixel bytes an image occupies in memory.
+/// Pixel bytes an image occupies in memory across all frames.
 pub fn image_bytes(image: &RenderImage) -> usize {
-    image.as_bytes(0).map_or(0, |bytes| bytes.len())
+    (0..image.frame_count())
+        .filter_map(|index| image.as_bytes(index))
+        .map(<[u8]>::len)
+        .sum()
 }
 
 /// Records a picture that is about to be drawn and evicts oldest large entries past `BUDGET`
@@ -308,6 +315,11 @@ mod tests {
         let evicted = cache.trim_to(0);
         assert_eq!(evicted.len(), 1);
         assert_eq!(cache.total_bytes(), 0);
+        assert!(cache.entries.is_empty());
+
+        cache.touch(99, 0, now, || Box::new(|_| {}));
+        let evicted = cache.trim_to(0);
+        assert_eq!(evicted.len(), 1);
         assert!(cache.entries.is_empty());
     }
 

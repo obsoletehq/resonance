@@ -9,7 +9,7 @@ use std::{
 };
 
 use futures::{StreamExt as _, channel::mpsc};
-use gpui::{App, AppContext as _, Context, Entity, Global, Task};
+use gpui::{App, AppContext as _, Context, Entity, Global, Subscription, Task};
 use parking_lot::RwLock;
 
 use crate::{
@@ -276,7 +276,8 @@ struct Recorder {
     track: Option<Track>,
     heard: Duration,
     tracking: Option<ActiveTracking>,
-    _tick: Task<()>,
+    tick: Option<Task<()>>,
+    _observe: Subscription,
 }
 
 struct RecorderHandle(#[allow(dead_code)] Entity<Recorder>);
@@ -284,19 +285,33 @@ impl Global for RecorderHandle {}
 
 impl Recorder {
     fn new(cx: &mut Context<Self>) -> Self {
-        let tick = cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(TICK).await;
-                if this.update(cx, |this, cx| this.tick(cx)).is_err() {
-                    break;
-                }
-            }
+        let observe = cx.observe(&Player::global(cx), |this, _, cx| {
+            this.sync_timer(cx);
         });
-        Self {
+        let mut this = Self {
             track: None,
             heard: Duration::ZERO,
             tracking: None,
-            _tick: tick,
+            tick: None,
+            _observe: observe,
+        };
+        this.sync_timer(cx);
+        this
+    }
+
+    fn sync_timer(&mut self, cx: &mut Context<Self>) {
+        let playing = Player::global(cx).read(cx).state().status == PlayerStatus::Playing;
+        if playing && self.tick.is_none() {
+            self.tick = Some(cx.spawn(async move |this, cx| {
+                loop {
+                    cx.background_executor().timer(TICK).await;
+                    if this.update(cx, |this, cx| this.tick(cx)).is_err() {
+                        break;
+                    }
+                }
+            }));
+        } else if !playing && self.tick.take().is_some() {
+            self.tick(cx);
         }
     }
 

@@ -95,7 +95,7 @@ pub(super) struct Item {
 }
 
 pub(crate) fn file_url(path: &Path) -> String {
-    format!("file://{}", path.display())
+    crate::util::cover::file_url(path)
 }
 
 fn saved_item(item: &SavedItem) -> Item {

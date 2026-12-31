@@ -271,7 +271,7 @@ pub struct Decoder {
     cancel: Arc<AtomicBool>,
     index: Option<Index>,
     reader: Reader,
-    samples: Option<(SampleBuffer<f32>, u64)>,
+    samples: Option<(SampleBuffer<f32>, u64, usize)>,
     /// Frames still to drop to land exactly on a seek target.
     skip: u64,
     /// Frames per second of the packet timestamps; the sample rate for mp4, 1000 for WebM.
@@ -345,6 +345,9 @@ impl Decoder {
         let sample_rate = params
             .and_then(|t| t.codec_params.sample_rate)
             .unwrap_or(44_100);
+        if sample_rate == 0 {
+            return Err(SymphoniaError::Unsupported("zero sample rate"));
+        }
         let container = params
             .and_then(|t| Some((t.codec_params.n_frames?, t.codec_params.time_base?)))
             .map(|(frames, base)| {
@@ -431,16 +434,20 @@ impl Decoder {
             Err(error) => return Err(error),
         };
         let spec = *decoded.spec();
+        if spec.rate == 0 {
+            log::warn!("bad audio packet: zero sample rate");
+            return Ok(true);
+        }
         let channels = spec.channels.count().max(1);
         let capacity = decoded.capacity() as u64;
         if self
             .samples
             .as_ref()
-            .is_none_or(|(_, size)| *size < capacity)
+            .is_none_or(|(_, size, ch)| *size < capacity || *ch != channels)
         {
-            self.samples = Some((SampleBuffer::new(capacity, spec), capacity));
+            self.samples = Some((SampleBuffer::new(capacity, spec), capacity, channels));
         }
-        let Some((samples, _)) = &mut self.samples else {
+        let Some((samples, _, _)) = &mut self.samples else {
             return Ok(true);
         };
         samples.copy_interleaved_ref(decoded);

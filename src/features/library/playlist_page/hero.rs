@@ -36,7 +36,7 @@ static LIKES_SWATCH: LazyLock<Option<SharedString>> = LazyLock::new(|| {
         .and_then(|()| swatch.save(&path).map_err(std::io::Error::other))
         .inspect_err(|error| log::warn!("likes banner swatch: {error}"))
         .ok()?;
-    Some(format!("file://{}", path.display()).into())
+    Some(crate::util::cover::file_url(&path).into())
 });
 
 const ADDED_FOR: Duration = Duration::from_millis(1200);

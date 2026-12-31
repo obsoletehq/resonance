@@ -255,10 +255,11 @@ async fn load_bytes_inner(url: String, use_cache: bool) -> anyhow::Result<(Bytes
             }
             Ok((bytes, false))
         } else {
-            let path = url.strip_prefix("file://").unwrap_or(&url);
-            tokio::fs::read(path)
+            let path = cover::file_path(&url)
+                .ok_or_else(|| anyhow!("invalid file path {url}"))?;
+            tokio::fs::read(&path)
                 .await
-                .with_context(|| format!("reading {path}"))
+                .with_context(|| format!("reading {}", path.display()))
                 .map(|b| (Bytes::from(b), false))
         }
     })

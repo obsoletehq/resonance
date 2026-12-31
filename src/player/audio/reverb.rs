@@ -103,6 +103,7 @@ struct Convolver {
     head: usize,
     input: [Vec<f32>; 2],
     output: [Vec<f32>; 2],
+    sum: Vec<Complex>,
     filled: usize,
 }
 
@@ -130,6 +131,7 @@ impl Convolver {
             head: 0,
             input: [vec![0.0; SIZE], vec![0.0; SIZE]],
             output: [vec![0.0; BLOCK], vec![0.0; BLOCK]],
+            sum: vec![Complex::default(); SIZE],
             filled: 0,
         }
     }
@@ -151,7 +153,6 @@ impl Convolver {
     fn block(&mut self) {
         let parts = self.filters[0].len();
         self.head = (self.head + 1) % parts;
-        let mut sum = vec![Complex::default(); SIZE];
         for ch in 0..2 {
             let spectrum = &mut self.history[ch][self.head];
             for (slot, sample) in spectrum.iter_mut().zip(&self.input[ch]) {
@@ -161,16 +162,16 @@ impl Convolver {
                 };
             }
             self.fft.run(spectrum, false);
-            sum.fill(Complex::default());
+            self.sum.fill(Complex::default());
             for (age, filter) in self.filters[ch].iter().enumerate() {
                 let past = &self.history[ch][(self.head + parts - age) % parts];
-                for ((s, x), h) in sum.iter_mut().zip(past).zip(filter) {
+                for ((s, x), h) in self.sum.iter_mut().zip(past).zip(filter) {
                     s.re += x.re * h.re - x.im * h.im;
                     s.im += x.re * h.im + x.im * h.re;
                 }
             }
-            self.fft.run(&mut sum, true);
-            for (out, value) in self.output[ch].iter_mut().zip(&sum[BLOCK..]) {
+            self.fft.run(&mut self.sum, true);
+            for (out, value) in self.output[ch].iter_mut().zip(&self.sum[BLOCK..]) {
                 *out = value.re / SIZE as f32;
             }
             self.input[ch].copy_within(BLOCK.., 0);
@@ -202,6 +203,10 @@ impl Reverb {
 
     pub fn set_wet(&mut self, wet: f32) {
         self.target = wet;
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.convolver.is_some()
     }
 
     /// Adds the wet signal to the dry one.

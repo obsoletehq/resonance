@@ -244,7 +244,10 @@ fn build_artwork(bytes: &[u8]) -> Option<Retained<MPMediaItemArtwork>> {
     if bounds.width <= 0.0 || bounds.height <= 0.0 {
         return None;
     }
-    let handler = RcBlock::new(move |_size: CGSize| NonNull::from(&*image));
+    let handler = RcBlock::new(move |_size: CGSize| {
+        NonNull::new(Retained::autorelease_ptr(image.clone()))
+            .expect("retained NSImage is non-null")
+    });
     let artwork = unsafe {
         MPMediaItemArtwork::initWithBoundsSize_requestHandler(
             MPMediaItemArtwork::alloc(),

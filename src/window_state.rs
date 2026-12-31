@@ -1,5 +1,10 @@
 //! Port of `electron/window-state.ts`: the window's size and place, kept when the setting is on.
 
+use std::sync::{
+    OnceLock,
+    atomic::{AtomicBool, Ordering},
+};
+
 use gpui::{App, Bounds, Pixels, Size, Window, WindowBounds, point, px, size};
 use serde::{Deserialize, Serialize};
 
@@ -69,12 +74,19 @@ fn restorable(state: Saved, screens: &[Rect], minimum: (f32, f32)) -> Option<Rec
     })
 }
 
+static REMEMBER: OnceLock<AtomicBool> = OnceLock::new();
+
+fn remember_flag() -> &'static AtomicBool {
+    REMEMBER.get_or_init(|| AtomicBool::new(saved().remember))
+}
+
 pub fn remembers() -> bool {
-    saved().remember
+    remember_flag().load(Ordering::Relaxed)
 }
 
 /// Turning it on keeps the present place, turning it off forgets it.
 pub fn set_remember(remember: bool, window: &Window) {
+    remember_flag().store(remember, Ordering::Relaxed);
     storage::save(
         KEY,
         &Saved {
