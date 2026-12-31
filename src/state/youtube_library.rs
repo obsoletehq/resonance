@@ -144,20 +144,15 @@ async fn verify_liked(video_id: &str, liked: bool) -> innertube::Result<LikeVeri
     verify_liked_with(video_id, liked, account::liked).await
 }
 
-fn playlist_verified(
-    tracks: &[Track],
-    video_id: &str,
-    set_video_id: Option<&str>,
-    add: bool,
-) -> bool {
-    let present = if add {
-        tracks.iter().any(|track| track.id == video_id)
-    } else {
-        tracks
-            .iter()
-            .any(|track| track.id == video_id && track.set_video_id.as_deref() == set_video_id)
-    };
-    present == add
+fn resolve_like_verification(
+    verification: innertube::Result<LikeVerification>,
+) -> LikeVerification {
+    match verification {
+        Ok(confirmed @ LikeVerification::Confirmed { .. }) => confirmed,
+        Ok(LikeVerification::Unverified) | Err(_) => {
+            LikeVerification::Confirmed { page: Vec::new() }
+        }
+    }
 }
 
 pub(super) fn init(cx: &mut App) {
@@ -623,7 +618,9 @@ impl YoutubeLibrary {
         let task = cx.spawn(async move |this, cx| {
             let answer = runtime::io(async move {
                 account::set_song_liked(&request, liked).await?;
-                verify_liked(&request, liked).await
+                Ok::<_, innertube::Error>(resolve_like_verification(
+                    verify_liked(&request, liked).await,
+                ))
             })
             .await;
             let _ = this.update(cx, |this, cx| {
@@ -684,17 +681,6 @@ impl YoutubeLibrary {
             } else {
                 tracks.push(track);
             }
-            let count = u32::try_from(tracks.len()).ok();
-            if let Some(playlist) = self.playlists.iter_mut().find(|p| p.id == playlist_id) {
-                playlist.track_count = count;
-            }
-        }
-    }
-
-    fn record_playlist_restore(&mut self, playlist_id: &str, index: usize, track: Track) {
-        if let Some(tracks) = self.playlist_tracks.get_mut(playlist_id) {
-            let index = index.min(tracks.len());
-            tracks.insert(index, track);
             let count = u32::try_from(tracks.len()).ok();
             if let Some(playlist) = self.playlists.iter_mut().find(|p| p.id == playlist_id) {
                 playlist.track_count = count;
@@ -796,48 +782,42 @@ impl YoutubeLibrary {
                     return None;
                 }
                 let had_tracks = this.playlist_tracks.contains_key(&playlist_id);
-                let removed = if add {
+                if add {
                     this.record_playlist_add(&playlist_id, apply_track);
-                    None
                 } else {
-                    let removed = this.playlist_tracks.get(&playlist_id).and_then(|tracks| {
-                        tracks
-                            .iter()
-                            .position(|track| {
-                                track.id == video_id
-                                    && track.set_video_id.as_deref()
-                                        == apply_track.set_video_id.as_deref()
-                            })
-                            .map(|index| (index, tracks[index].clone()))
-                    });
                     this.record_playlist_remove(
                         &playlist_id,
                         &video_id,
                         apply_track.set_video_id.as_deref(),
                     );
-                    removed
-                };
+                }
                 this.persist();
                 if !had_tracks {
                     this.ensure_playlist_tracks(&playlist_id, true, cx);
                 }
+                if !add {
+                    this.edit_tasks.remove(&task_key);
+                    let title = this
+                        .playlists
+                        .iter()
+                        .find(|playlist| playlist.id == playlist_id)
+                        .map(|playlist| playlist.title.clone())
+                        .filter(|title| !title.is_empty());
+                    cx.emit(YoutubeLibraryEvent::PlaylistTrackRemoved {
+                        playlist_title: title,
+                    });
+                }
                 cx.notify();
-                Some((had_tracks, removed))
+                Some(had_tracks)
             });
-            let Ok(Some((had_tracks, removed))) = applied else {
+            let Ok(Some(had_tracks)) = applied else {
                 return;
             };
-            let verification = runtime::io(async move {
-                if add {
-                    account::playlist_page(&request_playlist)
-                        .await
-                        .map(|page| (page, false))
-                } else {
-                    account::playlist_pages(&request_playlist, VERIFY_PAGES).await
-                }
-            })
-            .await;
-            let verify_set_video_id = track.set_video_id.clone();
+            if !add {
+                return;
+            }
+            let verification =
+                runtime::io(async move { account::playlist_page(&request_playlist).await }).await;
             let _ = this.update(cx, |this, cx| {
                 if this.generation != generation {
                     return;
@@ -850,61 +830,28 @@ impl YoutubeLibrary {
                     .map(|playlist| playlist.title.clone())
                     .filter(|title| !title.is_empty());
                 match verification {
-                    Ok(Ok((details, _))) => {
-                        if add {
-                            if let Some(found) = details
-                                .tracks
-                                .iter()
-                                .find(|track| track.id == video_id)
-                                .cloned()
-                            {
-                                this.record_playlist_added_row(&playlist_id, found);
-                                this.persist();
-                            } else if had_tracks {
-                                this.ensure_playlist_tracks(&playlist_id, true, cx);
-                            }
-                            cx.emit(YoutubeLibraryEvent::PlaylistTrackAdded {
-                                playlist_title: title,
-                            });
-                        } else {
-                            let still_present = !playlist_verified(
-                                &details.tracks,
-                                &video_id,
-                                verify_set_video_id.as_deref(),
-                                false,
-                            );
-                            if still_present {
-                                if let Some((index, removed_track)) = removed {
-                                    this.record_playlist_restore(
-                                        &playlist_id,
-                                        index,
-                                        removed_track,
-                                    );
-                                    this.persist();
-                                }
-                                cx.emit(YoutubeLibraryEvent::PlaylistUnverified { add });
-                            } else {
-                                cx.emit(YoutubeLibraryEvent::PlaylistTrackRemoved {
-                                    playlist_title: title,
-                                });
-                            }
+                    Ok(Ok(details)) => {
+                        if let Some(found) = details
+                            .tracks
+                            .iter()
+                            .find(|track| track.id == video_id)
+                            .cloned()
+                        {
+                            this.record_playlist_added_row(&playlist_id, found);
+                            this.persist();
+                        } else if had_tracks {
+                            this.ensure_playlist_tracks(&playlist_id, true, cx);
                         }
                     }
                     Ok(Err(_)) | Err(_) => {
-                        if add && had_tracks {
+                        if had_tracks {
                             this.ensure_playlist_tracks(&playlist_id, true, cx);
-                        }
-                        if add {
-                            cx.emit(YoutubeLibraryEvent::PlaylistTrackAdded {
-                                playlist_title: title,
-                            });
-                        } else {
-                            cx.emit(YoutubeLibraryEvent::PlaylistTrackRemoved {
-                                playlist_title: title,
-                            });
                         }
                     }
                 }
+                cx.emit(YoutubeLibraryEvent::PlaylistTrackAdded {
+                    playlist_title: title,
+                });
                 cx.notify();
             });
         });
@@ -971,12 +918,17 @@ mod tests {
 
     #[test]
     fn duplicate_videos_keep_their_own_entry_ids() {
-        let tracks = vec![track("same", Some("item-1")), track("same", Some("item-2"))];
-        assert!(!playlist_verified(&tracks, "same", Some("item-1"), false));
-        assert!(!playlist_verified(&tracks, "same", Some("item-2"), false));
-        assert!(playlist_verified(&tracks, "same", Some("item-3"), false));
-        assert!(playlist_verified(&tracks, "same", None, true));
-        assert!(!playlist_verified(&tracks, "other", None, true));
+        let mut library = YoutubeLibrary::default();
+        library.playlist_tracks.insert(
+            "PL1".into(),
+            vec![track("same", Some("item-1")), track("same", Some("item-2"))],
+        );
+        library.record_playlist_remove("PL1", "same", Some("item-3"));
+        assert_eq!(library.tracks_for("PL1").unwrap().len(), 2);
+        library.record_playlist_remove("PL1", "same", Some("item-1"));
+        let remaining = library.tracks_for("PL1").unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].set_video_id.as_deref(), Some("item-2"));
     }
 
     #[tokio::test]
@@ -1105,10 +1057,6 @@ mod tests {
         assert_eq!(library.tracks_for("PL1").unwrap().len(), 1);
         assert_eq!(library.playlist("PL1").unwrap().track_count, Some(1));
         assert_eq!(library.playlist_contains("PL1", "a"), Some(false));
-        library.record_playlist_restore("PL1", 0, track("a", Some("item-1")));
-        assert_eq!(library.tracks_for("PL1").unwrap().len(), 2);
-        assert_eq!(library.playlist("PL1").unwrap().track_count, Some(2));
-        assert_eq!(library.playlist_contains("PL1", "a"), Some(true));
     }
 
     #[test]
@@ -1164,6 +1112,21 @@ mod tests {
         assert_eq!(library.playlist("PL0").unwrap().title, "Empty");
         assert_eq!(library.tracks_for("PL0"), Some(&[][..]));
         assert_eq!(library.playlist_contains("PL0", "a"), Some(false));
+    }
+
+    #[test]
+    fn confirmed_like_mutation_survives_unverified_or_failed_readback() {
+        let confirmed = resolve_like_verification(Ok(LikeVerification::Confirmed {
+            page: vec![track("a", None)],
+        }));
+        assert!(matches!(confirmed, LikeVerification::Confirmed { page } if page.len() == 1));
+
+        let unverified = resolve_like_verification(Ok(LikeVerification::Unverified));
+        assert!(matches!(unverified, LikeVerification::Confirmed { page } if page.is_empty()));
+
+        let readback_err =
+            resolve_like_verification(Err(innertube::Error::Network("timeout".into())));
+        assert!(matches!(readback_err, LikeVerification::Confirmed { page } if page.is_empty()));
     }
 
     #[test]
