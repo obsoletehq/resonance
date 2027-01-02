@@ -5,7 +5,8 @@ use std::time::{Duration, Instant};
 use gpui::{
     Bounds, Context, CursorStyle, DispatchPhase, Hitbox, HitboxBehavior, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, Render,
-    ScrollEvent, Styled as _, Subscription, Task, WeakEntity, Window, canvas, div, point, px,
+    ScrollEvent, SharedString, Styled as _, Subscription, Task, WeakEntity, Window, canvas, div,
+    point, px,
 };
 
 use self::paint::{Draw, Laid};
@@ -18,6 +19,7 @@ use crate::{
     i18n::t,
     player::{Player, PlayerStatus},
     state::{Modal, Modals},
+    theme::ActiveTheme as _,
     ui::{DropdownMenu, MenuItem},
     util::ease::cubic_bezier,
 };
@@ -61,6 +63,7 @@ pub struct LyricsView {
     model: Model,
     version: Option<u64>,
     laid: Laid,
+    font_family: SharedString,
     size: (f32, f32),
     motion: Motion,
     follower: Follower,
@@ -91,6 +94,7 @@ impl LyricsView {
             model: Model::default(),
             version: None,
             laid: Laid::default(),
+            font_family: cx.fonts().display.clone(),
             size: (0., 0.),
             motion: Motion::default(),
             follower: Follower::default(),
@@ -131,10 +135,13 @@ impl LyricsView {
             self.following = true;
             self.free = None;
         }
+        let active_font = cx.fonts().display.clone();
+        let new_font = self.font_family != active_font;
         let resized = self.size != (width, height);
-        if new_text || resized {
-            if new_text || self.size.0 != width {
-                self.laid = paint::lay_out(&self.model, width, window);
+        if new_text || new_font || resized {
+            if new_text || new_font || self.size.0 != width {
+                self.font_family = active_font.clone();
+                self.laid = paint::lay_out(&self.model, width, &active_font, window);
             }
             self.size = (width, height);
             if new_text {
@@ -320,9 +327,15 @@ impl Render for LyricsView {
                 if clickable {
                     window.set_cursor_style(CursorStyle::PointingHand, &hitbox);
                 }
+                let font_family = cx.fonts().display.clone();
                 window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
                     for draw in &draws {
-                        draw.paint(point(bounds.origin.x, bounds.origin.y), window, cx);
+                        draw.paint(
+                            point(bounds.origin.x, bounds.origin.y),
+                            &font_family,
+                            window,
+                            cx,
+                        );
                     }
                 });
                 listen(view.downgrade(), bounds, hitbox, window);

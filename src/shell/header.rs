@@ -1,7 +1,7 @@
 use gpui::{
     Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
-    prelude::FluentBuilder as _, px, svg,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -58,7 +58,7 @@ fn arrow(
                 button.opacity(0.25)
             }
         })
-        .child(svg().path(icon).size(px(18.)).text_color(ink))
+        .child(crate::icons::svg(icon).size(px(18.)).text_color(ink))
 }
 
 impl Render for Header {

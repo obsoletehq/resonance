@@ -35,8 +35,7 @@ impl Default for PlayIcon {
 
 impl RenderOnce for PlayIcon {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        svg()
-            .path("icons/mingcute/play-fill.svg")
+        crate::icons::svg("icons/mingcute/play-fill.svg")
             .flex_none()
             .size(self.size)
             .text_color(self.color.unwrap_or(cx.colors().text_primary))
@@ -76,8 +75,7 @@ impl Default for PauseIcon {
 
 impl RenderOnce for PauseIcon {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        svg()
-            .path("icons/mingcute/pause-fill.svg")
+        crate::icons::svg("icons/mingcute/pause-fill.svg")
             .flex_none()
             .size(self.size)
             .text_color(self.color.unwrap_or(cx.colors().text_primary))

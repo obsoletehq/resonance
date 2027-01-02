@@ -6,7 +6,7 @@ use std::{
 
 use gpui::{
     Animation, AnimationExt, AnyElement, App, ElementId, FontWeight, IntoElement, RenderOnce,
-    SharedString, Window, div, prelude::*, px, relative, svg,
+    SharedString, Window, div, prelude::*, px, relative,
 };
 use serde_json::Value;
 
@@ -263,7 +263,7 @@ impl RenderOnce for SettingRow {
                     .flex_shrink_0()
                     .self_start()
                     .pt(px(1.))
-                    .child(svg().path(path).size(px(18.)).text_color(tertiary))
+                    .child(crate::icons::svg(path).size(px(18.)).text_color(tertiary))
             }))
             .child(self.text.element(window, cx))
             .children(

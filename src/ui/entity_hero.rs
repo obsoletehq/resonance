@@ -12,7 +12,7 @@ use crate::{
 pub fn hero_title(title: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .min_w_0()
-        .font_family(font::DISPLAY)
+        .font_family(cx.fonts().display.clone())
         .font_weight(FontWeight::BOLD)
         .text_size(px(30.))
         .line_height(relative(1.15))

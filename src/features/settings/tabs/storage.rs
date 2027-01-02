@@ -333,8 +333,7 @@ fn notice(
                 .rounded_full()
                 .bg(colors.border_alpha_14)
                 .child(
-                    svg()
-                        .path(icon)
+                    crate::icons::svg(icon)
                         .size(px(32.))
                         .text_color(colors.text_primary),
                 )

@@ -1,6 +1,7 @@
 mod activity;
 mod client;
 mod ipc;
+mod lyrics;
 
 use std::time::{Duration, Instant};
 
@@ -12,11 +13,12 @@ use self::{
     client::{Desired, STATUS},
 };
 use crate::{
+    features::lyrics::LyricsState,
     innertube::catalog,
     models::Track,
     player::{Player, PlayerStatus},
     runtime,
-    state::DiscordSettings,
+    state::{DiscordSettings, discord_settings_store::DiscordValues},
     util::{blur::Lru, cover},
 };
 pub use client::ConnectionStatus;
@@ -44,6 +46,7 @@ struct Presence {
     photos: Lru<String, Option<String>>,
     cover_task: Option<(String, Task<()>)>,
     photo_task: Option<(String, Task<()>)>,
+    lyrics_subscription: Option<Subscription>,
     _subscriptions: [Subscription; 3],
 }
 
@@ -99,11 +102,42 @@ impl Presence {
             photos: Lru::new(CACHE_CAPACITY),
             cover_task: None,
             photo_task: None,
+            lyrics_subscription: None,
             _subscriptions: subscriptions,
         }
     }
 
-    fn listening(&mut self, cx: &mut Context<Self>) -> Option<Listening> {
+    fn sync_lyrics_subscription(&mut self, values: &DiscordValues, cx: &mut Context<Self>) {
+        if values.enabled && values.show_lyrics {
+            if self.lyrics_subscription.is_none() {
+                let state = LyricsState::global(cx);
+                self.lyrics_subscription =
+                    Some(cx.observe(&state, |this, _, cx| this.update(false, cx)));
+            }
+        } else {
+            self.lyrics_subscription = None;
+        }
+    }
+
+    fn resolve_lyric(
+        track_id: &str,
+        status: PlayerStatus,
+        position_ms: u64,
+        cx: &mut Context<Self>,
+    ) -> Option<(String, Option<String>)> {
+        if status != PlayerStatus::Playing {
+            return None;
+        }
+        let state = LyricsState::global(cx);
+        let state = state.read(cx);
+        if state.track().map(|track| track.id.as_str()) != Some(track_id) {
+            return None;
+        }
+        let found = state.lyrics().filter(|lyrics| lyrics.synced)?;
+        lyrics::lyric_at(found, state.offset_ms(cx), position_ms)
+    }
+
+    fn listening(&mut self, values: &DiscordValues, cx: &mut Context<Self>) -> Option<Listening> {
         let player = Player::global(cx);
         let (track, status, position_ms, duration_ms, playback_rate) = {
             let player = player.read(cx);
@@ -120,16 +154,20 @@ impl Presence {
                 player.state().playback_rate,
             )
         };
-        let settings = DiscordSettings::global(cx).read(cx).values().clone();
-        let enabled = settings.enabled;
-        let cover_url = if enabled && settings.show_artwork {
+        let enabled = values.enabled;
+        let cover_url = if enabled && values.show_artwork {
             self.square_cover(&track, cx)
         } else {
             track.cover_url().to_owned()
         };
-        let artist_image_url = (enabled && settings.show_artist_small_image)
+        let artist_image_url = (enabled && values.show_artist_small_image)
             .then(|| self.artist_photo(track.artist_id()?, cx))
             .flatten();
+        let lyric = if enabled && values.show_lyrics {
+            Self::resolve_lyric(&track.id, status, position_ms, cx)
+        } else {
+            None
+        };
         Some(Listening {
             status,
             track_id: if track.is_local() || track.is_soundcloud() {
@@ -143,6 +181,7 @@ impl Presence {
             album: track.album.as_ref().map(|album| album.title.clone()),
             cover_url,
             artist_image_url,
+            lyric,
             position_ms,
             duration_ms,
             playback_rate,
@@ -215,8 +254,9 @@ impl Presence {
 
     fn update(&mut self, settings_changed: bool, cx: &mut Context<Self>) {
         let values = DiscordSettings::global(cx).read(cx).values().clone();
+        self.sync_lyrics_subscription(&values, cx);
         let listening = if values.enabled {
-            self.listening(cx)
+            self.listening(&values, cx)
         } else {
             None
         };
@@ -277,6 +317,7 @@ mod tests {
             album: None,
             cover_url: String::new(),
             artist_image_url: None,
+            lyric: None,
             position_ms: 1_000,
             duration_ms: 100_000,
             playback_rate: 1.0,

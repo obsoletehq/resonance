@@ -703,6 +703,7 @@
     "min": "хв",
     "sec": "сек",
     "empty_title": "Цей плейліст порожній",
+    "station_empty": "Не знайдено треків для запуску цієї станції",
     "empty_subtitle": "Знайдіть пісні, щоб додати їх",
     "likes_empty": "Поки немає вподобаних треків",
     "likes_load_failed": "Не вдалося завантажити улюблені пісні",
@@ -919,11 +920,15 @@
       "status_display": {
         "title": "Формат статусу",
         "description": "Виберіть, що відображається в заголовку статусу «Слухає...» у Discord.",
-        "artist": "Виконавець (За замовчуванням)",
+        "artist": "Виконавець",
         "song": "Назва треку",
         "artist_song": "Виконавець — Трек",
         "song_artist": "Трек — Виконавець",
         "app": "Resonance (Назва додатку)"
+      },
+      "show_lyrics": {
+        "title": "Синхронний текст",
+        "description": "Замінює рядки виконавця та альбому двома синхронними рядками тексту за раз. Повертається до інформації про трек на паузі або без тексту."
       },
       "show_timeline": {
         "title": "Шкала часу треку",
@@ -1222,9 +1227,18 @@
       "dark": "Темна",
       "system": "Системна"
     },
+    "artwork_palette": {
+      "title": "Палітра обкладинки",
+      "description": "Забарвлює фон і акценти в кольори обкладинки поточного треку."
+    },
     "accent": {
       "title": "Акцентний колір",
       "description": "Кнопки, повзунки та виділення."
+    },
+    "icon_pack": {
+      "title": "Набір іконок",
+      "description": "Виберіть стиль іконок у застосунку.",
+      "default": "За замовчуванням"
     },
     "branding": {
       "title": "Брендинг",
@@ -1522,6 +1536,20 @@
       "error_connect": "Не вдалося зв'язатися з ListenBrainz. Спробуйте ще раз.",
       "toast_connected": "Підключено до ListenBrainz як {user}",
       "toast_token_expired": "Токен ListenBrainz більше недійсний. Підключіть обліковий запис знову в налаштуваннях."
+    },
+    "font": {
+      "title": "Шрифт",
+      "description": "Шрифт інтерфейсу. Пошук і встановлення з Google Fonts.",
+      "default_name": "За замовчуванням",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Пошук у Google Fonts...",
+      "section_installed": "Встановлені",
+      "section_google": "Google Fonts",
+      "loading": "Завантаження Google Fonts...",
+      "no_results": "Шрифти не знайдено.",
+      "catalog_error": "Не вдалося завантажити Google Fonts.",
+      "retry": "Повторити",
+      "install_error": "Не вдалося встановити {family}."
     }
   },
   "toast": {

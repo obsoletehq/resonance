@@ -1,6 +1,4 @@
-use gpui::{
-    App, ElementId, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px, svg,
-};
+use gpui::{App, ElementId, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px};
 
 use crate::{
     i18n,
@@ -55,7 +53,7 @@ fn action(
     } else {
         rest
     };
-    let mut glyph = svg().path(icon).size(px(18.)).text_color(color);
+    let mut glyph = crate::icons::svg(icon).size(px(18.)).text_color(color);
     let mut button = div()
         .id(ElementId::from(id))
         .group(id)

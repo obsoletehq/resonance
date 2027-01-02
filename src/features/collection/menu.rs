@@ -1,6 +1,7 @@
 use gpui::{App, SharedString, px};
 
 use crate::{
+    features::player::playlist_station_menu_item,
     i18n::t,
     router::CollectionKind,
     state::{
@@ -39,7 +40,16 @@ pub fn release_menu_items(
         subtitle,
         artwork_url: (!cover_url.is_empty()).then(|| cover_url.to_string()),
     };
-    vec![
+    let mut items = Vec::new();
+    if kind == CollectionKind::Playlist {
+        let playlist_id = id.to_string();
+        items.push(playlist_station_menu_item(
+            playlist_id.clone(),
+            Some(playlist_id),
+            |_| Vec::new(),
+        ));
+    }
+    items.extend([
         MenuItem::new("add-to-library", t("common.add_to_library"))
             .icon("icons/lu/lu-folder-plus.svg")
             .icon_size(px(15.))
@@ -53,5 +63,6 @@ pub fn release_menu_items(
             .on_click(move |_, cx| {
                 open_share(shared.clone(), cx);
             }),
-    ]
+    ]);
+    items
 }

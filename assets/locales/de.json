@@ -519,6 +519,7 @@
     "min": "Min.",
     "sec": "Sek.",
     "empty_title": "Diese Playlist ist leer",
+    "station_empty": "Keine abspielbaren Titel für diese Station gefunden",
     "empty_subtitle": "Suche nach Titeln, die du hinzufügen möchtest"
   },
   "search": {
@@ -736,6 +737,10 @@
         "artist_song": "Künstler - Titel",
         "song_artist": "Titel - Künstler",
         "app": "Resonance"
+      },
+      "show_lyrics": {
+        "title": "Synchronisierte Songtexte",
+        "description": "Ersetzt Künstler- und Albumzeile durch jeweils zwei synchronisierte Songtextzeilen. Fällt bei Pause oder ohne Text auf die Songinfos zurück."
       },
       "show_timeline": {
         "title": "Zeitleiste",
@@ -993,9 +998,18 @@
       "dark": "Dunkel",
       "system": "System"
     },
+    "artwork_palette": {
+      "title": "Cover-Palette",
+      "description": "Hintergrund und Akzentfarben aus dem aktuellen Cover ableiten."
+    },
     "accent": {
       "title": "Akzentfarbe",
       "description": "Schaltflächen, Regler und Hervorhebungen."
+    },
+    "icon_pack": {
+      "title": "Icon-Paket",
+      "description": "Wähle den Stil der Symbole in der App.",
+      "default": "Standard"
     },
     "branding": {
       "title": "Branding",
@@ -1305,6 +1319,20 @@
       "error_connect": "ListenBrainz ist nicht erreichbar. Bitte erneut versuchen.",
       "toast_connected": "Mit ListenBrainz verbunden als {user}",
       "toast_token_expired": "ListenBrainz-Token ist nicht mehr gültig. Bitte in den Einstellungen neu verbinden."
+    },
+    "font": {
+      "title": "Schriftart",
+      "description": "Schriftart der Oberfläche. Aus Google Fonts suchen und installieren.",
+      "default_name": "Standard",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Google Fonts durchsuchen...",
+      "section_installed": "Installiert",
+      "section_google": "Google Fonts",
+      "loading": "Google Fonts werden geladen...",
+      "no_results": "Keine Schriftarten gefunden.",
+      "catalog_error": "Google Fonts konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "install_error": "{family} konnte nicht installiert werden."
     }
   },
   "toast": {

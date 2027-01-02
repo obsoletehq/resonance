@@ -259,7 +259,7 @@ impl Render for AccountTab {
             .flex_col()
             .w_full()
             .gap(px(22.))
-            .font_family(theme::font::SANS)
+            .font_family(cx.fonts().sans.clone())
             .children((!searching).then(|| mini_profile(&self.session, window, cx)))
             .child(
                 SettingSection::new()

@@ -4,7 +4,7 @@ use gpui::{
     AnyElement, Context, FontWeight, HighlightStyle, Hsla, InteractiveElement as _,
     InteractiveText, IntoElement, ParentElement as _, Render, ScrollHandle, SharedString,
     StatefulInteractiveElement as _, Styled as _, StyledText, UnderlineStyle, Window, div,
-    linear_color_stop, linear_gradient, prelude::FluentBuilder as _, px, relative, rgb, svg,
+    linear_color_stop, linear_gradient, prelude::FluentBuilder as _, px, relative, rgb,
 };
 use regex::Regex;
 
@@ -308,8 +308,7 @@ impl Render for ArtistProfileModal {
             .cursor_pointer()
             .hover(|style| style.bg(colors.fill))
             .child(
-                svg()
-                    .path("icons/mingcute/close-line.svg")
+                crate::icons::svg("icons/mingcute/close-line.svg")
                     .size(px(17.))
                     .text_color(colors.text_tertiary)
                     .group_hover("artist-profile-close", |icon| {

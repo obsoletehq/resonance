@@ -4,7 +4,7 @@ use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
     MouseMoveEvent, ParentElement as _, Pixels, Point, ScrollHandle, SharedString, Stateful,
     StatefulInteractiveElement as _, Styled as _, Window, div, point, prelude::FluentBuilder as _,
-    px, svg,
+    px,
 };
 
 use super::{PlaylistPage, tracks::TrackSort};
@@ -284,7 +284,7 @@ impl PlaylistPage {
                 .min_h(window.viewport_size().height * fraction)
         };
         let glyph = |path: &'static str, size: f32, color| {
-            svg().path(path).size(px(size)).text_color(color)
+            crate::icons::svg(path).size(px(size)).text_color(color)
         };
         if self.sorted.is_empty()
             && let Some(notice) = self.likes_notice(cx)

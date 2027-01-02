@@ -36,5 +36,7 @@ impl PageBackdrop {
 }
 
 pub fn has_page_backdrop(cx: &App) -> bool {
-    cx.theme().is_dark && PageBackdrop::global(cx).read(cx).cover_url.is_some()
+    cx.theme().is_dark
+        && !super::has_artwork_background(cx)
+        && PageBackdrop::global(cx).read(cx).cover_url.is_some()
 }

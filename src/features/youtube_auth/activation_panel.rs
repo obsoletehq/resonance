@@ -3,7 +3,7 @@ use std::time::Duration;
 use gpui::{
     Animation, AnimationExt as _, App, ClickEvent, FontWeight, InteractiveElement as _,
     IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Window, div, prelude::FluentBuilder as _, px, svg,
+    Window, div, prelude::FluentBuilder as _, px,
 };
 
 use crate::{
@@ -93,8 +93,7 @@ fn activation_code(
                 .on_click(on_copy)
                 .child(SharedString::from(code.user_code.clone()))
                 .child(
-                    svg()
-                        .path(icon)
+                    crate::icons::svg(icon)
                         .size(px(14.))
                         .flex_shrink_0()
                         .text_color(colors.text_primary.opacity(0.7)),
@@ -125,8 +124,7 @@ pub fn window_panel(cx: &App) -> impl IntoElement {
                 .rounded(px(16.))
                 .bg(colors.fill_hover)
                 .child(
-                    svg()
-                        .path("icons/mingcute/youtube-fill.svg")
+                    crate::icons::svg("icons/mingcute/youtube-fill.svg")
                         .size(px(28.))
                         .text_color(colors.text_primary),
                 ),

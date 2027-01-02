@@ -63,7 +63,7 @@ impl Render for TextTooltip {
             .border_1()
             .border_color(colors.border_primary)
             .bg(colors.bg_elevated)
-            .font_family(font::SANS)
+            .font_family(cx.fonts().sans.clone())
             .text_size(text::BODY)
             .text_color(colors.text_primary)
             .whitespace_nowrap()

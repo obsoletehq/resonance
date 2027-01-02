@@ -1,7 +1,7 @@
 use gpui::{
     App, Div, ElementId, Entity, Focusable as _, Hsla, InteractiveElement as _, ParentElement as _,
     Pixels, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px, svg,
+    prelude::FluentBuilder as _, px,
 };
 
 use crate::{
@@ -36,8 +36,7 @@ pub(super) fn search_field(
         .cursor_text()
         .on_click(move |_, window, cx| window.focus(&focus, cx))
         .child(
-            svg()
-                .path("icons/mingcute/search2-line.svg")
+            crate::icons::svg("icons/mingcute/search2-line.svg")
                 .size(px(16.))
                 .flex_none()
                 .text_color(colors.text_secondary),
@@ -70,8 +69,7 @@ pub(super) fn search_field(
                     .flex_none()
                     .cursor_pointer()
                     .child(
-                        svg()
-                            .path(clear.0)
+                        crate::icons::svg(clear.0)
                             .size(clear.1)
                             .text_color(colors.text_tertiary)
                             .group_hover("search-clear", move |s| s.text_color(primary)),

@@ -1,6 +1,6 @@
 use gpui::{
     App, ClickEvent, Div, ElementId, Entity, FontWeight, ScrollHandle, SharedString, SpringConfig,
-    Stateful, Window, div, prelude::*, px, rgb, svg,
+    Stateful, Window, div, prelude::*, px, rgb,
 };
 
 use super::{
@@ -194,8 +194,7 @@ fn nav_item(
             item.hover(move |style| style.text_color(primary))
         })
         .child(
-            svg()
-                .path(icon)
+            crate::icons::svg(icon)
                 .relative()
                 .flex_shrink_0()
                 .size(px(16.))
@@ -300,8 +299,7 @@ fn footer(cx: &App) -> Div {
                         .hover(move |style| style.bg(red.opacity(0.1)))
                         .tip(t("settings.profile.sign_out"))
                         .child(
-                            svg()
-                                .path("icons/mingcute/exit-line.svg")
+                            crate::icons::svg("icons/mingcute/exit-line.svg")
                                 .size(px(16.))
                                 .text_color(tertiary)
                                 .group_hover("settings-sign-out", move |style| {

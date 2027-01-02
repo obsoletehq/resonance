@@ -17,9 +17,11 @@ use super::{
     wave_backdrop::wave_backdrop,
 };
 use crate::{
-    features::player::song_menu_items,
+    features::player::{playlist_station_menu_item, song_menu_items},
     i18n::t,
-    innertube, runtime,
+    innertube,
+    player::radio::has_station_seed,
+    runtime,
     state::{
         AccountLikes, Connectivity, History, Library, Modals, MusicService, SavedKind, Services,
         YoutubeLibrary, modal_store::LibraryItemDetail, share_store,
@@ -303,27 +305,48 @@ impl HomePage {
         match target {
             MenuTarget::Item(Item::Track(track)) => song_menu_items(track, None, cx),
             MenuTarget::Item(Item::Album(album)) => Self::collection_menu(album),
-            MenuTarget::Mix(mix) => [
-                ("play", "artist.play", "icons/mingcute/play-fill.svg", false),
-                (
-                    "add-to-queue",
-                    "artist.add_to_queue",
-                    "icons/mingcute/add-fill.svg",
-                    true,
-                ),
-            ]
-            .into_iter()
-            .map(|(id, label, icon, queue)| {
-                let view = cx.weak_entity();
-                let mix = mix.clone();
-                MenuItem::new(id, t(label))
-                    .icon(icon)
-                    .on_click(move |_, cx| {
-                        view.update(cx, |this, cx| this.run_mix(mix.clone(), queue, cx))
-                            .ok();
-                    })
-            })
-            .collect(),
+            MenuTarget::Mix(mix) => {
+                let mut items = Vec::new();
+                let radio = match mix {
+                    Mix::Daily(daily) if has_station_seed(&daily.tracks) => {
+                        Some((daily.id.clone(), None, daily.tracks.clone()))
+                    }
+                    Mix::Daily(_) => None,
+                    Mix::Playlist(card) => {
+                        Some((card.id.clone(), Some(card.id.clone()), Vec::new()))
+                    }
+                };
+                if let Some((playlist_id, remote_id, tracks)) = radio {
+                    items.push(playlist_station_menu_item(
+                        playlist_id,
+                        remote_id,
+                        move |_| tracks.clone(),
+                    ));
+                }
+                items.extend(
+                    [
+                        ("play", "artist.play", "icons/mingcute/play-fill.svg", false),
+                        (
+                            "add-to-queue",
+                            "artist.add_to_queue",
+                            "icons/mingcute/add-fill.svg",
+                            true,
+                        ),
+                    ]
+                    .into_iter()
+                    .map(|(id, label, icon, queue)| {
+                        let view = cx.weak_entity();
+                        let mix = mix.clone();
+                        MenuItem::new(id, t(label))
+                            .icon(icon)
+                            .on_click(move |_, cx| {
+                                view.update(cx, |this, cx| this.run_mix(mix.clone(), queue, cx))
+                                    .ok();
+                            })
+                    }),
+                );
+                items
+            }
         }
     }
 

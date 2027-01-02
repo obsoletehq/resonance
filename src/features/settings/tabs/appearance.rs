@@ -1,4 +1,5 @@
 mod accent_picker;
+mod font_picker;
 mod theme_picker;
 
 use gpui::{
@@ -6,25 +7,29 @@ use gpui::{
     px,
 };
 
-use self::{accent_picker::AccentPicker, theme_picker::ThemePicker};
+use self::{accent_picker::AccentPicker, font_picker::FontPicker, theme_picker::ThemePicker};
 use crate::{
     features::settings::controls::{SettingBlock, SettingRow, SettingSection},
     i18n::{self, t},
-    state::{self, MotionPrefs, SidebarPrefs},
+    icons::{self, IconPack},
+    state::{self, ArtworkPalette, MotionPrefs, SidebarPrefs},
     ui::{MenuIcon, MenuSelect, SelectOption, ToggleSwitch},
     window_state,
 };
 
 pub struct AppearanceTab {
     accent: Entity<AccentPicker>,
-    _subscriptions: [Subscription; 2],
+    font: Entity<FontPicker>,
+    _subscriptions: [Subscription; 3],
 }
 
 impl AppearanceTab {
     pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self {
             accent: cx.new(AccentPicker::new),
+            font: cx.new(FontPicker::new),
             _subscriptions: [
+                cx.observe(&ArtworkPalette::global(cx), |_, _, cx| cx.notify()),
                 cx.observe(&MotionPrefs::global(cx), |_, _, cx| cx.notify()),
                 cx.observe(&SidebarPrefs::global(cx), |_, _, cx| cx.notify()),
             ],
@@ -77,7 +82,12 @@ impl Render for AppearanceTab {
         let languages = i18n::LOCALES.map(|(code, name, flag)| {
             SelectOption::new(code, name).icon(MenuIcon::Text(flag.into()))
         });
+        let icon_packs = IconPack::ALL.map(|pack| {
+            SelectOption::new(pack, pack.label())
+                .icon(MenuIcon::SvgPreview(icons::preview_paths(pack)))
+        });
         let popup_morph = MotionPrefs::global(cx).read(cx).popup_morph();
+        let artwork_palette = ArtworkPalette::global(cx).read(cx).enabled();
         let picker_width =
             px(940.).min(window.viewport_size().width - px(32.)) - px(240. + 8. + 40. + 32.);
 
@@ -99,8 +109,35 @@ impl Render for AppearanceTab {
                     .child(ThemePicker::new(state::stored_theme_mode(), picker_width)),
             )
             .row(
+                SettingRow::keyed(
+                    "settings.artwork_palette.title",
+                    "settings.artwork_palette.description",
+                )
+                .control(
+                    ToggleSwitch::new("artwork-palette", artwork_palette).on_change(|on, _, cx| {
+                        ArtworkPalette::global(cx).update(cx, |prefs, cx| prefs.set_enabled(on, cx))
+                    }),
+                ),
+            )
+            .row(
                 SettingRow::keyed("settings.accent.title", "settings.accent.description")
                     .control(self.accent.clone()),
+            )
+            .row(
+                SettingRow::keyed("settings.font.title", "settings.font.description")
+                    .control(self.font.clone()),
+            )
+            .row(
+                SettingRow::keyed("settings.icon_pack.title", "settings.icon_pack.description")
+                    .control(
+                        MenuSelect::new("icon-pack", icons::pack())
+                            .options(icon_packs)
+                            .on_change(|pack, _, cx| {
+                                icons::set_pack(*pack);
+                                cx.refresh_windows();
+                            })
+                            .min_w(px(230.)),
+                    ),
             )
             .row(
                 SettingRow::keyed(

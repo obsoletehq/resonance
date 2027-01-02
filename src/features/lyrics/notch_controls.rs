@@ -2,7 +2,7 @@ use gpui::{
     AnyElement, App, Context, ElementId, FocusHandle, FontWeight, Hsla, InteractiveElement,
     IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, TransformationMatrix, Window,
-    canvas, deferred, div, prelude::FluentBuilder as _, px, svg,
+    canvas, deferred, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -88,8 +88,7 @@ fn inline_svg(key: SharedString, data: String, side: f32, color: Hsla) -> AnyEle
 }
 
 fn icon(path: &'static str, side: f32, color: Hsla) -> impl IntoElement {
-    svg()
-        .path(path)
+    crate::icons::svg(path)
         .flex_none()
         .size(px(side))
         .text_color(color)

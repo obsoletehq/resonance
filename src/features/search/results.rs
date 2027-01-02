@@ -1,7 +1,7 @@
 use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    linear_color_stop, linear_gradient, prelude::FluentBuilder as _, px, svg,
+    linear_color_stop, linear_gradient, prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -188,8 +188,7 @@ impl SearchPanel {
                     })
                     .on_click(cx.listener(move |this, _, _, cx| this.set_filter(filter, cx)))
                     .child(
-                        svg()
-                            .path(filter.icon())
+                        crate::icons::svg(filter.icon())
                             .size(px(15.))
                             .text_color(if active { hover_ink } else { ink })
                             .when(!active, |icon| {

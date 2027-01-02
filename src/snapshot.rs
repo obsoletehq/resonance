@@ -14,7 +14,7 @@ use gpui::{
 use crate::{
     router::Router,
     state,
-    theme::{ActiveTheme as _, Theme, ThemeMode, font},
+    theme::{ActiveTheme as _, Theme, ThemeMode},
 };
 
 struct Canvas<V>(Entity<V>);
@@ -25,7 +25,7 @@ impl<V: Render> Render for Canvas<V> {
             .relative()
             .size_full()
             .bg(cx.colors().bg_canvas)
-            .font_family(font::SANS)
+            .font_family(cx.fonts().sans.clone())
             .text_color(cx.colors().text_primary)
             .child(self.0.clone())
     }

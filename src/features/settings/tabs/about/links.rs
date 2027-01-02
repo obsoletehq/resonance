@@ -42,7 +42,7 @@ pub fn about_links(cx: &App) -> impl IntoElement {
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(text)
                 .on_click(move |_, _, cx| cx.open_url(url))
-                .child(svg().path(icon).size(px(17.)).text_color(text))
+                .child(crate::icons::svg(icon).size(px(17.)).text_color(text))
                 .child(t(label))
         }))
 }

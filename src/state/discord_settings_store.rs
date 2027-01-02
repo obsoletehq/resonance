@@ -9,11 +9,11 @@ const STORAGE_KEY: &str = "resonance_discord_settings_v1";
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StatusDisplayType {
-    #[default]
     Artist,
     Title,
     ArtistTitle,
     TitleArtist,
+    #[default]
     App,
 }
 
@@ -22,6 +22,7 @@ pub enum StatusDisplayType {
 pub struct DiscordValues {
     pub enabled: bool,
     pub status_display_type: StatusDisplayType,
+    pub show_lyrics: bool,
     pub show_artwork: bool,
     pub show_artist_small_image: bool,
     pub show_time: bool,
@@ -38,6 +39,7 @@ impl DiscordValues {
         let mut values = Self {
             enabled: flag("enabled", true),
             status_display_type: field(saved, "statusDisplayType").unwrap_or_default(),
+            show_lyrics: flag("showLyrics", false),
             show_artwork: flag("showArtwork", true),
             show_artist_small_image: flag("showArtistSmallImage", true),
             show_time: flag("showTime", true),
@@ -90,7 +92,8 @@ mod tests {
         });
         let values = DiscordValues::from_stored(saved.as_object().unwrap());
         assert!(values.enabled);
-        assert_eq!(values.status_display_type, StatusDisplayType::Artist);
+        assert_eq!(values.status_display_type, StatusDisplayType::App);
+        assert!(!values.show_lyrics);
         assert!(!values.show_download_button);
     }
 }

@@ -35,11 +35,11 @@ fn flag(id: &'static str, checked: bool, change: fn(&mut DiscordValues, bool)) -
 
 fn status_select(values: &DiscordValues) -> impl IntoElement {
     let options = [
+        (StatusDisplayType::App, "app"),
         (StatusDisplayType::Artist, "artist"),
         (StatusDisplayType::Title, "song"),
         (StatusDisplayType::ArtistTitle, "artist_song"),
         (StatusDisplayType::TitleArtist, "song_artist"),
-        (StatusDisplayType::App, "app"),
     ]
     .map(|(value, key)| {
         SelectOption::new(value, t(&format!("settings.discord.status_display.{key}")))
@@ -94,6 +94,13 @@ impl Render for DiscordTab {
                 )
                 .control(status_select(&values)),
             )
+            .row(toggle(
+                "discord-lyrics",
+                "settings.discord.show_lyrics.title",
+                "settings.discord.show_lyrics.description",
+                values.show_lyrics,
+                |values, on| values.show_lyrics = on,
+            ))
             .row(toggle(
                 "discord-time",
                 "settings.discord.show_timeline.title",

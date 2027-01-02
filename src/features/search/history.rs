@@ -1,7 +1,7 @@
 use gpui::{
     AnyElement, App, Context, ElementId, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px, svg,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -40,8 +40,7 @@ fn remove_button(row: usize, id: String, cx: &App) -> impl IntoElement + use<> {
             forget(id.clone(), cx);
         })
         .child(
-            svg()
-                .path("icons/mingcute/close-line.svg")
+            crate::icons::svg("icons/mingcute/close-line.svg")
                 .size(px(16.))
                 .text_color(ink)
                 .group_hover("search-forget", move |s| s.text_color(strong)),
@@ -88,8 +87,7 @@ impl SearchPanel {
                     .pl(px(12.))
                     .py(px(9.))
                     .child(
-                        svg()
-                            .path("icons/mingcute/search3-line.svg")
+                        crate::icons::svg("icons/mingcute/search3-line.svg")
                             .flex_none()
                             .size(px(17.))
                             .text_color(colors.text_tertiary),

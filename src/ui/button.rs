@@ -365,8 +365,7 @@ impl RenderOnce for Button {
         let group: SharedString = "button".into();
 
         let icon_slot = |path: SharedString| {
-            let icon = svg()
-                .path(path)
+            let icon = crate::icons::svg(path)
                 .size(self.icon_size)
                 .flex_shrink_0()
                 .text_color(self.icon_color.unwrap_or(text));
@@ -551,8 +550,7 @@ impl RenderOnce for IconButton {
             .map_or(radius::CONTROL, |r| r.to_pixels(window.rem_size()));
         let group: SharedString = "icon-button".into();
 
-        let mut icon = svg()
-            .path(self.icon)
+        let mut icon = crate::icons::svg(self.icon)
             .size(self.icon_size)
             .flex_shrink_0()
             .text_color(color);

@@ -8,7 +8,7 @@ use gpui::{
     IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, ParentElement as _, Pixels, Render,
     RenderImage, ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled as _,
     StyledImage as _, Subscription, Task, Window, div, img, prelude::FluentBuilder as _, px,
-    relative, rgb, svg,
+    relative, rgb,
 };
 
 use super::{
@@ -26,7 +26,7 @@ use crate::{
         Library, LyricsPrefs, OverlaySettings, Shortcuts, shortcut_matching::matches_shortcut,
         shortcuts_store::ShortcutScope,
     },
-    theme::{self, ActiveTheme as _, font},
+    theme::{self, ActiveTheme as _},
     ui::{CoverImage, ScrollableText},
     util::ease::cubic_bezier,
 };
@@ -419,7 +419,7 @@ impl OverlayPlayer {
                 })
         };
         let icon = |path: &'static str, size: f32, color: gpui::Hsla| {
-            svg().path(path).size(px(size)).text_color(color)
+            crate::icons::svg(path).size(px(size)).text_color(color)
         };
         let skip = |id: &'static str, back: bool| {
             control(id)
@@ -658,9 +658,9 @@ impl Render for OverlayPlayer {
             .size_full()
             .p(px(4.))
             .overflow_hidden()
-            .font_family(font::SANS)
+            .font_family(cx.fonts().sans.clone())
             .text_color(theme::white(1.))
-            .children(tray.map(|tray| lyrics_tray(tray, window)))
+            .children(tray.map(|tray| lyrics_tray(tray, cx.fonts().sans.clone(), window)))
             .child(card)
     }
 }

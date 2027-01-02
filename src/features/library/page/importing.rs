@@ -1,7 +1,7 @@
 use gpui::{
     AnyElement, App, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
     SharedString, StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _,
-    px, relative, svg,
+    px, relative,
 };
 
 use super::ViewMode;
@@ -11,7 +11,7 @@ use crate::{
         Import,
         import_store::{ImportJob, ImportStatus},
     },
-    theme::{ActiveTheme as _, font, radius, text},
+    theme::{ActiveTheme as _, radius, text},
     ui::{SegmentBar, Spinner, UsageSegment, pulse},
 };
 
@@ -78,8 +78,7 @@ pub(super) fn importing_card(
         .child(dot(!awaiting, cx))
         .child(div().min_w_0().truncate().child(subtitle(job)));
     let glyph = |side: f32, alpha: f32| {
-        svg()
-            .path("icons/mingcute/playlist-fill.svg")
+        crate::icons::svg("icons/mingcute/playlist-fill.svg")
             .size(px(side))
             .text_color(colors.text_tertiary.opacity(alpha))
     };
@@ -216,7 +215,7 @@ pub(super) fn importing_card(
                             .gap(px(5.))
                             .child(
                                 div()
-                                    .font_family(font::DISPLAY)
+                                    .font_family(cx.fonts().display.clone())
                                     .text_size(px(28.))
                                     .line_height(relative(1.))
                                     .font_weight(FontWeight::SEMIBOLD)

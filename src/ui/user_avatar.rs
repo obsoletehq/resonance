@@ -106,8 +106,7 @@ impl RenderOnce for UserAvatar {
                 .items_center()
                 .justify_center()
                 .child(
-                    svg()
-                        .path("icons/fa/fa-user.svg")
+                    crate::icons::svg("icons/fa/fa-user.svg")
                         .size(px((size * 0.45).floor()))
                         .text_color(glyph),
                 )

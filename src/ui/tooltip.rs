@@ -266,7 +266,7 @@ impl Render for TooltipView {
             div()
                 .relative()
                 .flex()
-                .font_family(theme::font::SANS)
+                .font_family(cx.fonts().sans.clone())
                 .font_weight(FontWeight::MEDIUM)
                 .child(bubble)
                 .child(measure)

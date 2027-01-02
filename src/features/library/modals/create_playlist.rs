@@ -2,7 +2,7 @@ use std::{cell::Cell, path::PathBuf, rc::Rc, time::Duration};
 
 use gpui::{
     AppContext as _, Context, Entity, FontWeight, IntoElement, PathPromptOptions, Render,
-    SharedString, Subscription, Task, Window, div, prelude::*, px, svg,
+    SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
 
 use super::{close, item_card, toast};
@@ -153,8 +153,7 @@ impl CreatePlaylist {
                 .placeholder(t("common.paste_link_placeholder"))
                 .with_text(initial_url.clone())
                 .prefix(|_, cx| {
-                    svg()
-                        .path("icons/mingcute/link-line.svg")
+                    crate::icons::svg("icons/mingcute/link-line.svg")
                         .size(px(16.))
                         .flex_none()
                         .text_color(cx.colors().text_secondary)
@@ -168,8 +167,7 @@ impl CreatePlaylist {
                         .id("detected-source")
                         .tooltip(tooltip(service))
                         .child(
-                            svg()
-                                .path("icons/mingcute/check-line.svg")
+                            crate::icons::svg("icons/mingcute/check-line.svg")
                                 .size(px(16.))
                                 .text_color(cx.colors().accent_primary),
                         )

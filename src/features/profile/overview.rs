@@ -3,7 +3,7 @@ use gpui::{App, FontWeight, IntoElement, ParentElement as _, SharedString, Style
 use super::{data::Data, modules::surface};
 use crate::{
     i18n::t,
-    theme::{ActiveTheme as _, font, text},
+    theme::{ActiveTheme as _, text},
 };
 
 fn counted(value: usize) -> SharedString {
@@ -21,7 +21,7 @@ fn tile(value: SharedString, label: SharedString, cx: &App) -> impl IntoElement 
         .child(
             div()
                 .truncate()
-                .font_family(font::DISPLAY)
+                .font_family(cx.fonts().display.clone())
                 .text_size(px(22.))
                 .line_height(px(26.))
                 .font_weight(FontWeight::SEMIBOLD)

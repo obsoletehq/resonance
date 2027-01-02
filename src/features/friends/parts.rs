@@ -4,7 +4,7 @@ use chrono::{DateTime, Datelike as _, Utc};
 use gpui::{
     AnyElement, App, Entity, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px, rgb, svg,
+    prelude::FluentBuilder as _, px, rgb,
 };
 
 use crate::{
@@ -93,7 +93,7 @@ impl RenderOnce for FriendsShell {
                                     .truncate()
                                     .text_size(px(22.))
                                     .line_height(px(26.4))
-                                    .font_family(crate::theme::font::DISPLAY)
+                                    .font_family(cx.fonts().display.clone())
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(colors.text_primary)
                                     .child(self.title),
@@ -125,8 +125,7 @@ impl RenderOnce for FriendsShell {
                             .hover(|s| s.bg(colors.fill))
                             .on_click(move |_, window, cx| close(window, cx))
                             .child(
-                                svg()
-                                    .path("icons/mingcute/close-line.svg")
+                                crate::icons::svg("icons/mingcute/close-line.svg")
                                     .size(px(17.))
                                     .text_color(colors.text_tertiary)
                                     .group_hover("close", |s| s.text_color(colors.text_primary)),
@@ -338,8 +337,7 @@ pub(crate) fn empty_state(
                 .rounded(px(14.))
                 .bg(colors.fill)
                 .child(
-                    svg()
-                        .path(icon)
+                    crate::icons::svg(icon)
                         .size(px(22.))
                         .text_color(colors.text_secondary),
                 ),
@@ -399,8 +397,7 @@ impl PersonList {
                     .text_size(text::LABEL)
                     .font_weight(FontWeight::MEDIUM)
                     .child(
-                        svg()
-                            .path("icons/ph/magnifying-glass-bold.svg")
+                        crate::icons::svg("icons/ph/magnifying-glass-bold.svg")
                             .flex_none()
                             .size(px(15.))
                             .text_color(colors.text_tertiary),
@@ -455,8 +452,7 @@ pub(crate) fn incoming_row(entry: &RequestEntry, now: DateTime<Utc>, cx: &App) -
                     .hover(|s| s.opacity(0.9))
                     .on_click(|_, _, cx| action_failed(cx))
                     .child(
-                        svg()
-                            .path("icons/ph/check-bold.svg")
+                        crate::icons::svg("icons/ph/check-bold.svg")
                             .size(px(14.))
                             .text_color(colors.bg_primary),
                     )
@@ -474,8 +470,7 @@ pub(crate) fn incoming_row(entry: &RequestEntry, now: DateTime<Utc>, cx: &App) -
                     .tooltip(crate::ui::tooltip(t("friends.decline")))
                     .on_click(|_, _, cx| action_failed(cx))
                     .child(
-                        svg()
-                            .path("icons/ph/x-bold.svg")
+                        crate::icons::svg("icons/ph/x-bold.svg")
                             .size(px(12.))
                             .text_color(colors.text_primary),
                     ),

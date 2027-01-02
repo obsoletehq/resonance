@@ -374,3 +374,21 @@ pub fn song_menu_items_with(
     }
     items
 }
+
+pub fn playlist_station_menu_item(
+    playlist_id: String,
+    remote_id: Option<String>,
+    tracks: impl Fn(&mut App) -> Vec<Track> + 'static,
+) -> MenuItem {
+    MenuItem::new("start-radio", t("common.start_radio"))
+        .icon("icons/lu/lu-radio.svg")
+        .icon_size(px(15.))
+        .on_click(move |_, cx: &mut App| {
+            let tracks = tracks(cx);
+            let playlist_id = playlist_id.clone();
+            let remote_id = remote_id.clone();
+            Player::global(cx).update(cx, |player, cx| {
+                player.start_playlist_station(playlist_id, remote_id, tracks, cx);
+            });
+        })
+}

@@ -14,7 +14,7 @@ use super::{
 use crate::{
     lyrics::language::is_rtl,
     models::LyricWord,
-    theme::{self, font as fonts},
+    theme::{self},
     util::{blur::Lru, ease::cubic_bezier},
 };
 
@@ -62,14 +62,19 @@ pub fn scroll_offset(overflow: f32, start_ms: i64, end_ms: i64, position_ms: i64
     -overflow * progress
 }
 
-fn shaped_word(text: &SharedString, lit: bool, window: &Window) -> ShapedLine {
-    static SHAPED: LazyLock<Mutex<Lru<(SharedString, bool), ShapedLine>>> =
-        LazyLock::new(|| Mutex::new(Lru::new(256)));
-    let key = (text.clone(), lit);
+fn shaped_word(
+    text: &SharedString,
+    font_family: &SharedString,
+    lit: bool,
+    window: &Window,
+) -> ShapedLine {
+    type ShapedCache = Mutex<Lru<(SharedString, SharedString, bool), ShapedLine>>;
+    static SHAPED: LazyLock<ShapedCache> = LazyLock::new(|| Mutex::new(Lru::new(256)));
+    let key = (font_family.clone(), text.clone(), lit);
     if let Some(line) = SHAPED.lock().get(&key) {
         return line;
     }
-    let mut face = font(fonts::SANS);
+    let mut face = font(font_family.clone());
     face.weight = FontWeight::SEMIBOLD;
     let run = TextRun {
         len: text.len(),
@@ -86,11 +91,11 @@ fn shaped_word(text: &SharedString, lit: bool, window: &Window) -> ShapedLine {
     line
 }
 
-fn overflow(text: &SharedString, window: &Window) -> f32 {
+fn overflow(text: &SharedString, font_family: &SharedString, window: &Window) -> f32 {
     if text.is_empty() {
         return 0.;
     }
-    let line = shaped_word(text, true, window);
+    let line = shaped_word(text, font_family, true, window);
     let room = WIDTH - PADDING * 2. - SIDE * 2.;
     (f32::from(line.width()) - room).max(0.)
 }
@@ -117,12 +122,17 @@ fn breathing_dots() -> impl IntoElement {
         }))
 }
 
-fn line_box(text: &SharedString, offset: Option<f32>, window: &Window) -> gpui::Div {
+fn line_box(
+    text: &SharedString,
+    font_family: &SharedString,
+    offset: Option<f32>,
+    window: &Window,
+) -> gpui::Div {
     let layer = div().absolute().inset_0().flex().items_center();
     if text.is_empty() {
         return layer.justify_center().child(breathing_dots());
     }
-    let long = overflow(text, window);
+    let long = overflow(text, font_family, window);
     let words = div()
         .flex_none()
         .whitespace_nowrap()
@@ -156,7 +166,12 @@ fn word_placement(
     }
 }
 
-fn word_line_box(words: Vec<LyricWord>, position_ms: i64, scroll: f32) -> gpui::Div {
+fn word_line_box(
+    words: Vec<LyricWord>,
+    font_family: SharedString,
+    position_ms: i64,
+    scroll: f32,
+) -> gpui::Div {
     let rtl = words.iter().any(|word| is_rtl(&word.text));
     let draw = canvas(
         |_, _, _| (),
@@ -165,8 +180,8 @@ fn word_line_box(words: Vec<LyricWord>, position_ms: i64, scroll: f32) -> gpui::
             let mut total_width = 0f32;
             for word in &words {
                 let text: SharedString = word.text.clone().into();
-                let dim = shaped_word(&text, false, window);
-                let lit = shaped_word(&text, true, window);
+                let dim = shaped_word(&text, &font_family, false, window);
+                let lit = shaped_word(&text, &font_family, true, window);
                 let width = f32::from(dim.width());
                 total_width += width;
                 shaped.push((word, dim, lit, width));
@@ -206,18 +221,18 @@ fn word_line_box(words: Vec<LyricWord>, position_ms: i64, scroll: f32) -> gpui::
     div().absolute().inset_0().child(draw)
 }
 
-pub fn lyrics_tray(tray: Tray, window: &Window) -> impl IntoElement {
+pub fn lyrics_tray(tray: Tray, font_family: SharedString, window: &Window) -> impl IntoElement {
     let ease = cubic_bezier(0.22, 1., 0.36, 1.);
     let offset = scroll_offset(
-        overflow(&tray.line, window),
+        overflow(&tray.line, &font_family, window),
         tray.start_ms,
         tray.end_ms,
         tray.position_ms,
     );
     let entering_layer = if tray.line.is_empty() || tray.words.is_empty() {
-        line_box(&tray.line, Some(offset), window)
+        line_box(&tray.line, &font_family, Some(offset), window)
     } else {
-        word_line_box(tray.words, tray.position_ms, offset)
+        word_line_box(tray.words, font_family.clone(), tray.position_ms, offset)
     };
     let entering = entering_layer.with_animation(
         ("overlay-line-in", tray.swap),
@@ -225,7 +240,7 @@ pub fn lyrics_tray(tray: Tray, window: &Window) -> impl IntoElement {
         |layer, delta| layer.top(px(12. * (1. - delta))).opacity(delta),
     );
     let leaving = (tray.swap > 0).then(|| {
-        line_box(&tray.previous, None, window).with_animation(
+        line_box(&tray.previous, &font_family, None, window).with_animation(
             ("overlay-line-out", tray.swap),
             Animation::new(Duration::from_millis(300)).with_easing(ease.clone()),
             |layer, delta| layer.top(px(-12. * delta)).opacity(1. - delta),

@@ -278,8 +278,7 @@ impl RenderOnce for CoverImage {
                     .items_center()
                     .justify_center()
                     .child(
-                        svg()
-                            .path(path)
+                        crate::icons::svg(path)
                             .size(px(20.))
                             .text_color(colors.text_tertiary),
                     )

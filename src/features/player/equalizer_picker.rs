@@ -1,7 +1,7 @@
 use gpui::{
     AnimationExt as _, AnyElement, App, AppContext as _, Context, ElementId, Entity, FontWeight,
     IntoElement, Render, ScrollDelta, SharedString, SpringAnimation, SpringConfig, Subscription,
-    Window, div, prelude::*, px, svg,
+    Window, div, prelude::*, px,
 };
 
 use super::{
@@ -322,8 +322,7 @@ impl EqualizerPicker {
                                 .update(cx, |player, cx| player.delete_eq_preset(&id, cx))
                         })
                         .child(
-                            svg()
-                                .path("icons/mingcute/close-line.svg")
+                            crate::icons::svg("icons/mingcute/close-line.svg")
                                 .size(px(10.))
                                 .text_color(colors.bg_primary),
                         ),
@@ -371,8 +370,7 @@ impl EqualizerPicker {
                                     }
                                 })
                                 .child(
-                                    svg()
-                                        .path("icons/mingcute/check-line.svg")
+                                    crate::icons::svg("icons/mingcute/check-line.svg")
                                         .size(px(14.))
                                         .text_color(colors.bg_primary),
                                 ),
@@ -411,8 +409,7 @@ impl EqualizerPicker {
                             }
                         })
                         .child(
-                            svg()
-                                .path("icons/mingcute/add-line.svg")
+                            crate::icons::svg("icons/mingcute/add-line.svg")
                                 .size(px(12.))
                                 .text_color(colors.text_secondary),
                         )

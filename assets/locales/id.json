@@ -516,6 +516,7 @@
     "min": "mnt",
     "sec": "dtk",
     "empty_title": "Playlist ini kosong",
+    "station_empty": "Tidak ada lagu yang dapat diputar untuk stasiun ini",
     "empty_subtitle": "Cari lagu untuk ditambahkan",
     "likes_empty": "Belum ada lagu yang disukai"
   },
@@ -729,11 +730,15 @@
       "status_display": {
         "title": "Format Status",
         "description": "Pilih apa yang muncul di header status 'Mendengarkan...' Discord.",
-        "artist": "Artis (Bawaan)",
+        "artist": "Artis",
         "song": "Judul Lagu",
         "artist_song": "Artis - Lagu",
         "song_artist": "Lagu - Artis",
         "app": "Resonance (Nama aplikasi)"
+      },
+      "show_lyrics": {
+        "title": "Lirik tersinkron",
+        "description": "Ganti baris artis dan album dengan dua baris lirik tersinkron sekaligus. Kembali ke info lagu saat dijeda atau tidak tersedia."
       },
       "show_timeline": {
         "title": "Lini Masa Pemutaran",
@@ -991,9 +996,18 @@
       "dark": "Gelap",
       "system": "Sistem"
     },
+    "artwork_palette": {
+      "title": "Palet sampul",
+      "description": "Warnai latar belakang dan aksen dari sampul lagu yang sedang diputar."
+    },
     "accent": {
       "title": "Warna aksen",
       "description": "Tombol, penggeser, dan sorotan."
+    },
+    "icon_pack": {
+      "title": "Paket ikon",
+      "description": "Pilih gaya ikon yang digunakan di aplikasi.",
+      "default": "Bawaan"
     },
     "branding": {
       "title": "Branding",
@@ -1302,6 +1316,20 @@
       "error_connect": "Tidak dapat menghubungi ListenBrainz. Silakan coba lagi.",
       "toast_connected": "Terhubung ke ListenBrainz sebagai {user}",
       "toast_token_expired": "Token ListenBrainz tidak lagi valid. Silakan hubungkan ulang di Pengaturan."
+    },
+    "font": {
+      "title": "Font",
+      "description": "Jenis huruf antarmuka. Cari dan instal dari Google Fonts.",
+      "default_name": "Default",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Cari Google Fonts...",
+      "section_installed": "Terinstal",
+      "section_google": "Google Fonts",
+      "loading": "Memuat Google Fonts...",
+      "no_results": "Font tidak ditemukan.",
+      "catalog_error": "Tidak dapat memuat Google Fonts.",
+      "retry": "Coba lagi",
+      "install_error": "Tidak dapat menginstal {family}."
     }
   },
   "toast": {

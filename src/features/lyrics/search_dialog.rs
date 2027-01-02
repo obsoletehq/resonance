@@ -3,7 +3,7 @@ use std::{path::PathBuf, time::Duration};
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, PathPromptOptions, Render, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Task, Window, div, prelude::FluentBuilder as _, px, svg,
+    Styled as _, Subscription, Task, Window, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{recognition::Recognition, recognition_panel, store::LyricsState};
@@ -67,8 +67,7 @@ impl LyricsSearchDialog {
                 .placeholder(t("lyrics_search.placeholder"))
                 .input_size(InputSize::Sm)
                 .prefix(|_, cx| {
-                    svg()
-                        .path("icons/mingcute/search2-line.svg")
+                    crate::icons::svg("icons/mingcute/search2-line.svg")
                         .size(px(16.))
                         .flex_none()
                         .text_color(cx.colors().text_secondary)

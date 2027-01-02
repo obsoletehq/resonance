@@ -23,7 +23,7 @@ use crate::{
         SidebarPrefs, SoundCloudAuth, YoutubeAuth, YoutubeLibrary, YoutubeStatus,
     },
     storage,
-    theme::{ActiveTheme as _, font},
+    theme::ActiveTheme as _,
     ui::{
         Button, DropdownMenu, MenuItem, OverlayScrollbar, TextInput, TextInputEvent, hero_button,
         hero_glass, hero_glass_colors,
@@ -452,7 +452,7 @@ impl Render for LibraryPage {
             .relative()
             .size_full()
             .overflow_hidden()
-            .font_family(font::SANS)
+            .font_family(cx.fonts().sans.clone())
             .line_height(relative(1.5))
             .child(
                 div()

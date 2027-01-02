@@ -10,7 +10,7 @@ use crate::{
     router::Router,
     shell::AppFrame,
     state, storage,
-    theme::{ActiveTheme as _, Theme, font, layout, radius},
+    theme::{ActiveTheme as _, Theme, layout, radius},
     window_state,
 };
 
@@ -67,6 +67,7 @@ pub fn run() -> anyhow::Result<()> {
         crate::ui::init_text_input(cx);
         crate::ui::init_toasts(cx);
         crate::player::Player::init(cx);
+        state::artwork_palette_store::init(cx);
         crate::platform::init(cx);
         crate::bridge::init(cx);
         features::shortcuts::init(cx);
@@ -171,7 +172,7 @@ impl Render for Root {
             .child(self.frame.clone());
         div()
             .size_full()
-            .font_family(font::SANS)
+            .font_family(cx.fonts().sans.clone())
             .text_color(cx.colors().text_primary)
             .child(if edge_to_edge {
                 frame

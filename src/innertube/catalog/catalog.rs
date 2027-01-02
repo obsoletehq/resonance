@@ -112,6 +112,47 @@ pub async fn radio(track_id: &str) -> Result<Vec<Track>> {
     radio_with(track_id, DEFAULT_RADIO_SIZE).await
 }
 
+pub async fn playlist_radio_from(
+    transport: &impl Transport,
+    playlist_id: &str,
+    limit: usize,
+) -> Result<Vec<Track>> {
+    let bare = playlist_id.trim();
+    let bare = bare.strip_prefix("VL").unwrap_or(bare);
+    if bare.is_empty() {
+        return Ok(Vec::new());
+    }
+    let radio_id = if bare.starts_with("RD") {
+        bare.to_owned()
+    } else {
+        format!("RDAMPL{bare}")
+    };
+    let body = transport
+        .post(
+            "next",
+            json!({
+                "playlistId": radio_id,
+                "isAudioOnly": true,
+            }),
+        )
+        .await?;
+    let mut seen = HashSet::new();
+    Ok(get_queue_items(&body)
+        .iter()
+        .filter_map(map_radio_track)
+        .filter(|track| seen.insert(track.id.clone()))
+        .take(limit)
+        .collect())
+}
+
+pub async fn playlist_radio_with(playlist_id: &str, limit: usize) -> Result<Vec<Track>> {
+    playlist_radio_from(&Live, playlist_id, limit).await
+}
+
+pub async fn playlist_radio(playlist_id: &str) -> Result<Vec<Track>> {
+    playlist_radio_with(playlist_id, DEFAULT_RADIO_SIZE).await
+}
+
 async fn browse(
     transport: &impl Transport,
     browse_id: &str,

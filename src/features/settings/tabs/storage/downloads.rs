@@ -36,8 +36,7 @@ fn tiled(icon: &'static str, row: SettingRow, cx: &App) -> Option<impl IntoEleme
                     .rounded(radius::CONTROL)
                     .bg(colors.fill)
                     .child(
-                        svg()
-                            .path(icon)
+                        crate::icons::svg(icon)
                             .size(px(18.))
                             .text_color(colors.text_secondary),
                     ),

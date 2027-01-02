@@ -634,6 +634,7 @@
     "min": "min",
     "sec": "s",
     "empty_title": "Cette playlist est vide",
+    "station_empty": "Aucun titre lisible trouvé pour cette station",
     "empty_subtitle": "Recherche des titres à ajouter",
     "likes_empty": "Aucun titre aimé pour l'instant",
     "likes_load_failed": "Impossible de charger tes titres aimés",
@@ -1017,9 +1018,18 @@
       "dark": "Sombre",
       "system": "Système"
     },
+    "artwork_palette": {
+      "title": "Palette de pochette",
+      "description": "Teinte l'arrière-plan et les couleurs d'accent depuis la pochette en cours."
+    },
     "accent": {
       "title": "Couleur d’accentuation",
       "description": "Boutons, curseurs et surlignages."
+    },
+    "icon_pack": {
+      "title": "Pack d'icônes",
+      "description": "Choisissez le style des icônes de l'application.",
+      "default": "Par défaut"
     },
     "branding": {
       "title": "Logo",
@@ -1325,11 +1335,15 @@
       "status_display": {
         "title": "Format du statut",
         "description": "Choisis ce qui apparaît dans l'en-tête du statut « Écoute... » sur Discord.",
-        "artist": "Artiste (Par défaut)",
+        "artist": "Artiste",
         "song": "Titre du morceau",
         "artist_song": "Artiste - Titre",
         "song_artist": "Titre - Artiste",
         "app": "Resonance (Nom de l'application)"
+      },
+      "show_lyrics": {
+        "title": "Paroles synchronisées",
+        "description": "Remplace les lignes artiste et album par deux lignes de paroles synchronisées à la fois. Revient aux infos du titre en pause ou sans paroles."
       },
       "show_timeline": {
         "title": "Barre de progression",
@@ -1430,6 +1444,20 @@
       "error_connect": "Impossible de joindre ListenBrainz. Veuillez réessayer.",
       "toast_connected": "Connecté à ListenBrainz en tant que {user}",
       "toast_token_expired": "Le jeton ListenBrainz n'est plus valide. Veuillez vous reconnecter dans les paramètres."
+    },
+    "font": {
+      "title": "Police",
+      "description": "Police de l'interface. Recherchez et installez depuis Google Fonts.",
+      "default_name": "Par défaut",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Rechercher sur Google Fonts...",
+      "section_installed": "Installées",
+      "section_google": "Google Fonts",
+      "loading": "Chargement de Google Fonts...",
+      "no_results": "Aucune police trouvée.",
+      "catalog_error": "Impossible de charger Google Fonts.",
+      "retry": "Réessayer",
+      "install_error": "Impossible d'installer {family}."
     }
   },
   "toast": {

@@ -1,6 +1,6 @@
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, AppContext as _, Context, IntoElement,
-    Subscription, Window, div, prelude::*, px, svg,
+    Subscription, Window, div, prelude::*, px,
 };
 
 use super::{
@@ -74,8 +74,7 @@ impl PageKind for Local {
             );
         }
         let (rest, hover) = hero_glass_colors(cx);
-        let plus = svg()
-            .path("icons/mingcute/add-line.svg")
+        let plus = crate::icons::svg("icons/mingcute/add-line.svg")
             .size(px(16.))
             .flex_none()
             .text_color(cx.colors().text_primary);

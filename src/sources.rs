@@ -1,6 +1,6 @@
 use crate::{
     innertube::{self, Error, Result, audio::AudioStream, catalog},
-    models::Track,
+    models::{CollectionDetails, Track},
     soundcloud,
 };
 
@@ -53,5 +53,16 @@ pub async fn radio(track_id: &str) -> Result<Vec<Track>> {
     match soundcloud::native_id(track_id) {
         Some(id) => soundcloud::related(id).await,
         None => catalog::radio(track_id).await,
+    }
+}
+
+pub async fn playlist(id: &str) -> Result<CollectionDetails> {
+    if soundcloud::account::is_soundcloud_id(id) {
+        let native = soundcloud::account::native_playlist_id(id).ok_or(Error::NotFound)?;
+        return soundcloud::account::playlist(native).await;
+    }
+    match catalog::playlist(id).await {
+        Err(_) if innertube::auth::is_signed_in() => innertube::account::playlist(id).await,
+        answer => answer,
     }
 }

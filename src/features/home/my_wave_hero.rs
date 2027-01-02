@@ -2,7 +2,7 @@ use gpui::{
     App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, PathBuilder, Render, SharedString, StatefulInteractiveElement as _,
     Styled as _, Subscription, Window, canvas, deferred, div, point, prelude::FluentBuilder as _,
-    px, relative, svg,
+    px, relative,
 };
 
 use super::{
@@ -14,7 +14,7 @@ use crate::{
     player::Player,
     state::{Modal, Modals},
     storage,
-    theme::{self, ActiveTheme as _, font, radius},
+    theme::{self, ActiveTheme as _, radius},
     ui::{Button, Spinner},
 };
 
@@ -209,11 +209,16 @@ impl Render for MyWaveHero {
         let pause = starting || wave::playing(player.read(cx).state());
         let (line1, line2) = title_lines();
 
+        let wave_font = cx.fonts().wave.clone();
+        let is_custom_wave = wave_font.as_ref() != theme::font::WAVE;
         let title = div()
             .flex()
             .flex_col()
             .items_start()
-            .font_family(font::WAVE)
+            .font_family(wave_font)
+            .when(is_custom_wave, |title| {
+                title.font_weight(gpui::FontWeight::BOLD)
+            })
             .child(
                 div()
                     .text_size(px(50.))
@@ -239,14 +244,13 @@ impl Render for MyWaveHero {
             .gap(px(7.))
             .when(starting, |label| label.opacity(0.3))
             .child(
-                svg()
-                    .path(if pause {
-                        "icons/mingcute/pause-fill.svg"
-                    } else {
-                        "icons/mingcute/play-fill.svg"
-                    })
-                    .size(px(16.))
-                    .text_color(ink),
+                crate::icons::svg(if pause {
+                    "icons/mingcute/pause-fill.svg"
+                } else {
+                    "icons/mingcute/play-fill.svg"
+                })
+                .size(px(16.))
+                .text_color(ink),
             )
             .child(if pause {
                 t("settings.notifications.playback_action")

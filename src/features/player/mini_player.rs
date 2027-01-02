@@ -27,8 +27,8 @@ use super::{
 };
 use crate::{
     player::{MiniPlayerStyle, Player, PlayerStatus, Repeat},
-    state::{Modals, page_backdrop::has_page_backdrop},
-    theme::ActiveTheme,
+    state::{Modals, has_artwork_background, page_backdrop::has_page_backdrop},
+    theme::{self, ActiveTheme},
     ui::{sync_layer, use_layer},
 };
 
@@ -225,9 +225,17 @@ impl MiniPlayer {
 impl Render for MiniPlayer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = cx.colors().clone();
+        let is_dark = cx.theme().is_dark;
         let rounded = !self.embedded && self.shown.style == MiniPlayerStyle::Rounded;
+        let artwork = self.embedded && has_artwork_background(cx);
         let glass = self.embedded && has_page_backdrop(cx);
-        let surface = if glass {
+        let surface = if artwork {
+            if is_dark {
+                theme::black(0.32)
+            } else {
+                theme::white(0.55)
+            }
+        } else if glass {
             colors.surface_glass.alpha(0.96)
         } else {
             colors.bg_primary
@@ -282,7 +290,13 @@ impl Render for MiniPlayer {
             .bg(surface)
             .map(|panel| {
                 if self.embedded && !rounded {
-                    panel.rounded(px(14.))
+                    panel.rounded(px(14.)).when(artwork, |panel| {
+                        panel.border_1().border_color(if is_dark {
+                            theme::white(0.07)
+                        } else {
+                            theme::black(0.06)
+                        })
+                    })
                 } else {
                     let corner = if rounded { px(HEIGHT / 2.) } else { px(24.) };
                     panel
@@ -302,7 +316,7 @@ impl Render for MiniPlayer {
             .w_full()
             .h(px(HEIGHT))
             .text_color(colors.text_primary)
-            .font_family(crate::theme::font::SANS)
+            .font_family(cx.fonts().sans.clone())
             .child(
                 canvas(move |new, _, _| bounds.set(new), |_, (), _, _| {})
                     .absolute()

@@ -514,6 +514,7 @@
     "min": "min",
     "sec": "s",
     "empty_title": "Questa playlist è vuota",
+    "station_empty": "Nessun brano riproducibile trovato per questa stazione",
     "empty_subtitle": "Cerca dei brani da aggiungere"
   },
   "search": {
@@ -731,6 +732,10 @@
         "artist_song": "Artista - Brano",
         "song_artist": "Brano - Artista",
         "app": "Resonance"
+      },
+      "show_lyrics": {
+        "title": "Testi sincronizzati",
+        "description": "Sostituisce le righe di artista e album con due righe di testo sincronizzato alla volta. Torna alle info del brano in pausa o se non disponibile."
       },
       "show_timeline": {
         "title": "Avanzamento della riproduzione",
@@ -988,9 +993,18 @@
       "dark": "Scuro",
       "system": "Sistema"
     },
+    "artwork_palette": {
+      "title": "Palette copertina",
+      "description": "Colora lo sfondo e gli accenti usando la copertina attuale."
+    },
     "accent": {
       "title": "Colore d’accento",
       "description": "Pulsanti, cursori ed evidenziazioni."
+    },
+    "icon_pack": {
+      "title": "Pacchetto icone",
+      "description": "Scegli lo stile delle icone usate nell'app.",
+      "default": "Predefinito"
     },
     "branding": {
       "title": "Branding",
@@ -1300,6 +1314,20 @@
       "error_connect": "Impossibile raggiungere ListenBrainz. Riprova.",
       "toast_connected": "Connesso a ListenBrainz come {user}",
       "toast_token_expired": "Il token ListenBrainz non è più valido. Riconnettiti dalle Impostazioni."
+    },
+    "font": {
+      "title": "Carattere",
+      "description": "Carattere dell'interfaccia. Cerca e installa da Google Fonts.",
+      "default_name": "Predefinito",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Cerca su Google Fonts...",
+      "section_installed": "Installati",
+      "section_google": "Google Fonts",
+      "loading": "Caricamento di Google Fonts...",
+      "no_results": "Nessun carattere trovato.",
+      "catalog_error": "Impossibile caricare Google Fonts.",
+      "retry": "Riprova",
+      "install_error": "Impossibile installare {family}."
     }
   },
   "toast": {

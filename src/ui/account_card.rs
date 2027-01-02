@@ -1,6 +1,6 @@
 use gpui::{
     AnyElement, App, FontWeight, IntoElement, ParentElement as _, RenderOnce, SharedString, Styled,
-    Window, div, prelude::FluentBuilder as _, px, svg,
+    Window, div, prelude::FluentBuilder as _, px,
 };
 
 use crate::{
@@ -81,8 +81,7 @@ impl RenderOnce for AccountCard {
             } else {
                 stand_in
                     .child(
-                        svg()
-                            .path(self.placeholder_icon.clone())
+                        crate::icons::svg(self.placeholder_icon.clone())
                             .size(px(18.))
                             .text_color(colors.text_tertiary),
                     )

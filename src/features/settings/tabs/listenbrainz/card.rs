@@ -86,7 +86,7 @@ fn secondary_pill(
         base.hover(move |s| s.bg(hover))
             .on_click(move |_, _, cx| on_click(cx))
     };
-    el.children(icon.map(|path| svg().path(path).size(px(13.)).text_color(fg)))
+    el.children(icon.map(|path| crate::icons::svg(path).size(px(13.)).text_color(fg)))
         .child(label)
         .into_any_element()
 }
@@ -107,8 +107,7 @@ fn profile_link_button(url: String, cx: &App) -> impl IntoElement {
         .hover(move |s| s.bg(bg_hover))
         .on_click(move |_, _, cx| cx.open_url(&url))
         .child(
-            svg()
-                .path("icons/mingcute/external-link-line.svg")
+            crate::icons::svg("icons/mingcute/external-link-line.svg")
                 .size(px(13.))
                 .text_color(rest)
                 .group_hover("listenbrainz-open-profile", move |s| s.text_color(hover)),
@@ -274,8 +273,7 @@ pub fn queue_banner(query: &str, cx: &App) -> Option<AnyElement> {
                     .gap(px(8.))
                     .min_w_0()
                     .child(
-                        svg()
-                            .path("icons/mingcute/time-line.svg")
+                        crate::icons::svg("icons/mingcute/time-line.svg")
                             .size(px(15.))
                             .flex_none()
                             .text_color(colors.text_secondary),

@@ -64,6 +64,25 @@ pub fn accent_tones(accent: &str, dark: bool) -> Tones {
     tones(color, color, ink)
 }
 
+/// Mixes two `0xrrggbb` colors in linear RGB space (`t` clamped to 0..1).
+pub fn mix_color(from: u32, to: u32, t: f32) -> u32 {
+    let t = f64::from(t.clamp(0., 1.));
+    let mix = |shift: u32| {
+        let a = to_linear((from >> shift) & 255);
+        let b = to_linear((to >> shift) & 255);
+        from_linear(a + (b - a) * t)
+    };
+    (mix(16) << 16) | (mix(8) << 8) | mix(0)
+}
+
+pub fn blend_tones(from: Tones, to: Tones, t: f32) -> Tones {
+    Tones {
+        fill: mix_color(from.fill, to.fill, t),
+        text: mix_color(from.text, to.text, t),
+        ink: mix_color(from.ink, to.ink, t),
+    }
+}
+
 pub fn accented(colors: Colors, accent: &str, is_dark: bool) -> Colors {
     let tones = accent_tones(accent, is_dark);
     colors.with_accent(
@@ -212,5 +231,24 @@ mod tests {
         assert_eq!(store.accent(), "#ABCDEF");
         store.set_accent("banana", &mut ());
         assert_eq!(store.accent(), DEFAULT_ACCENT);
+    }
+
+    #[test]
+    fn blends_tones_at_endpoints_and_midpoint_in_linear_rgb() {
+        let a = Tones {
+            fill: 0x000000,
+            text: 0xff0000,
+            ink: 0x10140d,
+        };
+        let b = Tones {
+            fill: 0xffffff,
+            text: 0x0000ff,
+            ink: 0xffffff,
+        };
+        assert_eq!(blend_tones(a, b, 0.), a);
+        assert_eq!(blend_tones(a, b, 1.), b);
+        let mid = blend_tones(a, b, 0.5);
+        assert_ne!(mid.fill, 0x808080);
+        assert!((mid.fill & 0xff) > 170);
     }
 }

@@ -1,4 +1,7 @@
-use gpui::{App, BoxShadow, Global, Hsla, Pixels, WindowAppearance, hsla, point, px, rgb, rgba};
+use gpui::{
+    App, BoxShadow, Global, Hsla, Pixels, SharedString, WindowAppearance, hsla, point, px, rgb,
+    rgba,
+};
 
 fn hex(value: u32) -> Hsla {
     rgb(value).into()
@@ -205,11 +208,52 @@ pub enum ThemeMode {
     Dark,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fonts {
+    pub sans: SharedString,
+    pub display: SharedString,
+    pub display_tight: SharedString,
+    pub heading: SharedString,
+    pub wave: SharedString,
+    pub mix_label: SharedString,
+    pub mix_number: SharedString,
+}
+
+impl Default for Fonts {
+    fn default() -> Self {
+        Self {
+            sans: SharedString::from(font::SANS),
+            display: SharedString::from(font::DISPLAY),
+            display_tight: SharedString::from(font::DISPLAY_TIGHT),
+            heading: SharedString::from(font::HEADING),
+            wave: SharedString::from(font::WAVE),
+            mix_label: SharedString::from(font::MIX_LABEL),
+            mix_number: SharedString::from(font::MIX_NUMBER),
+        }
+    }
+}
+
+impl Fonts {
+    pub fn custom(family: impl Into<SharedString>) -> Self {
+        let family = family.into();
+        Self {
+            sans: family.clone(),
+            display: family.clone(),
+            display_tight: family.clone(),
+            heading: family.clone(),
+            wave: family.clone(),
+            mix_label: family.clone(),
+            mix_number: family,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Theme {
     pub mode: ThemeMode,
     pub is_dark: bool,
     pub colors: Colors,
+    pub fonts: Fonts,
 }
 
 impl Global for Theme {}
@@ -232,6 +276,7 @@ impl Theme {
             } else {
                 Colors::light()
             },
+            fonts: Fonts::default(),
         }
     }
 
@@ -248,6 +293,9 @@ pub trait ActiveTheme {
     fn theme(&self) -> &Theme;
     fn colors(&self) -> &Colors {
         &self.theme().colors
+    }
+    fn fonts(&self) -> &Fonts {
+        &self.theme().fonts
     }
 }
 

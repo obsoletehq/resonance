@@ -177,7 +177,25 @@ pub fn is_liked(id: &str, cx: &App) -> bool {
         || AccountLikes::global(cx).read(cx).liking(id).is_some()
 }
 
-pub fn liked_songs(cx: &App) -> Vec<Track> {
+pub fn has_liked_station_seed(cx: &App) -> bool {
+    let services = Services::global(cx).read(cx);
+    let both = services.offered(cx).len() > 1;
+    let current = services.current(cx);
+    let library = Library::global(cx).read(cx);
+    let own = library
+        .liked()
+        .iter()
+        .filter(|track| !both || MusicService::of(&track.id) == current)
+        .any(crate::player::radio::is_station_seed);
+    own || AccountLikes::global(cx)
+        .read(cx)
+        .of(current)
+        .tracks
+        .iter()
+        .any(crate::player::radio::is_station_seed)
+}
+
+fn for_each_unique_liked(cx: &App, mut visit: impl FnMut(&Track)) {
     let services = Services::global(cx).read(cx);
     let both = services.offered(cx).len() > 1;
     let current = services.current(cx);
@@ -188,10 +206,23 @@ pub fn liked_songs(cx: &App) -> Vec<Track> {
         .filter(|track| !both || MusicService::of(&track.id) == current);
     let account = &AccountLikes::global(cx).read(cx).of(current).tracks;
     let mut seen = HashSet::new();
-    own.chain(account)
-        .filter(|track| seen.insert(track.id.as_str()))
-        .cloned()
-        .collect()
+    for track in own.chain(account) {
+        if seen.insert(track.id.as_str()) {
+            visit(track);
+        }
+    }
+}
+
+pub fn liked_count(cx: &App) -> usize {
+    let mut count = 0;
+    for_each_unique_liked(cx, |_| count += 1);
+    count
+}
+
+pub fn liked_songs(cx: &App) -> Vec<Track> {
+    let mut tracks = Vec::new();
+    for_each_unique_liked(cx, |track| tracks.push(track.clone()));
+    tracks
 }
 
 #[cfg(test)]

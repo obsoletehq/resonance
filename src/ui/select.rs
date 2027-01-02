@@ -3,11 +3,12 @@ use std::{f32::consts::PI, rc::Rc, sync::Arc, time::Duration};
 use gpui::{
     Anchor, Animation, AnimationExt, App, Bounds, ElementId, FontWeight, IntoElement, MouseButton,
     Pixels, Refineable, RenderOnce, SharedString, StyleRefinement, Window, anchored, canvas,
-    deferred, div, img, point, prelude::*, px, svg,
+    deferred, div, img, point, prelude::*, px,
 };
 
 use super::{
-    MENU_PRIORITY, MenuIcon, control_focus, focus_ring, stroke_glyph, sync_layer, use_layer,
+    MENU_PRIORITY, MenuIcon, control_focus, dropdown_menu::svg_preview_row, focus_ring,
+    stroke_glyph, sync_layer, use_layer,
 };
 use crate::theme::{self, ActiveTheme, radius};
 
@@ -116,12 +117,12 @@ impl<T: Clone + PartialEq + 'static> Styled for Select<T> {
 
 fn mark(icon: &MenuIcon, color: gpui::Hsla) -> gpui::AnyElement {
     match icon {
-        MenuIcon::Svg(path) => svg()
-            .path(path.clone())
+        MenuIcon::Svg(path) => crate::icons::svg(path.clone())
             .size(px(14.))
             .flex_shrink_0()
             .text_color(color)
             .into_any_element(),
+        MenuIcon::SvgPreview(paths) => svg_preview_row(*paths, color, None),
         MenuIcon::Image(path) => img(path.clone())
             .size(px(14.))
             .flex_shrink_0()
@@ -355,7 +356,7 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
                 .border_1()
                 .border_color(colors.border_primary)
                 .bg(colors.bg_primary)
-                .font_family(theme::font::SANS)
+                .font_family(cx.fonts().sans.clone())
                 .text_size(theme::text::BODY)
                 .on_mouse_down_out(move |event, window, cx| {
                     if !trigger_bounds.contains(&event.position) {

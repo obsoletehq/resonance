@@ -565,21 +565,18 @@ impl RightDrawer {
                 .pt(px(OVERHANG + PAD_TOP))
                 .pb(px(OVERHANG + PAD_BOTTOM)),
         )
-        .when(scrolled, |area| {
-            area.child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .right_0()
-                    .h(px(18.))
-                    .bg(linear_gradient(
+        .when(
+            scrolled && !crate::state::has_artwork_background(cx),
+            |area| {
+                area.child(div().absolute().top_0().left_0().right_0().h(px(18.)).bg(
+                    linear_gradient(
                         180.,
                         linear_color_stop(canvas_color, 0.),
                         linear_color_stop(canvas_color.alpha(0.), 1.),
-                    )),
-            )
-        })
+                    ),
+                ))
+            },
+        )
         .children(drag_listeners)
         .children(floating)
         .into_any_element()

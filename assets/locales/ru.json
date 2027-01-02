@@ -710,6 +710,7 @@
     "min": "мин",
     "sec": "сек",
     "empty_title": "Этот плейлист пуст",
+    "station_empty": "Не найдено треков для запуска этой станции",
     "empty_subtitle": "Найдите песни, чтобы добавить их",
     "likes_empty": "Пока нет понравившихся треков",
     "likes_load_failed": "Не удалось загрузить любимые песни",
@@ -926,11 +927,15 @@
       "status_display": {
         "title": "Формат статуса",
         "description": "Выберите, что отображается в заголовке статуса «Слушает...» в Discord.",
-        "artist": "Исполнитель (По умолчанию)",
+        "artist": "Исполнитель",
         "song": "Название трека",
         "artist_song": "Исполнитель — Трек",
         "song_artist": "Трек — Исполнитель",
         "app": "Resonance (Название приложения)"
+      },
+      "show_lyrics": {
+        "title": "Синхронный текст",
+        "description": "Заменяет строки исполнителя и альбома двумя синхронными строками текста за раз. Возвращается к информации о треке на паузе или без текста."
       },
       "show_timeline": {
         "title": "Шкала времени трека",
@@ -1229,9 +1234,18 @@
       "dark": "Тёмная",
       "system": "Системная"
     },
+    "artwork_palette": {
+      "title": "Палитра обложки",
+      "description": "Окрашивает фон и акценты в цвета обложки текущего трека."
+    },
     "accent": {
       "title": "Акцентный цвет",
       "description": "Кнопки, ползунки и выделения."
+    },
+    "icon_pack": {
+      "title": "Набор иконок",
+      "description": "Выберите стиль иконок в приложении.",
+      "default": "По умолчанию"
     },
     "branding": {
       "title": "Брендинг",
@@ -1529,6 +1543,20 @@
       "error_connect": "Не удалось связаться с ListenBrainz. Попробуйте ещё раз.",
       "toast_connected": "Подключено к ListenBrainz как {user}",
       "toast_token_expired": "Токен ListenBrainz больше недействителен. Подключите аккаунт заново в настройках."
+    },
+    "font": {
+      "title": "Шрифт",
+      "description": "Шрифт интерфейса. Поиск и установка из Google Fonts.",
+      "default_name": "По умолчанию",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Поиск в Google Fonts...",
+      "section_installed": "Установленные",
+      "section_google": "Google Fonts",
+      "loading": "Загрузка Google Fonts...",
+      "no_results": "Шрифты не найдены.",
+      "catalog_error": "Не удалось загрузить Google Fonts.",
+      "retry": "Повторить",
+      "install_error": "Не удалось установить {family}."
     }
   },
   "toast": {

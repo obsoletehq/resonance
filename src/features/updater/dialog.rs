@@ -1,6 +1,6 @@
 use gpui::{
     Context, FontWeight, IntoElement, Render, SharedString, Subscription, Window, div, prelude::*,
-    px, rgb, svg,
+    px, rgb,
 };
 
 use crate::{
@@ -192,8 +192,7 @@ impl Render for UpdateDialog {
                 .on_click(move |_, _, cx| cx.open_url(&url))
                 .child(i18n::t("updater.view_changelog"))
                 .child(
-                    svg()
-                        .path("icons/mingcute/link-line.svg")
+                    crate::icons::svg("icons/mingcute/link-line.svg")
                         .size(px(12.))
                         .text_color(link.opacity(0.8)),
                 )

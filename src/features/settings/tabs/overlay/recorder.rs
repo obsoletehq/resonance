@@ -170,8 +170,7 @@ impl Render for ShortcutRecorder {
                     store(DEFAULT_SHORTCUT, cx);
                 }))
                 .child(
-                    svg()
-                        .path("icons/mingcute/refresh1-line.svg")
+                    crate::icons::svg("icons/mingcute/refresh1-line.svg")
                         .size(px(15.))
                         .text_color(colors.text_secondary),
                 )

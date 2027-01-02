@@ -1,7 +1,7 @@
 use gpui::{
     App, AppContext as _, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    px, svg,
+    px,
 };
 
 use crate::{theme::ActiveTheme as _, ui::badge::TextTooltip};
@@ -54,8 +54,7 @@ impl RenderOnce for IconBadge {
             .rounded(px(3.))
             .bg(cx.colors().fill_strong)
             .child(
-                svg()
-                    .path(self.icon)
+                crate::icons::svg(self.icon)
                     .size(glyph)
                     .text_color(cx.colors().text_secondary),
             )

@@ -2,10 +2,13 @@ use std::{f32::consts::PI, rc::Rc};
 
 use gpui::{
     App, ElementId, FontWeight, IntoElement, Refineable, RenderOnce, StyleRefinement,
-    Transformation, Window, div, img, prelude::*, px, radians, svg,
+    Transformation, Window, div, img, prelude::*, px, radians,
 };
 
-use super::{DropdownMenu, MenuAlign, MenuIcon, MenuItem, MenuSide, SelectOption};
+use super::{
+    DropdownMenu, MenuAlign, MenuIcon, MenuItem, MenuSide, SelectOption,
+    dropdown_menu::svg_preview_row,
+};
 use crate::theme::{self, ActiveTheme};
 
 type ChangeHandler<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
@@ -77,12 +80,12 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for MenuSelect<T> {
         let icon = selected
             .and_then(|o| o.icon.clone())
             .map(|icon| match icon {
-                MenuIcon::Svg(path) => svg()
-                    .path(path)
+                MenuIcon::Svg(path) => crate::icons::svg(path)
                     .size(px(14.))
                     .flex_shrink_0()
                     .text_color(colors.text_primary)
                     .into_any_element(),
+                MenuIcon::SvgPreview(paths) => svg_preview_row(paths, colors.text_primary, None),
                 MenuIcon::Image(path) => img(path).size(px(14.)).flex_shrink_0().into_any_element(),
                 MenuIcon::Text(text) => div().flex_shrink_0().child(text).into_any_element(),
             });
@@ -117,8 +120,7 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for MenuSelect<T> {
                     .child(selected.map(|o| o.label.clone()).unwrap_or_default()),
             )
             .child(
-                svg()
-                    .path("icons/mingcute/down-line.svg")
+                crate::icons::svg("icons/mingcute/down-line.svg")
                     .size(px(14.))
                     .flex_shrink_0()
                     .text_color(colors.text_tertiary)

@@ -2,7 +2,7 @@ use std::{rc::Rc, sync::Arc};
 
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, FontWeight, IntoElement, Refineable, RenderOnce,
-    SharedString, StyleRefinement, Window, div, prelude::*, px, svg,
+    SharedString, StyleRefinement, Window, div, prelude::*, px,
 };
 
 use super::{Button, ButtonVariant, ClickHandler, ring_spinner};
@@ -272,8 +272,7 @@ impl RenderOnce for DialogButton {
                     .gap(px(6.))
                     .py(px(2.))
                     .children(self.icon.map(|path| {
-                        svg()
-                            .path(path)
+                        crate::icons::svg(path)
                             .size(px(16.))
                             .flex_shrink_0()
                             .text_color(text)

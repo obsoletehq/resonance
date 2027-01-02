@@ -3,7 +3,7 @@ use gpui::{
     Styled as _, StyledText, div, px,
 };
 
-use crate::theme::{ActiveTheme as _, font};
+use crate::theme::ActiveTheme as _;
 
 pub fn section_heading(
     title: SharedString,
@@ -25,7 +25,7 @@ pub fn section_heading(
     div()
         .mt(px(margin_top))
         .px(px(24.))
-        .font_family(font::HEADING)
+        .font_family(cx.fonts().heading.clone())
         .text_size(size)
         .line_height(size)
         .text_color(colors.text_primary)
