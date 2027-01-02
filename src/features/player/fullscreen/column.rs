@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use gpui::{
     AnimationExt as _, AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Window, div, prelude::FluentBuilder as _, px, svg,
+    Window, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -18,7 +18,7 @@ use crate::{
     i18n::t,
     models::Track,
     player::{Player, PlayerStatus, Repeat},
-    theme::{self, black, radius, white},
+    theme::{self, ActiveTheme as _, black, radius, white},
     ui::{CoverImage, ScrollableText, Spinner},
     util::{cover, ease::cubic_bezier, format},
 };
@@ -75,8 +75,7 @@ fn button(id: &'static str, side: f32, opacity: f32) -> gpui::Stateful<gpui::Div
 }
 
 fn icon(path: &'static str, side: f32) -> impl IntoElement {
-    svg()
-        .path(path)
+    crate::icons::svg(path)
         .flex_none()
         .size(px(side))
         .text_color(white(1.))
@@ -149,8 +148,7 @@ impl FullscreenPlayer {
                 .rounded(radius::ITEM)
                 .bg(white(0.05))
                 .child(
-                    svg()
-                        .path("icons/solar/music-note.svg")
+                    crate::icons::svg("icons/solar/music-note.svg")
                         .size(px(64.))
                         .text_color(white(0.4)),
                 )
@@ -207,7 +205,7 @@ impl FullscreenPlayer {
                     track.title.clone(),
                 )
                 .no_fade()
-                .font_family(theme::font::DISPLAY)
+                .font_family(cx.fonts().display.clone())
                 .text_size(px(20.))
                 .line_height(px(24.))
                 .font_weight(FontWeight::SEMIBOLD)
@@ -248,7 +246,7 @@ impl FullscreenPlayer {
             let popping = self
                 .liked_at
                 .is_some_and(|at: Instant| at.elapsed() < HEART_POP);
-            let heart = svg().path(path).size(px(20.)).text_color(white(1.));
+            let heart = crate::icons::svg(path).size(px(20.)).text_color(white(1.));
             let heart = if liked && popping {
                 heart
                     .with_animation("heart-pop", gpui::Animation::new(HEART_POP), |heart, t| {

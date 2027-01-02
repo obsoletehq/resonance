@@ -101,6 +101,8 @@ fn playback_error(failure: &Failure, cx: &mut App) {
             },
         ));
         ToastVariant::Info
+    } else if failure.title_key == crate::player::radio::STATION_EMPTY_KEY {
+        ToastVariant::Info
     } else {
         if failure.title_key == "player.youtube_refused_title" {
             // the tracks skipped after it fail the same way: one toast for all of them

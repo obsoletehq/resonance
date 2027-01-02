@@ -6,7 +6,7 @@ use gpui::{
     Animation, AnimationExt as _, AnyElement, App, Context, ElementId, FontWeight,
     InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
-    prelude::FluentBuilder as _, px, svg,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -145,8 +145,7 @@ impl WaveSettingsModal {
             })
             .when(selected, |chip| {
                 chip.child(
-                    svg()
-                        .path("icons/mingcute/check-fill.svg")
+                    crate::icons::svg("icons/mingcute/check-fill.svg")
                         .flex_none()
                         .mr(px(6.))
                         .size(px(14.))
@@ -349,8 +348,7 @@ impl Render for WaveSettingsModal {
                 }
             })
             .child(
-                svg()
-                    .path("icons/mingcute/close-line.svg")
+                crate::icons::svg("icons/mingcute/close-line.svg")
                     .size(px(17.))
                     .text_color(colors.text_tertiary),
             );
@@ -367,8 +365,7 @@ impl Render for WaveSettingsModal {
                         .child(Spinner::new().size(px(14.)).color(ink))
                 } else {
                     slot.child(
-                        svg()
-                            .path("icons/mingcute/play-fill.svg")
+                        crate::icons::svg("icons/mingcute/play-fill.svg")
                             .size(px(16.))
                             .text_color(ink),
                     )

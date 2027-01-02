@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use gpui::{
     App, Context, ElementId, FontWeight, IntoElement, Render, SharedString, Subscription, Window,
-    div, prelude::*, px, svg,
+    div, prelude::*, px,
 };
 
 use self::ruler::TickRuler;
@@ -93,8 +93,7 @@ fn step_button(
             }
         })
         .child(
-            svg()
-                .path(icon)
+            crate::icons::svg(icon)
                 .size(px(14.))
                 .text_color(colors.text_primary),
         )
@@ -248,8 +247,7 @@ impl Render for SpeedPitchPicker {
             .gap(px(6.))
             .child(t("player.reverb"))
             .child(
-                svg()
-                    .path("icons/mingcute/sparkles-fill.svg")
+                crate::icons::svg("icons/mingcute/sparkles-fill.svg")
                     .size(px(13.))
                     .text_color(gpui::rgb(0xfbbf24)),
             );

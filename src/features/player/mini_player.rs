@@ -331,7 +331,7 @@ impl Render for MiniPlayer {
             .w_full()
             .h(px(HEIGHT))
             .text_color(colors.text_primary)
-            .font_family(crate::theme::font::SANS)
+            .font_family(cx.fonts().sans.clone())
             .child(
                 canvas(move |new, _, _| bounds.set(new), |_, (), _, _| {})
                     .absolute()

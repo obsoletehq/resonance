@@ -4,7 +4,7 @@
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, FontWeight, InteractiveElement as _,
     IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Subscription, div, prelude::FluentBuilder as _, px, svg,
+    Subscription, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -255,8 +255,7 @@ impl ProfileModal {
                         .rounded_full()
                         .bg(colors.fill)
                         .child(
-                            svg()
-                                .path(icon)
+                            crate::icons::svg(icon)
                                 .size(px(18.))
                                 .text_color(colors.text_tertiary),
                         ),
@@ -320,8 +319,7 @@ impl ProfileModal {
                 .bg(colors.fill)
                 .text_size(text::LABEL)
                 .child(
-                    svg()
-                        .path("icons/mingcute/search-line.svg")
+                    crate::icons::svg("icons/mingcute/search-line.svg")
                         .flex_none()
                         .size(px(16.))
                         .text_color(colors.text_tertiary),
@@ -412,8 +410,7 @@ impl ProfileModal {
                 .justify_center()
                 .size(px(24.))
                 .child(
-                    svg()
-                        .path("icons/mingcute/lock-line.svg")
+                    crate::icons::svg("icons/mingcute/lock-line.svg")
                         .size(px(16.))
                         .text_color(colors.text_tertiary),
                 )

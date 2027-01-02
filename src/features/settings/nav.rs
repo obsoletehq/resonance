@@ -121,6 +121,10 @@ const SETTING_ITEMS: &[(TabId, &[&str])] = &[
     (TabId::Appearance, &["settings.sidebar.title"]),
     (
         TabId::Appearance,
+        &["settings.font.title", "settings.font.description"],
+    ),
+    (
+        TabId::Appearance,
         &[
             "settings.sidebar.show_cached.title",
             "settings.sidebar.show_cached.description",
@@ -365,6 +369,10 @@ const SETTING_ITEMS: &[(TabId, &[&str])] = &[
         &["settings.theme.title", "settings.theme.description"],
     ),
     (
+        TabId::Appearance,
+        &["settings.icon_pack.title", "settings.icon_pack.description"],
+    ),
+    (
         TabId::Storage,
         &["settings.storage.title", "settings.storage.description"],
     ),
@@ -418,6 +426,8 @@ mod tests {
     fn finds_tabs_in_any_language() {
         assert!(TabId::Appearance.matches("язык"));
         assert!(TabId::Appearance.matches("language"));
+        assert!(TabId::Appearance.matches("font"));
+        assert!(TabId::Appearance.matches("шрифт"));
         assert!(TabId::ListenBrainz.matches("listenbrainz"));
         assert!(TabId::ListenBrainz.matches("scrobble"));
         assert!(!TabId::About.matches("zzzz"));

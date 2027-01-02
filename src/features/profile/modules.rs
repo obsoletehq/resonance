@@ -6,7 +6,7 @@ use chrono::Utc;
 use gpui::{
     AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
     MouseDownEvent, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
-    div, linear_color_stop, linear_gradient, prelude::FluentBuilder as _, px, relative, rgb, svg,
+    div, linear_color_stop, linear_gradient, prelude::FluentBuilder as _, px, relative, rgb,
 };
 
 use super::{
@@ -21,7 +21,7 @@ use crate::{
     player::{Player, PlayerStatus},
     router::{self, CollectionKind, Preview, Route},
     state::{library::SavedItem, profile::ProfileRange},
-    theme::{self, ActiveTheme as _, font, radius, text},
+    theme::{self, ActiveTheme as _, radius, text},
     ui::{CoverImage, ScrollableText, tooltip},
     util::cover,
 };
@@ -63,7 +63,7 @@ pub(super) fn heading(
     let color = cx.colors().text_primary.opacity(0.8);
     let big = move || {
         div()
-            .font_family(font::DISPLAY)
+            .font_family(cx.fonts().display.clone())
             .text_size(px(20.))
             .line_height(px(28.))
             .font_weight(FontWeight::SEMIBOLD)
@@ -126,8 +126,7 @@ fn placeholder(key: &str, action: Option<AnyElement>, cx: &App) -> gpui::Div {
                         .rounded(radius::CONTROL)
                         .bg(colors.fill_hover)
                         .child(
-                            svg()
-                                .path(icon)
+                            crate::icons::svg(icon)
                                 .size(px(22.))
                                 .text_color(colors.text_secondary),
                         ),
@@ -541,8 +540,7 @@ impl ProfileModal {
                         .items_center()
                         .gap(px(8.))
                         .child(
-                            svg()
-                                .path("icons/mingcute/headphone-line.svg")
+                            crate::icons::svg("icons/mingcute/headphone-line.svg")
                                 .flex_none()
                                 .size(px(16.))
                                 .text_color(tertiary(cx)),
@@ -787,8 +785,7 @@ fn playlist_tile(
                 .rounded(radius::CONTROL)
                 .bg(theme::black(0.35))
                 .child(
-                    svg()
-                        .path("icons/basil/pin-solid.svg")
+                    crate::icons::svg("icons/basil/pin-solid.svg")
                         .size(px(18.))
                         .text_color(theme::white(0.9)),
                 ),

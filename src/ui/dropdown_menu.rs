@@ -24,6 +24,8 @@ const EDGE: f32 = 8.;
 pub enum MenuIcon {
     /// A monochrome svg asset, colored by the menu.
     Svg(SharedString),
+    /// Raw svg paths shown side by side without active icon-pack remapping.
+    SvgPreview([&'static str; 3]),
     /// A colored image asset or url.
     Image(SharedString),
     /// A glyph or emoji.
@@ -259,15 +261,36 @@ fn set_open(
     }
 }
 
+pub(super) fn svg_preview_row(
+    paths: [&'static str; 3],
+    color: gpui::Hsla,
+    hover: Option<gpui::Hsla>,
+) -> AnyElement {
+    div()
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .gap(px(4.))
+        .children(paths.into_iter().map(|path| {
+            let icon = svg().path(path).size(px(13.)).flex_shrink_0().text_color(color);
+            if let Some(hover) = hover {
+                icon.group_hover("menu-item", move |s| s.text_color(hover))
+            } else {
+                icon
+            }
+        }))
+        .into_any_element()
+}
+
 fn leading(item: &MenuItem, color: gpui::Hsla, hover: gpui::Hsla) -> Option<AnyElement> {
     Some(match item.icon.clone()? {
-        MenuIcon::Svg(path) => svg()
-            .path(path)
+        MenuIcon::Svg(path) => crate::icons::svg(path)
             .size(item.icon_size)
             .flex_shrink_0()
             .text_color(color)
             .group_hover("menu-item", move |s| s.text_color(hover))
             .into_any_element(),
+        MenuIcon::SvgPreview(paths) => svg_preview_row(paths, color, Some(hover)),
         MenuIcon::Image(path) => img(path)
             .size(item.icon_size)
             .flex_shrink_0()
@@ -416,7 +439,7 @@ impl RenderOnce for DropdownMenu {
                 .rounded(px(11.))
                 // no backdrop blur: the panel color stays solid
                 .bg(colors.bg_panel)
-                .font_family(theme::font::SANS)
+                .font_family(cx.fonts().sans.clone())
                 .map(|list| match width {
                     Some(width) => list.w(width),
                     None => list.min_w(px(160.)),

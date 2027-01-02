@@ -2,7 +2,7 @@
 
 use gpui::{
     AnyElement, App, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, div, px, relative, svg,
+    StatefulInteractiveElement as _, Styled as _, div, px, relative,
 };
 
 use super::items::Tab;
@@ -79,8 +79,7 @@ pub(super) fn empty_state(tab: Tab, searching: bool, cx: &App) -> AnyElement {
     };
     let button = button
         .child(
-            svg()
-                .path(if creates {
+            crate::icons::svg(if creates {
                     "icons/mingcute/add-line.svg"
                 } else {
                     "icons/mingcute/search3-fill.svg"

@@ -9,8 +9,7 @@ use gpui::{
     Animation, AnimationExt, AnyElement, App, Context, CursorStyle, ElementId, Entity, FontWeight,
     Hsla, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render,
     SharedString, Size, SpringConfig, SpringState, Subscription, Window, anchored, canvas,
-    deferred, div, img, point, prelude::*, px, size, svg,
-};
+    deferred, div, img, point, prelude::*, px, size, };
 
 use super::{Toast, ToastStore, ToastVariant, store};
 use crate::{
@@ -317,8 +316,7 @@ impl ToastLayer {
                     });
                 }))
                 .children(action.icon.clone().map(|path| {
-                    svg()
-                        .path(path)
+                    crate::icons::svg(path)
                         .size(px(14.))
                         .text_color(colors.text_primary)
                 }))
@@ -340,7 +338,7 @@ impl ToastLayer {
             .max_w(px(520.).min(window.viewport_size().width - px(32.)))
             .rounded(radius::ITEM)
             .bg(colors.bg_elevated)
-            .font_family(theme::font::SANS)
+            .font_family(cx.fonts().sans.clone())
             .text_size(theme::text::BODY)
             .line_height(px(16.25))
             .opacity(card.opacity.position.clamp(0., 1.));

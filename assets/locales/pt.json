@@ -525,6 +525,7 @@
     "min": "min",
     "sec": "s",
     "empty_title": "Esta playlist está vazia",
+    "station_empty": "Nenhuma faixa reproduzível encontrada para esta estação",
     "empty_subtitle": "Pesquise músicas para adicionar",
     "likes_empty": "Nenhuma música curtida ainda"
   },
@@ -1008,6 +1009,11 @@
       "title": "Cor de destaque",
       "description": "Botões, controles deslizantes e destaques."
     },
+    "icon_pack": {
+      "title": "Pacote de ícones",
+      "description": "Escolha o estilo dos ícones usados no app.",
+      "default": "Padrão"
+    },
     "branding": {
       "title": "Marca",
       "description": "Escolha a cor de destaque da logo.",
@@ -1316,6 +1322,20 @@
       "error_connect": "Não foi possível conectar ao ListenBrainz. Tente novamente.",
       "toast_connected": "Conectado ao ListenBrainz como {user}",
       "toast_token_expired": "O token do ListenBrainz não é mais válido. Reconecte-se nas Configurações."
+    },
+    "font": {
+      "title": "Fonte",
+      "description": "Tipografia da interface. Pesquise e instale do Google Fonts.",
+      "default_name": "Padrão",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Pesquisar no Google Fonts...",
+      "section_installed": "Instaladas",
+      "section_google": "Google Fonts",
+      "loading": "Carregando Google Fonts...",
+      "no_results": "Nenhuma fonte encontrada.",
+      "catalog_error": "Não foi possível carregar o Google Fonts.",
+      "retry": "Tentar novamente",
+      "install_error": "Não foi possível instalar {family}."
     }
   },
   "toast": {

@@ -5,7 +5,7 @@ use parking_lot::Mutex;
 use serde_json::{Value, json};
 
 use super::{
-    catalog::{artist_with, radio_from, track_with, tracks_with},
+    catalog::{artist_with, playlist_radio_from, radio_from, track_with, tracks_with},
     channel_uploads::{channel_id_of_artist, map_channel_uploads},
     collections::{browse_tracks_with, more_tracks_with, playlist_with},
     continuation::extract_continuation_token,
@@ -138,6 +138,31 @@ async fn builds_radio_from_the_queue() {
     assert_eq!(endpoint, "next");
     assert_eq!(body["playlistId"], "RDAMVMaaaaaaaaaaa");
     assert_eq!(body["isAudioOnly"], true);
+}
+
+#[tokio::test]
+async fn builds_playlist_radio_with_normalized_id() {
+    let transport = fake(|_, _| {
+        Ok(next(vec![
+            panel("aaaaaaaaaaa", "One", false),
+            panel("bbbbbbbbbbb", "Two", false),
+            panel("aaaaaaaaaaa", "One again", false),
+            panel("ccccccccccc", "Three", false),
+        ]))
+    });
+    let radio = playlist_radio_from(&transport, " VLPLabc ", 2).await.unwrap();
+    assert_eq!(titles(&radio), ["One", "Two"]);
+    let (endpoint, body) = transport.calls.lock()[0].clone();
+    assert_eq!(endpoint, "next");
+    assert_eq!(body["playlistId"], "RDAMPLPLabc");
+    assert_eq!(body["isAudioOnly"], true);
+
+    let _ = playlist_radio_from(&transport, "RDCLAKxyz", 5).await.unwrap();
+    assert_eq!(transport.calls.lock()[1].1["playlistId"], "RDCLAKxyz");
+
+    let empty = playlist_radio_from(&transport, "   ", 5).await.unwrap();
+    assert!(empty.is_empty());
+    assert_eq!(transport.calls.lock().len(), 2);
 }
 
 #[tokio::test]

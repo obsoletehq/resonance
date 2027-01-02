@@ -3,7 +3,7 @@
 use gpui::{
     AnyElement, App, ClipboardItem, Context, Entity, FontWeight, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px, svg,
+    Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px,
 };
 
 use crate::{
@@ -134,8 +134,7 @@ fn preview_card(item: &SharedItem, cx: &App) -> AnyElement {
                         .rounded(corner)
                         .bg(colors.fill)
                         .child(
-                            svg()
-                                .path("icons/mingcute/music2-line.svg")
+                            crate::icons::svg("icons/mingcute/music2-line.svg")
                                 .size(px(22.))
                                 .text_color(colors.text_tertiary),
                         )
@@ -190,8 +189,7 @@ fn link_block(url: String, cx: &App) -> AnyElement {
                 .rounded(radius::ITEM)
                 .bg(colors.fill)
                 .child(
-                    svg()
-                        .path("icons/mingcute/link-line.svg")
+                    crate::icons::svg("icons/mingcute/link-line.svg")
                         .flex_none()
                         .size(px(15.))
                         .text_color(colors.text_tertiary),
@@ -224,8 +222,7 @@ fn link_block(url: String, cx: &App) -> AnyElement {
                         .hover(|s| s.opacity(0.9))
                         .on_click(move |_, _, cx| copy_link(copied.clone(), cx))
                         .child(
-                            svg()
-                                .path("icons/mingcute/copy-line.svg")
+                            crate::icons::svg("icons/mingcute/copy-line.svg")
                                 .size(px(14.))
                                 .text_color(colors.bg_primary),
                         )

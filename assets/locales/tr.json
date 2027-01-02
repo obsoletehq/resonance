@@ -514,6 +514,7 @@
     "min": "dk",
     "sec": "sn",
     "empty_title": "Bu çalma listesi boş",
+    "station_empty": "Bu istasyon için çalınabilir parça bulunamadı",
     "empty_subtitle": "Eklemek için şarkı ara"
   },
   "search": {
@@ -996,6 +997,11 @@
       "title": "Vurgu rengi",
       "description": "Düğmeler, kaydırıcılar ve vurgular."
     },
+    "icon_pack": {
+      "title": "Simge paketi",
+      "description": "Uygulamada kullanılan simge stilini seçin.",
+      "default": "Varsayılan"
+    },
     "branding": {
       "title": "Marka",
       "description": "Logonun vurgu rengini seç.",
@@ -1304,6 +1310,20 @@
       "error_connect": "ListenBrainz'e ulaşılamadı. Lütfen tekrar dene.",
       "toast_connected": "{user} olarak ListenBrainz'e bağlandı",
       "toast_token_expired": "ListenBrainz belirteci artık geçerli değil. Lütfen Ayarlar'dan yeniden bağlan."
+    },
+    "font": {
+      "title": "Yazı tipi",
+      "description": "Arayüz yazı tipi. Google Fonts'tan arayın ve yükleyin.",
+      "default_name": "Varsayılan",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Google Fonts'ta ara...",
+      "section_installed": "Yüklü",
+      "section_google": "Google Fonts",
+      "loading": "Google Fonts yükleniyor...",
+      "no_results": "Yazı tipi bulunamadı.",
+      "catalog_error": "Google Fonts yüklenemedi.",
+      "retry": "Tekrar dene",
+      "install_error": "{family} yüklenemedi."
     }
   },
   "toast": {

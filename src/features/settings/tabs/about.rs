@@ -72,8 +72,7 @@ impl Render for AboutTab {
         let checking = Updater::global(cx).read(cx).status == UpdaterStatus::Checking;
         let dark = cx.theme().is_dark;
         let colors = cx.colors().clone();
-        let spinner = svg()
-            .path("icons/mingcute/refresh1-line.svg")
+        let spinner = crate::icons::svg("icons/mingcute/refresh1-line.svg")
             .size(px(18.))
             .text_color(colors.bg_primary);
         let spinner = if checking {
@@ -131,7 +130,7 @@ impl Render for AboutTab {
                     .child(brand_mark(colors.text_primary).w(px(43.7)).h(px(30.4)))
                     .child(
                         div()
-                            .font_family(theme::font::DISPLAY)
+                            .font_family(cx.fonts().display.clone())
                             .text_size(px(22.))
                             .line_height(px(22.))
                             .font_weight(FontWeight::BOLD)

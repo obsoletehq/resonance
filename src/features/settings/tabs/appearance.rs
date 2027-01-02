@@ -1,6 +1,7 @@
 //! `AppearanceTab.tsx`.
 
 mod accent_picker;
+mod font_picker;
 mod theme_picker;
 
 use gpui::{
@@ -8,18 +9,20 @@ use gpui::{
     px,
 };
 
-use self::{accent_picker::AccentPicker, theme_picker::ThemePicker};
+use self::{accent_picker::AccentPicker, font_picker::FontPicker, theme_picker::ThemePicker};
 use crate::{
-    window_state,
     features::settings::controls::{SettingBlock, SettingRow, SettingSection},
     i18n::{self, t},
+    icons::{self, IconPack},
     state::{self, ArtworkPalette, MotionPrefs, SidebarPrefs},
     ui::{MenuIcon, MenuSelect, SelectOption, ToggleSwitch},
+    window_state,
 };
 
-/// Language, theme, accent, motion and what the sidebar shows.
+/// Language, theme, accent, font, motion and what the sidebar shows.
 pub struct AppearanceTab {
     accent: Entity<AccentPicker>,
+    font: Entity<FontPicker>,
     _subscriptions: [Subscription; 3],
 }
 
@@ -27,6 +30,7 @@ impl AppearanceTab {
     pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self {
             accent: cx.new(AccentPicker::new),
+            font: cx.new(FontPicker::new),
             _subscriptions: [
                 cx.observe(&ArtworkPalette::global(cx), |_, _, cx| cx.notify()),
                 cx.observe(&MotionPrefs::global(cx), |_, _, cx| cx.notify()),
@@ -81,6 +85,10 @@ impl Render for AppearanceTab {
         let languages = i18n::LOCALES.map(|(code, name, flag)| {
             SelectOption::new(code, name).icon(MenuIcon::Text(flag.into()))
         });
+        let icon_packs = IconPack::ALL.map(|pack| {
+            SelectOption::new(pack, pack.label())
+                .icon(MenuIcon::SvgPreview(icons::preview_paths(pack)))
+        });
         let popup_morph = MotionPrefs::global(cx).read(cx).popup_morph();
         let artwork_palette = ArtworkPalette::global(cx).read(cx).enabled();
         // the modal, less its sidebar, card margin, page padding and row padding
@@ -121,6 +129,22 @@ impl Render for AppearanceTab {
             .row(
                 SettingRow::keyed("settings.accent.title", "settings.accent.description")
                     .control(self.accent.clone()),
+            )
+            .row(
+                SettingRow::keyed("settings.font.title", "settings.font.description")
+                    .control(self.font.clone()),
+            )
+            .row(
+                SettingRow::keyed("settings.icon_pack.title", "settings.icon_pack.description")
+                    .control(
+                        MenuSelect::new("icon-pack", icons::pack())
+                            .options(icon_packs)
+                            .on_change(|pack, _, cx| {
+                                icons::set_pack(*pack);
+                                cx.refresh_windows();
+                            })
+                            .min_w(px(230.)),
+                    ),
             )
             .row(
                 SettingRow::keyed(

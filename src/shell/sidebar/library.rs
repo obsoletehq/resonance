@@ -5,16 +5,18 @@ use std::rc::Rc;
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, canvas, div, linear_color_stop,
-    linear_gradient, prelude::FluentBuilder as _, px, svg, uniform_list,
+    linear_gradient, prelude::FluentBuilder as _, px, uniform_list,
 };
 
 use super::Sidebar;
 use crate::{
+    features::player::playlist_station_menu_item,
     i18n::t,
+    player::radio::has_station_seed,
     router::{CollectionKind, Preview, Route, navigate},
     state::{
         CachedTracks, Library, MusicService, SavedKind, Services, SidebarPrefs, YoutubeAuth,
-        YoutubeLibrary, sidebar_prefs_store::pinned_first,
+        YoutubeLibrary, has_liked_station_seed, liked_songs, sidebar_prefs_store::pinned_first,
     },
     theme::{ActiveTheme as _, radius},
     ui::{
@@ -37,7 +39,9 @@ enum Menu {
     None,
     HideCached,
     HideLocal,
-    Pin(String),
+    Likes,
+    OwnPlaylist(String),
+    RemotePlaylist(String),
 }
 
 #[derive(Clone)]
@@ -103,6 +107,7 @@ impl Sidebar {
                 } else {
                     playlist.updated_at.clone()
                 },
+                true,
             )
         });
         let saved = library
@@ -128,6 +133,7 @@ impl Sidebar {
                     route,
                     cover.into_iter().collect(),
                     saved.added_at.clone(),
+                    false,
                 )
             });
         let youtube = YoutubeAuth::global(cx);
@@ -170,6 +176,7 @@ impl Sidebar {
                         route,
                         cover.into_iter().collect::<Vec<_>>(),
                         String::new(),
+                        false,
                     )
                 })
                 .collect::<Vec<_>>()
@@ -179,13 +186,17 @@ impl Sidebar {
         let mut playlists: Vec<Item> = own
             .chain(saved)
             .chain(yt_playlists)
-            .map(|(id, title, route, urls, added_at)| Item {
+            .map(|(id, title, route, urls, added_at, own)| Item {
                 key: format!("playlist:{id}").into(),
                 title: title.into(),
                 route,
                 cover: Cover::Art(urls),
                 pinned: prefs.is_pinned(&id),
-                menu: Menu::Pin(id),
+                menu: if own {
+                    Menu::OwnPlaylist(id)
+                } else {
+                    Menu::RemotePlaylist(id)
+                },
                 added_at,
             })
             .collect();
@@ -195,12 +206,17 @@ impl Sidebar {
             item.key.strip_prefix("playlist:").unwrap_or_default()
         });
 
+        let likes_menu = if has_liked_station_seed(cx) {
+            Menu::Likes
+        } else {
+            Menu::None
+        };
         let mut items = vec![builtin(
             "likes",
             "library.liked_songs",
             Route::Playlist { id: "likes".into() },
             LibraryCoverKind::Likes,
-            Menu::None,
+            likes_menu,
         )];
         if CachedTracks::global(cx).read(cx).visible_online() && prefs.show_cached() {
             items.push(builtin(
@@ -236,8 +252,7 @@ impl Sidebar {
                 .radius(radius::CONTROL)
                 .into_any_element(),
             Cover::Art(urls) => match urls.len() {
-                0 => svg()
-                    .path("icons/mingcute/playlist-fill.svg")
+                0 => crate::icons::svg("icons/mingcute/playlist-fill.svg")
                     .size(px(20.))
                     .text_color(colors.border_alpha_33)
                     .into_any_element(),
@@ -310,8 +325,7 @@ impl Sidebar {
                                 .rounded_full()
                                 .bg(colors.text_primary)
                                 .child(
-                                    svg()
-                                        .path("icons/mingcute/pin-fill.svg")
+                                    crate::icons::svg("icons/mingcute/pin-fill.svg")
                                         .size(px(10.))
                                         .text_color(colors.bg_primary),
                                 ),
@@ -342,21 +356,54 @@ impl Sidebar {
             Menu::HideLocal => vec![hide().on_click(|_, cx| {
                 SidebarPrefs::global(cx).update(cx, |p, cx| p.set_show_local(false, cx));
             })],
-            Menu::Pin(id) => {
+            Menu::Likes => {
+                if !has_liked_station_seed(cx) {
+                    return Vec::new();
+                }
+                vec![playlist_station_menu_item("likes".into(), None, |cx| {
+                    liked_songs(cx)
+                })]
+            }
+            Menu::OwnPlaylist(id) | Menu::RemotePlaylist(id) => {
+                let own = matches!(item.menu, Menu::OwnPlaylist(_));
+                let mut entries = Vec::new();
+                if own {
+                    let has_seed = Library::global(cx)
+                        .read(cx)
+                        .playlist(&id)
+                        .is_some_and(|playlist| has_station_seed(&playlist.tracks));
+                    if has_seed {
+                        let lookup_id = id.clone();
+                        entries.push(playlist_station_menu_item(id.clone(), None, move |cx| {
+                            Library::global(cx)
+                                .read(cx)
+                                .playlist(&lookup_id)
+                                .map(|playlist| playlist.tracks.clone())
+                                .unwrap_or_default()
+                        }));
+                    }
+                } else {
+                    entries.push(playlist_station_menu_item(
+                        id.clone(),
+                        Some(id.clone()),
+                        |_| Vec::new(),
+                    ));
+                }
                 let pinned = SidebarPrefs::global(cx).read(cx).is_pinned(&id);
                 let (label, icon) = if pinned {
                     ("library.sidebar.unpin", "icons/mingcute/pin-line.svg")
                 } else {
                     ("library.sidebar.pin", "icons/mingcute/pin-fill.svg")
                 };
-                vec![
+                entries.push(
                     MenuItem::new("pin", t(label))
                         .icon(icon)
                         .icon_size(px(15.))
                         .on_click(move |_, cx| {
                             SidebarPrefs::global(cx).update(cx, |p, cx| p.toggle_pin(&id, cx));
                         }),
-                ]
+                );
+                entries
             }
         }
     }

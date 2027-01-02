@@ -7,7 +7,7 @@ use gpui::{
     AnyElement, App, AppContext as _, Bounds, Context, DragMoveEvent, Empty, FontWeight,
     InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Pixels,
     Point, StatefulInteractiveElement as _, Styled as _, Task, anchored, canvas, deferred, div,
-    prelude::FluentBuilder as _, px, svg,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -21,7 +21,7 @@ use super::{
 use crate::{
     i18n::t,
     state::{Profile, profile::ProfileRange},
-    theme::{self, ActiveTheme as _, font, radius, text},
+    theme::{self, ActiveTheme as _, radius, text},
     ui::{DropdownMenu, MenuItem},
 };
 
@@ -382,15 +382,14 @@ impl ProfileModal {
                                 .items_center()
                                 .gap(px(8.))
                                 .child(
-                                    svg()
-                                        .path("icons/ph/eye-slash.svg")
+                                    crate::icons::svg("icons/ph/eye-slash.svg")
                                         .size(px(20.))
                                         .flex_none()
                                         .text_color(colors.text_primary.opacity(0.8)),
                                 )
                                 .child(
                                     div()
-                                        .font_family(font::DISPLAY)
+                                        .font_family(cx.fonts().display.clone())
                                         .text_size(px(20.))
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(colors.text_primary.opacity(0.8))

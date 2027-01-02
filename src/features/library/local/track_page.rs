@@ -5,7 +5,6 @@ use std::rc::Rc;
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, FontWeight, IntoElement, ListAlignment,
     ListOffset, ListState, Render, SharedString, Subscription, Window, div, list, prelude::*, px,
-    svg,
 };
 
 use super::{
@@ -473,8 +472,7 @@ fn play(track: Track, queue: &[Track], title: &'static str, cx: &mut App) {
 }
 
 fn icon(path: &'static str, size: f32, color: gpui::Hsla) -> gpui::Svg {
-    svg()
-        .path(path)
+    crate::icons::svg(path)
         .size(px(size))
         .flex_none()
         .text_color(color)
