@@ -1,5 +1,3 @@
-//! The filters, a result as a row, and what of it the search history keeps.
-
 use gpui::SharedString;
 
 use crate::{
@@ -14,7 +12,6 @@ use crate::{
     util::format,
 };
 
-/// The chips above the results.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Filter {
     All,
@@ -22,12 +19,10 @@ pub(super) enum Filter {
     Artists,
     Albums,
     Playlists,
-    /// The original app's accounts; without its server nobody is found.
     Users,
 }
 
 impl Filter {
-    /// The filters a service can answer.
     pub fn of(service: MusicService) -> &'static [Self] {
         match service {
             MusicService::Youtube => &[
@@ -38,13 +33,10 @@ impl Filter {
                 Self::Playlists,
                 Self::Users,
             ],
-            MusicService::SoundCloud => {
-                &[Self::Tracks, Self::Albums, Self::Playlists, Self::Users]
-            }
+            MusicService::SoundCloud => &[Self::Tracks, Self::Albums, Self::Playlists, Self::Users],
         }
     }
 
-    /// The first one.
     pub fn default_of(service: MusicService) -> Self {
         match service {
             MusicService::Youtube => Self::All,
@@ -74,7 +66,6 @@ impl Filter {
         }
     }
 
-    /// `None` for what no service knows.
     fn kind(self) -> Option<SearchType> {
         Some(match self {
             Self::All => SearchType::All,
@@ -91,7 +82,6 @@ impl Filter {
     }
 }
 
-/// Who is asked for the results of a filter, and for what.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Source {
     service: MusicService,
@@ -131,7 +121,6 @@ pub(super) enum HitKind {
     Profile,
 }
 
-/// One result or remembered item. `track` carries id, title, artists and cover for every kind.
 #[derive(Clone, Debug)]
 pub(super) struct Hit {
     pub kind: HitKind,
@@ -194,7 +183,6 @@ impl Hit {
         (self.track.duration_ms > 0).then(|| format::duration(self.track.duration_ms))
     }
 
-    /// What the history keeps of an opened hit.
     pub fn history_item(&self) -> SearchHistoryItem {
         let track = &self.track;
         let artists = track.artists_line();
@@ -227,7 +215,6 @@ impl Hit {
         }
     }
 
-    /// A remembered item as a hit again; `None` for a text query.
     pub fn remembered(item: &SearchHistoryItem) -> Option<Self> {
         let kind = match item.kind {
             SearchHistoryKind::Query => return None,
@@ -262,7 +249,6 @@ impl Hit {
     }
 }
 
-/// The history entry of a typed query.
 pub(super) fn query_item(query: &str) -> Option<SearchHistoryItem> {
     let query = query.trim();
     (!query.is_empty()).then(|| SearchHistoryItem {

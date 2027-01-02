@@ -1,5 +1,3 @@
-//! Fuzzy ratios in percent (`shared/media/matching/similarity.ts`).
-
 use std::collections::BTreeSet;
 
 use super::phonetic::normalize_track_string;

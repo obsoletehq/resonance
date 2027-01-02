@@ -1,9 +1,3 @@
-//! Signing in on a service's own page, as the Tauri app did.
-//!
-//! GPUI cannot host a web view, so the page is shown by this same program started once more with
-//! [`FLAG`]: `window` runs there and hands the session back over a pipe, never in an argument,
-//! an address or a log.
-
 mod window;
 
 use std::{path::PathBuf, process::Stdio, time::Duration};
@@ -14,14 +8,11 @@ use tokio::process::Command;
 use crate::storage;
 
 const FLAG: &str = "--sign-in-window";
-/// How long a hidden window may take to make one request with the kept cookies.
 const HIDDEN_FOR: Duration = Duration::from_secs(12);
-/// Exit code of a helper that could not show a page.
 const NO_WINDOW: i32 = 3;
 const FORGET_ATTEMPTS: usize = 6;
 const FORGET_PAUSE: Duration = Duration::from_millis(500);
 
-/// A service with a sign-in page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Service {
     SoundCloud,
@@ -42,7 +33,6 @@ impl Service {
         Self::ALL.into_iter().find(|service| service.slug() == slug)
     }
 
-    /// The name shown to the listener.
     pub fn name(self) -> &'static str {
         match self {
             Self::SoundCloud => "SoundCloud",
@@ -50,7 +40,6 @@ impl Service {
         }
     }
 
-    /// The cookies of its pages. Each service has its own, so signing out of one keeps the other.
     fn browser_dir(self) -> PathBuf {
         let dir = storage::data_dir().join("sign-in").join(self.slug());
         if let Err(error) = std::fs::create_dir_all(&dir) {
@@ -69,7 +58,6 @@ impl Service {
     }
 }
 
-/// What a signed-in page gives away. No `Debug`: these are secrets.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "service", rename_all = "snake_case")]
 pub enum Session {
@@ -77,7 +65,6 @@ pub enum Session {
     YoutubeMusic { cookies: String },
 }
 
-/// Why there is no session.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum WindowError {
     #[error("the sign-in window was closed")]
@@ -88,7 +75,6 @@ pub enum WindowError {
     TimedOut,
 }
 
-/// What a finished helper said.
 fn outcome(code: Option<i32>, output: &[u8]) -> Result<Session, WindowError> {
     match serde_json::from_slice(output) {
         Ok(session) => Ok(session),
@@ -121,26 +107,22 @@ async fn launch(service: Service, title: Option<&str>) -> Result<Session, Window
     outcome(output.status.code(), &output.stdout)
 }
 
-/// Shows the sign-in page in a window called `title` until the listener signs in or closes it.
 pub async fn ask(service: Service, title: &str) -> Result<Session, WindowError> {
     launch(service, Some(title)).await
 }
 
-/// Reads the session again without a visible window, while the cookies of the last sign-in work.
 pub async fn renew(service: Service) -> Result<Session, WindowError> {
     tokio::time::timeout(HIDDEN_FOR, launch(service, None))
         .await
         .unwrap_or(Err(WindowError::TimedOut))
 }
 
-/// Deletes the cookies of a service, so the next sign-in can be another account's.
 pub async fn forget(service: Service) {
     let dir = service.browser_dir();
     for attempt in 1..=FORGET_ATTEMPTS {
         match tokio::fs::remove_dir_all(&dir).await {
             Ok(()) => return,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
-            // the browser of a window that just closed may still hold its files
             Err(error) if attempt == FORGET_ATTEMPTS => {
                 log::warn!("sign-in cookies were not deleted: {error}");
             }

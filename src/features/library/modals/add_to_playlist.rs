@@ -1,5 +1,3 @@
-//! `AddToPlaylistModal.tsx`.
-
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
@@ -21,7 +19,6 @@ use crate::{
     },
 };
 
-/// Playlists from which the search field and the edge fades appear.
 const SEARCH_FROM: usize = 5;
 const ROW: f32 = 60.;
 const GAP: f32 = 2.;
@@ -44,7 +41,6 @@ struct YoutubeRow {
     loading: bool,
 }
 
-/// The playlist picker for a track or a whole album.
 pub(super) struct AddToPlaylist {
     track: Option<Track>,
     album: Option<AlbumDetail>,
@@ -175,7 +171,6 @@ impl AddToPlaylist {
         }
     }
 
-    /// Cover, title and the line under it.
     fn subject(&self) -> Option<(String, String, String)> {
         if let Some(track) = &self.track {
             return Some((
@@ -399,9 +394,9 @@ impl AddToPlaylist {
                     .hover(|s| s.bg(colors.bg_elevated))
                     .active(|s| s.bg(colors.border_alpha_14))
                     .when(!playlist.pending, |row| {
-                        row.on_click(cx.listener(move |this, _, _, cx| {
-                            this.toggle_youtube(&id, cx)
-                        }))
+                        row.on_click(
+                            cx.listener(move |this, _, _, cx| this.toggle_youtube(&id, cx)),
+                        )
                     })
                     .child(
                         div()
@@ -452,7 +447,6 @@ impl AddToPlaylist {
             .into_any_element()
     }
 
-    /// Fades at the edges that hide more rows.
     fn fades(&self, count: usize, cx: &Context<Self>) -> Vec<gpui::Div> {
         let handle = self.scroll.0.borrow().base_handle.clone();
         let scrolled = -handle.offset().y;
@@ -510,7 +504,9 @@ impl Render for AddToPlaylist {
             .collect();
         let youtube = YoutubeLibrary::global(cx);
         let youtube = youtube.read(cx);
-        let youtube_rows: Vec<YoutubeRow> = if self.is_youtube_track() && YoutubeLibrary::can_mutate() {
+        let youtube_rows: Vec<YoutubeRow> = if self.is_youtube_track()
+            && YoutubeLibrary::can_mutate()
+        {
             let track_id = self
                 .track
                 .as_ref()

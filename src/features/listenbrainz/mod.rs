@@ -1,5 +1,3 @@
-//! ListenBrainz scrobbling, Now Playing, token validation, and offline queue sync.
-
 pub mod client;
 pub mod tracker;
 
@@ -189,8 +187,7 @@ impl ListenBrainzService {
         if let Some(pending) = actions.listen
             && settings.scrobble_enabled
         {
-            ListenBrainzStore::global(cx)
-                .update(cx, |store, cx| store.enqueue_listen(pending, cx));
+            ListenBrainzStore::global(cx).update(cx, |store, cx| store.enqueue_listen(pending, cx));
             self.backoff_step = 0;
             self.retry_task = None;
             self.schedule_flush(cx);
@@ -231,10 +228,7 @@ impl ListenBrainzService {
             if let Ok(Ok(count)) = result {
                 cx.update(|cx| {
                     ListenBrainzStore::global(cx).update(cx, |store, cx| {
-                        if store
-                            .session()
-                            .is_some_and(|s| s.username == expected_user)
-                        {
+                        if store.session().is_some_and(|s| s.username == expected_user) {
                             store.update_listen_count(Some(count), cx);
                         }
                     });
@@ -411,10 +405,12 @@ impl ListenBrainzService {
                 Ok(Ok(username)) => {
                     let count_user = username.clone();
                     let listen_count =
-                        runtime::io(async move { client::get_listen_count(&count_user).await.ok() })
-                            .await
-                            .ok()
-                            .flatten();
+                        runtime::io(
+                            async move { client::get_listen_count(&count_user).await.ok() },
+                        )
+                        .await
+                        .ok()
+                        .flatten();
                     let session = ListenBrainzSession {
                         username: username.clone(),
                         user_token: token,
@@ -507,8 +503,6 @@ pub fn flush_queue(cx: &mut App) {
     }
 }
 
-/// Returns `Some(1)` to drop a single rejected listen, or `None` to fall back to individual
-/// submissions when a multi-item batch is rejected so valid neighbors are preserved.
 fn rejected_batch_action(batch_len: usize) -> Option<usize> {
     (batch_len <= 1).then_some(batch_len)
 }

@@ -1,5 +1,3 @@
-//! The layout the three device pages share: hero, search, sort and a virtual track list.
-
 use std::rc::Rc;
 
 use gpui::{
@@ -28,30 +26,25 @@ use crate::{
 
 const ROW_HEIGHT: f32 = 64.;
 
-/// What makes one device page differ from the others.
 pub(crate) trait PageKind: Sized + 'static {
     const TITLE: &'static str;
     const SUBTITLE: &'static str;
     const COVER: LibraryCoverKind;
 
-    /// Subscribes to the store and returns the page's own state.
     fn create(window: &mut Window, cx: &mut Context<TrackPage<Self>>) -> (Self, Vec<Subscription>);
 
     fn tracks(cx: &App) -> Vec<Track>;
 
-    /// The fact after the song count, shown when there are songs.
     fn extra_meta(tracks: &[Track], cx: &App) -> Option<String> {
         let _ = (tracks, cx);
         None
     }
 
-    /// The hero buttons after search and sort.
     fn trailing(page: &TrackPage<Self>, cx: &mut Context<TrackPage<Self>>) -> Vec<AnyElement> {
         let _ = (page, cx);
         Vec::new()
     }
 
-    /// What the list panel shows without songs.
     fn empty(window: &mut Window, cx: &mut Context<TrackPage<Self>>) -> AnyElement;
 
     fn row(card: SongCard, track_id: &str) -> SongCard {
@@ -59,21 +52,17 @@ pub(crate) trait PageKind: Sized + 'static {
         card
     }
 
-    /// Dialogs and drop zones over the page.
     fn overlays(page: &TrackPage<Self>, cx: &mut Context<TrackPage<Self>>) -> Vec<AnyElement> {
         let _ = (page, cx);
         Vec::new()
     }
 }
 
-/// A page of the tracks kept on this device.
 pub struct TrackPage<K> {
     pub(crate) kind: K,
     search: Entity<TextInput>,
     sort: SortOption,
-    /// All tracks in the chosen order.
     queue: Rc<Vec<Track>>,
-    /// Indices into `queue` that pass the search.
     shown: Vec<usize>,
     list: ListState,
     playback: (Option<SharedString>, PlayerStatus),
@@ -103,7 +92,6 @@ impl<K: PageKind> TrackPage<K> {
             }
         }));
         subscriptions.push(cx.subscribe_in(&search, window, Self::on_search));
-        // Cmd/Ctrl+F focuses the search, like find-in-page everywhere else
         subscriptions.push(cx.observe_keystrokes(|this, event, window, cx| {
             let key = &event.keystroke;
             let modifiers = key.modifiers;
@@ -135,7 +123,6 @@ impl<K: PageKind> TrackPage<K> {
         page
     }
 
-    /// Re-reads the store, keeping the scroll position unless `to_top`.
     pub(crate) fn recompute(&mut self, to_top: bool, cx: &mut Context<Self>) {
         let mut tracks = K::tracks(cx);
         if !SortOption::available(&tracks).contains(&self.sort) {
@@ -213,7 +200,10 @@ impl<K: PageKind> TrackPage<K> {
     }
 
     fn toggle_play(&mut self, cx: &mut Context<Self>) {
-        let active = Player::global(cx).read(cx).state().is_context_active(K::TITLE);
+        let active = Player::global(cx)
+            .read(cx)
+            .state()
+            .is_context_active(K::TITLE);
         if active {
             Player::global(cx).update(cx, |player, cx| player.toggle_play_pause(cx));
         } else {
@@ -352,7 +342,6 @@ impl<K: PageKind> TrackPage<K> {
         for action in K::trailing(self, cx) {
             hero = hero.trailing(action);
         }
-        // 8px of page inset above the hero's own 16px
         div()
             .w_full()
             .px(px(24.))
@@ -462,7 +451,6 @@ impl<K: PageKind> Render for TrackPage<K> {
     }
 }
 
-/// Starts `track` with the whole page as its queue.
 fn play(track: Track, queue: &[Track], title: &'static str, cx: &mut App) {
     let queue = queue.to_vec();
     let context = Some(title.into());
@@ -478,7 +466,6 @@ fn icon(path: &'static str, size: f32, color: gpui::Hsla) -> gpui::Svg {
         .text_color(color)
 }
 
-/// The 52px wide glass button of a hero.
 pub(crate) fn square_button(
     id: &'static str,
     icon: impl Into<SharedString>,
@@ -495,7 +482,6 @@ pub(crate) fn square_button(
         .icon_size(px(size))
 }
 
-/// The icon, two lines and optional button of a page without songs.
 pub(crate) fn empty_state(
     path: &'static str,
     title: &str,
@@ -538,7 +524,6 @@ pub(crate) fn empty_state(
         .into_any_element()
 }
 
-/// Shows `cover` behind the page until the page closes.
 pub(crate) fn set_backdrop<K: 'static>(
     cover: &'static str,
     options: BackdropOptions,
@@ -549,7 +534,6 @@ pub(crate) fn set_backdrop<K: 'static>(
     });
     cx.on_release(move |_, cx| {
         PageBackdrop::global(cx).update(cx, |backdrop, cx| {
-            // the next page may have set its own already
             if backdrop.cover_url.as_deref() == Some(cover) {
                 backdrop.set_cover_url(None, BackdropOptions::default(), cx);
             }

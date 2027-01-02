@@ -1,6 +1,3 @@
-//! Connects the player to the stores: where files are, what is hidden, and which plays count
-//! (`PlaybackHistoryRecorder` of `playerEngine.ts`, kept in the local history).
-
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -46,7 +43,6 @@ impl CacheSink for ProgressiveSink {
 }
 
 const TICK: Duration = Duration::from_millis(500);
-/// A play counts from this much listening on, as in the original.
 const COUNTED_AFTER: Duration = Duration::from_secs(3);
 const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(20);
 const SEEK_JUMP_MS: u64 = 2_000;
@@ -70,6 +66,16 @@ struct ActiveTracking {
 struct TickActions {
     playback: Option<(String, TrackingSession, BeaconState)>,
     watchtime: Option<(String, TrackingSession, WatchSegment)>,
+}
+
+struct TrackingTick {
+    status: PlayerStatus,
+    pos_ms: u64,
+    duration_ms: u64,
+    heard: Duration,
+    dt: Duration,
+    rate: f32,
+    volume: f32,
 }
 
 impl ActiveTracking {
@@ -127,16 +133,16 @@ impl ActiveTracking {
         ))
     }
 
-    fn step(
-        &mut self,
-        status: PlayerStatus,
-        pos_ms: u64,
-        duration_ms: u64,
-        heard: Duration,
-        dt: Duration,
-        rate: f32,
-        volume: f32,
-    ) -> TickActions {
+    fn step(&mut self, tick: TrackingTick) -> TickActions {
+        let TrackingTick {
+            status,
+            pos_ms,
+            duration_ms,
+            heard,
+            dt,
+            rate,
+            volume,
+        } = tick;
         let mut actions = TickActions {
             playback: None,
             watchtime: None,
@@ -156,8 +162,8 @@ impl ActiveTracking {
                 self.segment_start_ms = pos_ms;
                 self.heartbeat_elapsed = Duration::ZERO;
             } else if prev_status == PlayerStatus::Playing {
-                let expected_ms = prev_pos_ms
-                    .saturating_add((dt.as_millis() as f64 * f64::from(rate)) as u64);
+                let expected_ms =
+                    prev_pos_ms.saturating_add((dt.as_millis() as f64 * f64::from(rate)) as u64);
                 if pos_ms.abs_diff(expected_ms) > SEEK_JUMP_MS {
                     if let Some((session, segment)) = self.watch_segment(
                         self.segment_start_ms,
@@ -244,7 +250,8 @@ fn spawn_watchtime(
     segment: WatchSegment,
 ) {
     cx.spawn(async move |this, cx| {
-        let result = runtime::io(async move { tracking::send_watchtime(&session, segment).await }).await;
+        let result =
+            runtime::io(async move { tracking::send_watchtime(&session, segment).await }).await;
         match result {
             Ok(Ok(())) => {
                 let _ = this.update(cx, |recorder, _| {
@@ -271,7 +278,6 @@ fn spawn_watchtime(
     .detach();
 }
 
-/// How long the current track has been heard, until it is written to the history.
 struct Recorder {
     track: Option<Track>,
     heard: Duration,
@@ -316,7 +322,6 @@ impl Recorder {
     }
 
     fn start(&mut self, track: Track, cx: &mut Context<Self>) {
-        // Flush any previous YouTube track with paused (more accurate than ended on a skip).
         let volume = Player::global(cx).read(cx).state().volume;
         self.flush_tracking(volume, PlaybackBeaconState::Paused, false, cx);
 
@@ -332,7 +337,8 @@ impl Recorder {
             self.tracking = Some(active);
             cx.spawn(async move |this, cx| {
                 let video_id_req = video_id.clone();
-                let result = runtime::io(async move { tracking::fetch_urls(&video_id_req).await }).await;
+                let result =
+                    runtime::io(async move { tracking::fetch_urls(&video_id_req).await }).await;
                 let _ = this.update(cx, |recorder, _| {
                     let Some(active) = recorder.tracking.as_mut() else {
                         return;
@@ -401,10 +407,17 @@ impl Recorder {
             }
         }
 
-        let actions = self
-            .tracking
-            .as_mut()
-            .map(|active| active.step(status, pos_ms, duration_ms, self.heard, TICK, rate, volume));
+        let actions = self.tracking.as_mut().map(|active| {
+            active.step(TrackingTick {
+                status,
+                pos_ms,
+                duration_ms,
+                heard: self.heard,
+                dt: TICK,
+                rate,
+                volume,
+            })
+        });
         let Some(actions) = actions else {
             return;
         };
@@ -444,7 +457,6 @@ impl Recorder {
         }
     }
 
-    /// Writes the play once; a track that ended early counts too.
     fn record(&mut self, cx: &mut Context<Self>) {
         if let Some(track) = self.track.take() {
             History::global(cx).update(cx, |history, cx| history.record(track, cx));
@@ -458,7 +470,6 @@ impl Recorder {
     }
 }
 
-/// Call once, after `state::init` and `Player::init`.
 pub fn init(cx: &mut App) {
     connect_files(cx);
     connect_hidden(cx);
@@ -484,7 +495,10 @@ pub fn init(cx: &mut App) {
     cx.observe(&player, |player, cx| {
         let state = player.read(cx).state();
         let busy = state.status == PlayerStatus::Loading;
-        let playing = player.read(cx).current_track().map(|track| track.id.clone());
+        let playing = player
+            .read(cx)
+            .current_track()
+            .map(|track| track.id.clone());
         SavedTracks::global(cx).update(cx, |saved, cx| {
             saved.set_player_busy(busy);
             saved.set_playing(playing, cx);
@@ -493,7 +507,6 @@ pub fn init(cx: &mut App) {
     .detach();
 }
 
-/// The resolvers run on any thread, so they read a copy of the paths that follows the stores.
 fn connect_files(cx: &mut App) {
     let local: Paths = Arc::default();
     let refresh = {
@@ -508,7 +521,8 @@ fn connect_files(cx: &mut App) {
     };
     let store = LocalTracks::global(cx);
     refresh(store.read(cx));
-    cx.observe(&store, move |store, cx| refresh(store.read(cx))).detach();
+    cx.observe(&store, move |store, cx| refresh(store.read(cx)))
+        .detach();
     player::set_local_resolver(move |id| local.read().get(id).cloned());
 
     let cached: Paths = Arc::default();
@@ -524,7 +538,8 @@ fn connect_files(cx: &mut App) {
     };
     let store = CachedTracks::global(cx);
     refresh(store.read(cx));
-    cx.observe(&store, move |store, cx| refresh(store.read(cx))).detach();
+    cx.observe(&store, move |store, cx| refresh(store.read(cx)))
+        .detach();
 
     let saved: Paths = Arc::default();
     let refresh = {
@@ -539,12 +554,10 @@ fn connect_files(cx: &mut App) {
     };
     let store = SavedTracks::global(cx);
     refresh(store.read(cx));
-    cx.observe(&store, move |store, cx| refresh(store.read(cx))).detach();
+    cx.observe(&store, move |store, cx| refresh(store.read(cx)))
+        .detach();
 
-    // a download is used before the cache
-    player::set_cache_resolver(move |id| {
-        saved.read().get(id).or(cached.read().get(id)).cloned()
-    });
+    player::set_cache_resolver(move |id| saved.read().get(id).or(cached.read().get(id)).cloned());
 
     let (sender, mut downloads) = mpsc::unbounded::<(Track, Vec<u8>)>();
     player::set_cache_writer(move |track, bytes| {
@@ -738,33 +751,30 @@ mod tests {
             watchtime_url: "https://s.youtube.com/api/stats/watchtime?ns=yt".into(),
         });
 
-        // Reaching COUNTED_AFTER triggers playback once and starts segment at current pos.
-        let started = active.step(
-            PlayerStatus::Playing,
-            3_000,
-            180_000,
-            COUNTED_AFTER,
-            TICK,
-            1.0,
-            0.8,
-        );
+        let tick = |status, pos_ms, heard, dt| TrackingTick {
+            status,
+            pos_ms,
+            duration_ms: 180_000,
+            heard,
+            dt,
+            rate: 1.0,
+            volume: 0.8,
+        };
+
+        let started = active.step(tick(PlayerStatus::Playing, 3_000, COUNTED_AFTER, TICK));
         assert!(started.playback.is_some());
         assert!(started.watchtime.is_none());
 
-        // Advance smoothly; at 20s elapsed, heartbeat flushes 3..23s.
         let mut pos_ms = 3_000;
         let mut heartbeat = None;
         for _ in 0..40 {
             pos_ms += 500;
-            let actions = active.step(
+            let actions = active.step(tick(
                 PlayerStatus::Playing,
                 pos_ms,
-                180_000,
                 COUNTED_AFTER + TICK,
                 TICK,
-                1.0,
-                0.8,
-            );
+            ));
             assert!(actions.playback.is_none());
             if actions.watchtime.is_some() {
                 heartbeat = actions.watchtime;
@@ -775,49 +785,35 @@ mod tests {
         assert_eq!(hb.state, PlaybackBeaconState::Playing);
         assert!(!hb.is_final);
 
-        // Seek jump splits segment at previous position and resets segment start to target.
         let seek_pos = 90_000;
-        active.step(
+        active.step(tick(
             PlayerStatus::Playing,
             24_000,
-            180_000,
             COUNTED_AFTER + TICK,
             Duration::from_secs(1),
-            1.0,
-            0.8,
-        );
-        let jumped = active.step(
+        ));
+        let jumped = active.step(tick(
             PlayerStatus::Playing,
             seek_pos,
-            180_000,
             COUNTED_AFTER + TICK,
             TICK,
-            1.0,
-            0.8,
-        );
+        ));
         let (_, _, seg) = jumped.watchtime.expect("seek flushes previous segment");
         assert_eq!((seg.start_secs, seg.end_secs), (23.0, 24.0));
         assert_eq!(active.segment_start_ms, seek_pos);
 
-        // Rebuffer (Playing -> Loading -> Playing) flushes accumulated time instead of dropping it.
-        active.step(
+        active.step(tick(
             PlayerStatus::Playing,
             95_000,
-            180_000,
             COUNTED_AFTER + TICK,
             Duration::from_secs(5),
-            1.0,
-            0.8,
-        );
-        let stalled = active.step(
+        ));
+        let stalled = active.step(tick(
             PlayerStatus::Loading,
             95_000,
-            180_000,
             COUNTED_AFTER + TICK,
             TICK,
-            1.0,
-            0.8,
-        );
+        ));
         let (_, _, buf_seg) = stalled.watchtime.expect("loading flushes active segment");
         assert_eq!((buf_seg.start_secs, buf_seg.end_secs), (90.0, 95.0));
         assert_eq!(buf_seg.state, PlaybackBeaconState::Paused);

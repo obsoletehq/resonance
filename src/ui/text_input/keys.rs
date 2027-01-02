@@ -1,5 +1,3 @@
-//! Actions and key bindings of the text field.
-
 use gpui::{App, KeyBinding, actions};
 
 pub(super) const CONTEXT: &str = "ResonanceTextInput";
@@ -47,7 +45,6 @@ actions!(
     ]
 );
 
-/// Binds the editor's keys in its own key context.
 pub fn init(cx: &mut App) {
     let c = Some(CONTEXT);
     cx.bind_keys([

@@ -1,6 +1,3 @@
-//! `AccountTab.tsx`: the local profile and the YouTube Music and SoundCloud accounts. The original app's own account (e-mail,
-//! password, devices, linked providers, deletion) has no server here and is not shown.
-
 mod confirm_dialog;
 mod mini_profile;
 pub(super) mod tiles;
@@ -17,15 +14,13 @@ use crate::{
     features::settings::controls::{SettingSection, search_query},
     i18n::{t, t_with},
     state::{
-        Modals, Profile, Services, SoundCloudAuth, YoutubeAuth, YoutubeStatus,
-        profile::Identity,
+        Modals, Profile, Services, SoundCloudAuth, YoutubeAuth, YoutubeStatus, profile::Identity,
         youtube_sign_in_store::SignInReason,
     },
     theme::{self, ActiveTheme as _},
     ui::{SegmentedControl, ToggleSwitch},
 };
 
-/// An account that can be connected here.
 #[derive(Clone, Copy, PartialEq)]
 enum Provider {
     Youtube,
@@ -41,7 +36,6 @@ impl Provider {
     }
 }
 
-/// The word under a waiting sign-in that ends it.
 fn cancel_link(
     id: &'static str,
     on_click: impl Fn(&mut App) + 'static,
@@ -58,7 +52,6 @@ fn cancel_link(
         .child(t("common.cancel"))
 }
 
-/// Which service the app shows; nothing to choose with fewer than two accounts.
 fn service_row(cx: &App) -> Option<TileRow> {
     let services = Services::global(cx).read(cx);
     let offered = services.offered(cx);
@@ -82,10 +75,8 @@ fn service_row(cx: &App) -> Option<TileRow> {
     )
 }
 
-/// The account settings.
 pub struct AccountTab {
     session: Entity<YoutubeSession>,
-    /// The account the dialog asks about, kept while it closes.
     disconnecting: Provider,
     confirm_disconnect: bool,
     _subscriptions: [Subscription; 5],
@@ -173,7 +164,6 @@ impl AccountTab {
         let tab = cx.entity();
         let auth = SoundCloudAuth::global(cx).read(cx);
         let (waiting, expired) = (auth.is_waiting(), auth.is_expired());
-        // an ended session is switched on again, not off
         let connected = auth.is_signed_in() && !expired;
         let description = if waiting {
             div()
@@ -216,7 +206,6 @@ impl AccountTab {
             )
     }
 
-    /// Asks before an account is disconnected.
     fn ask(&mut self, provider: Provider, cx: &mut Context<Self>) {
         self.disconnecting = provider;
         self.confirm_disconnect = true;
@@ -238,7 +227,10 @@ impl AccountTab {
 impl Render for AccountTab {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let searching = !search_query().trim().is_empty();
-        let mut rows = vec![self.youtube_row(window, cx), self.soundcloud_row(window, cx)];
+        let mut rows = vec![
+            self.youtube_row(window, cx),
+            self.soundcloud_row(window, cx),
+        ];
         if let Some(row) = service_row(cx) {
             rows.insert(0, row);
         }

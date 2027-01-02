@@ -1,8 +1,3 @@
-//! `OverlayScrollbar.tsx`: a thin thumb that follows a bent track at the right edge, appears while
-//! scrolling or near the edge, thickens under the pointer and can be dragged.
-//!
-//! Place it as a sibling over the scroll container, inside the same `relative` box.
-
 use std::time::{Duration, Instant};
 
 use gpui::{
@@ -14,7 +9,6 @@ use gpui::{
 
 use crate::theme::ActiveTheme as _;
 
-/// Lists shorter than this have no overlay scrollbar.
 pub const OVERLAY_SCROLLBAR_MIN_ITEMS: usize = 50;
 
 const MIN_THUMB: f32 = 36.;
@@ -33,7 +27,6 @@ const WIDTH_ACTIVE: f32 = 8.;
 const HIT_WIDTH: f32 = 22.;
 const WIDTH_EASE: f32 = 0.28;
 
-/// The bent track of a `width`×`height` viewport for a thumb `stroke` thick.
 #[derive(Clone, Copy, Debug)]
 struct Track {
     width: f32,
@@ -62,7 +55,6 @@ impl Track {
         2. * self.arc() + self.straight()
     }
 
-    /// The point `s` pixels along the track from its top end.
     fn at(&self, s: f32) -> (f32, f32) {
         let right = self.width - self.center();
         let x = right - BEND_RADIUS;
@@ -84,7 +76,6 @@ impl Track {
         }
     }
 
-    /// Thumb length and the room it can travel.
     fn thumb(&self, viewport: f32, content: f32) -> (f32, f32) {
         let length = self.length();
         let thumb = (length * viewport / content.max(1.)).max(MIN_THUMB);
@@ -167,7 +158,6 @@ impl Bar {
     }
 }
 
-/// The overlay thumb of a vertical scroll container.
 #[derive(IntoElement)]
 pub struct OverlayScrollbar {
     id: ElementId,
@@ -182,7 +172,6 @@ impl OverlayScrollbar {
         }
     }
 
-    /// For a `uniform_list`.
     pub fn for_uniform_list(id: impl Into<ElementId>, handle: &UniformListScrollHandle) -> Self {
         Self::new(id, &handle.0.borrow().base_handle)
     }
@@ -196,7 +185,6 @@ fn eligible(height: f32, handle: &ScrollHandle) -> bool {
     height >= MIN_CONTAINER && f32::from(handle.max_offset().y) >= MIN_OVERFLOW
 }
 
-/// Whether `position` is on the drawn thumb's grab area.
 fn on_thumb(
     position: Point<Pixels>,
     bounds: Bounds<Pixels>,
@@ -378,7 +366,6 @@ fn paint(
     });
 }
 
-/// The strip along the right edge that wakes the thumb.
 fn hovered_strip(bounds: Bounds<Pixels>, position: Point<Pixels>) -> bool {
     Bounds::new(
         point(bounds.right() - px(NEAR_ZONE), bounds.top()),

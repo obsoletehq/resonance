@@ -1,6 +1,3 @@
-//! Port of `TextInput.tsx` over a complete editor of its own: single or multi line, selection,
-//! word moves, clipboard, undo, IME, masking. Call [`init`] once to bind its keys.
-
 mod commands;
 mod element;
 mod ime;
@@ -32,35 +29,25 @@ pub use keys::{init, init as init_text_input};
 
 const BLINK: Duration = Duration::from_millis(500);
 
-/// What a [`TextInput`] tells its owner.
 #[derive(Clone, Debug, PartialEq)]
 pub enum TextInputEvent {
     /// The user changed the text.
     Change(String),
-    /// Enter (Cmd/Ctrl+Enter in a multi-line field).
     Submit,
-    /// Escape.
     Escape,
-    /// The field took the focus.
     Focus,
-    /// The field lost the focus.
     Blur,
 }
 
-/// The height preset of a [`TextInput`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum InputSize {
-    /// 44px.
     #[default]
     Default,
-    /// 36px.
     Sm,
 }
 
 type Slot = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
-/// A text field. Create it with `cx.new(|cx| TextInput::new(cx)…)` and subscribe to
-/// [`TextInputEvent`]; `Styled` methods on the builder restyle the box.
 pub struct TextInput {
     focus: FocusHandle,
     content: String,
@@ -107,7 +94,6 @@ impl Styled for TextInput {
 }
 
 impl TextInput {
-    /// An empty single-line field.
     pub fn new(cx: &mut Context<Self>) -> Self {
         Self {
             focus: cx.focus_handle().tab_index(0).tab_stop(true),
@@ -141,74 +127,62 @@ impl TextInput {
         }
     }
 
-    /// Text shown while empty.
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.placeholder = placeholder.into();
         self
     }
 
-    /// Initial text.
     pub fn with_text(mut self, text: impl Into<String>) -> Self {
         self.content = text.into();
         self.selected = self.content.len()..self.content.len();
         self
     }
 
-    /// A multi-line field of this many visible rows.
     pub fn multiline(mut self, rows: usize) -> Self {
         self.rows = Some(rows.max(1));
         self
     }
 
-    /// Enter submits a multi-line field; Shift+Enter still breaks the line.
     pub fn submit_on_enter(mut self) -> Self {
         self.submit_on_enter = true;
         self
     }
 
-    /// Masks the text.
     pub fn password(mut self) -> Self {
         self.password = true;
         self
     }
 
-    /// `maxLength`, in UTF-16 units.
     pub fn max_length(mut self, max: usize) -> Self {
         self.max_length = Some(max);
         self
     }
 
-    /// Height preset.
     pub fn input_size(mut self, size: InputSize) -> Self {
         self.size = size;
         self
     }
 
-    /// `variant="transparent"`.
     pub fn transparent(mut self) -> Self {
         self.transparent = true;
         self
     }
 
-    /// No box of its own: just the text, filling its parent.
     pub fn bare(mut self) -> Self {
         self.bare = true;
         self
     }
 
-    /// An element before the text (`icon`).
     pub fn prefix(mut self, slot: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self {
         self.prefix = Some(Rc::new(slot));
         self
     }
 
-    /// An element after the text (`rightSlot`).
     pub fn suffix(mut self, slot: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self {
         self.suffix = Some(Rc::new(slot));
         self
     }
 
-    /// The current text.
     pub fn text(&self) -> &str {
         &self.content
     }
@@ -227,7 +201,6 @@ impl TextInput {
         self.touched(cx);
     }
 
-    /// Lowercases ASCII letters in place, keeping the selection and undo history.
     pub fn lowercase_ascii(&mut self, cx: &mut Context<Self>) {
         if self.content.bytes().any(|byte| byte.is_ascii_uppercase()) {
             self.content.make_ascii_lowercase();
@@ -245,7 +218,6 @@ impl TextInput {
         cx.notify();
     }
 
-    /// Enables or disables editing.
     pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
         if self.disabled != disabled {
             self.disabled = disabled;
@@ -253,7 +225,6 @@ impl TextInput {
         }
     }
 
-    /// Red box (`hasError`).
     pub fn set_error(&mut self, error: bool, cx: &mut Context<Self>) {
         if self.error != error {
             self.error = error;
@@ -261,23 +232,19 @@ impl TextInput {
         }
     }
 
-    /// Shows or hides a password.
     pub fn set_revealed(&mut self, revealed: bool, cx: &mut Context<Self>) {
         self.revealed = revealed;
         cx.notify();
     }
 
-    /// Whether a password is shown.
     pub fn is_revealed(&self) -> bool {
         self.revealed
     }
 
-    /// Takes the keyboard focus.
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         window.focus(&self.focus, cx);
     }
 
-    /// Selects everything.
     pub fn select_everything(&mut self, cx: &mut Context<Self>) {
         self.selected = 0..self.content.len();
         self.reversed = false;
@@ -367,7 +334,6 @@ impl TextInput {
         }
     }
 
-    /// Replaces `range` as a user edit: undoable, limited by `max_length`, announced.
     fn edit(&mut self, range: Range<usize>, text: &str, kind: EditKind, cx: &mut Context<Self>) {
         let text = fit(&self.content, &range, text, self.max_length);
         if range.is_empty() && text.is_empty() {
@@ -405,7 +371,6 @@ impl TextInput {
         self.edit(range, "", EditKind::Erasing, cx);
     }
 
-    /// Start or end of the visual row holding the caret.
     fn row_edge(&self, end: bool) -> usize {
         let fallback = if end { self.content.len() } else { 0 };
         let Some(laid) = &self.laid else {
@@ -419,7 +384,6 @@ impl TextInput {
         self.real(laid.index_at(point(x, at.y + laid.line_height / 2.)))
     }
 
-    /// The offset one row up or down, keeping the column.
     fn row_step(&mut self, down: bool) -> (usize, Option<Pixels>) {
         let edge = if down { self.content.len() } else { 0 };
         let Some(laid) = self.laid.as_ref().filter(|_| self.rows.is_some()) else {
@@ -446,7 +410,6 @@ impl TextInput {
             self.move_to(offset, cx);
         }
         self.goal_x = goal;
-        // a single line field lets its owner use the arrows too (suggestion lists)
         if self.rows.is_none() {
             cx.propagate();
         }

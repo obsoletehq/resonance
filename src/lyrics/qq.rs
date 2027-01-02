@@ -1,5 +1,3 @@
-//! QQ Music synced LRC provider (`c.y.qq.com`).
-
 use serde_json::Value;
 use url::Url;
 

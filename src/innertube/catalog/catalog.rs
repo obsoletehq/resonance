@@ -1,5 +1,3 @@
-//! Tracks, radio and artists (`catalog.ts`).
-
 use std::collections::HashSet;
 
 use futures::future::join_all;
@@ -29,7 +27,6 @@ use crate::{
 };
 
 const DEFAULT_RADIO_SIZE: usize = 25;
-// `music/get_queue` takes more, 50 keeps one answer small
 const TRACKS_BATCH: usize = 50;
 
 pub async fn track_with(transport: &impl Transport, track_id: &str) -> Result<Track> {
@@ -51,7 +48,6 @@ pub async fn track_with(transport: &impl Transport, track_id: &str) -> Result<Tr
         .ok_or(Error::NotFound)
 }
 
-/// A track page: the queue's own row, else a search for the id.
 pub async fn track(track_id: &str) -> Result<Track> {
     track_with(&Live, track_id).await
 }
@@ -75,7 +71,6 @@ pub async fn tracks_with(transport: &impl Transport, track_ids: &[String]) -> Re
         .collect())
 }
 
-/// Many tracks by video id, 50 per request; ids YouTube does not answer for are left out.
 pub async fn tracks(track_ids: Vec<String>) -> Result<Vec<Track>> {
     tracks_with(&Live, &track_ids).await
 }
@@ -109,12 +104,10 @@ pub async fn radio_from(
         .collect())
 }
 
-/// The `RDAMVM` mix of a track, at most `limit` tracks.
 pub async fn radio_with(track_id: &str, limit: usize) -> Result<Vec<Track>> {
     radio_from(&Live, track_id, limit).await
 }
 
-/// The mix of a track, 25 tracks.
 pub async fn radio(track_id: &str) -> Result<Vec<Track>> {
     radio_with(track_id, DEFAULT_RADIO_SIZE).await
 }
@@ -152,12 +145,10 @@ pub async fn playlist_radio_from(
         .collect())
 }
 
-/// The `RDAMPL` mix of a playlist, at most `limit` tracks.
 pub async fn playlist_radio_with(playlist_id: &str, limit: usize) -> Result<Vec<Track>> {
     playlist_radio_from(&Live, playlist_id, limit).await
 }
 
-/// The mix of a playlist, 25 tracks.
 pub async fn playlist_radio(playlist_id: &str) -> Result<Vec<Track>> {
     playlist_radio_with(playlist_id, DEFAULT_RADIO_SIZE).await
 }
@@ -174,7 +165,6 @@ async fn browse(
     transport.post("browse", body).await
 }
 
-/// A further page of the artist; `None` when there is none or it fails.
 async fn part(transport: &impl Transport, page: Option<&ArtistBrowse>) -> Option<Value> {
     let page = page?;
     browse(transport, &page.browse_id, page.params.as_deref())
@@ -202,7 +192,6 @@ pub async fn artist_with(transport: &impl Transport, artist_id: &str) -> Result<
         part(transport, pages.albums.as_ref()),
         part(transport, pages.singles.as_ref()),
     );
-    // the carousels show only the first releases; a page that fails leaves them
     if let Some(page) = albums {
         keep_longer(&mut artist.albums, map_discography_albums(&page));
     }
@@ -224,12 +213,10 @@ pub async fn artist_with(transport: &impl Transport, artist_id: &str) -> Result<
     Ok(artist)
 }
 
-/// An artist page with the full song list and discography.
 pub async fn artist(artist_id: &str) -> Result<ArtistDetails> {
     artist_with(&Live, artist_id).await
 }
 
-/// The artist's picture alone (one request).
 pub async fn artist_image(artist_id: &str) -> Result<Option<String>> {
     let body = browse(&Live, artist_id, None).await?;
     Ok(map_artist_details(artist_id, &body)

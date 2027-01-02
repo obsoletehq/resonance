@@ -1,5 +1,3 @@
-//! The "top result" card of a search (`card.ts`).
-
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -76,7 +74,6 @@ fn plain_subtitle_artist(runs: &[&Value]) -> Vec<TrackArtist> {
         .collect()
 }
 
-/// A `musicCardShelfRenderer`, wrapped or bare.
 pub fn map_card_shelf(raw: &Value) -> Option<SearchResult> {
     let card = object(raw, "musicCardShelfRenderer").or_else(|| {
         (raw.get("title").is_some() && (raw.get("onTap").is_some() || raw.get("buttons").is_some()))

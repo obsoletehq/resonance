@@ -1,5 +1,3 @@
-//! Port of `LoginBrandPanel.tsx`: the art, the logo and the language picker.
-
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{App, IntoElement, ParentElement as _, Styled as _, div, px};
@@ -11,7 +9,6 @@ use crate::{
     ui::{MenuAlign, MenuIcon, MenuSelect, MenuSide, SelectOption, brand_mark},
 };
 
-/// The left half of the login page.
 pub fn login_brand_panel(art: &Rc<RefCell<ArtCache>>, cx: &App) -> impl IntoElement {
     let colors = cx.colors();
     let languages = i18n::LOCALES.iter().map(|(code, name, flag)| {

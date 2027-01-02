@@ -1,5 +1,3 @@
-//! `useScrollFade`: a scroller fades out at the edges that have more content.
-
 use gpui::{
     Div, Hsla, IntoElement, Pixels, ScrollHandle, canvas, div, linear_color_stop, linear_gradient,
     prelude::*, px,
@@ -23,8 +21,6 @@ fn edges(handle: &ScrollHandle) -> (bool, bool) {
     )
 }
 
-/// Lays the fades over `scroller`, which must track `handle` and sit on `background`.
-/// `corners` rounds the bottom fade like the box it lies in: left and right.
 pub fn faded(
     scroller: impl IntoElement,
     handle: &ScrollHandle,
@@ -56,7 +52,6 @@ pub fn faded(
                 .rounded_br(corners.1)
                 .bg(gradient(0.))
         }))
-        // the handle is measured while the scroller lays out, so look again afterwards
         .child(
             canvas(
                 move |_, window, _| {

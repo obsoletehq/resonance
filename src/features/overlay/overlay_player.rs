@@ -1,5 +1,3 @@
-//! Port of `OverlayPlayer.tsx`: the card inside the overlay window.
-
 use std::{
     sync::Arc,
     time::{Duration, Instant},
@@ -25,8 +23,8 @@ use crate::{
     models::{LyricLine, Track},
     player::{Player, PlayerStatus, volume},
     state::{
-        Library, LyricsPrefs, OverlaySettings, Shortcuts,
-        shortcut_matching::matches_shortcut, shortcuts_store::ShortcutScope,
+        Library, LyricsPrefs, OverlaySettings, Shortcuts, shortcut_matching::matches_shortcut,
+        shortcuts_store::ShortcutScope,
     },
     theme::{self, ActiveTheme as _},
     ui::{CoverImage, ScrollableText},
@@ -42,7 +40,6 @@ const SCRUB_SETTLE: Duration = Duration::from_millis(220);
 const KEY_SEEK_MS: u64 = 5_000;
 const TICK: Duration = Duration::from_millis(33);
 
-/// What the card shows.
 #[derive(Clone, Default)]
 pub struct Model {
     pub track: Option<Track>,
@@ -60,19 +57,16 @@ struct Clock {
     pose: Option<Pose>,
 }
 
-/// The overlay's content.
 pub struct OverlayPlayer {
     focus: FocusHandle,
     hovered: bool,
     lyrics: Option<(String, Arc<Vec<LyricLine>>)>,
-    /// The state of `LyricsState` that `lyrics` was taken from.
     lyrics_version: Option<u64>,
     backdrop: Option<Arc<RenderImage>>,
     backdrop_url: String,
     backdrop_task: Option<Task<()>>,
     scrub: Option<u64>,
     scrub_task: Option<Task<()>>,
-    /// The progress fill's last step: from, to and its number.
     fill: (f32, f32, usize),
     tray_open: bool,
     slide: usize,
@@ -104,8 +98,12 @@ impl OverlayPlayer {
                 cx.notify();
             }),
             cx.observe(&Library::global(cx), |_, _, cx| cx.notify()),
-            cx.observe(&crate::state::AccountLikes::global(cx), |_, _, cx| cx.notify()),
-            cx.observe(&crate::state::YoutubeLibrary::global(cx), |_, _, cx| cx.notify()),
+            cx.observe(&crate::state::AccountLikes::global(cx), |_, _, cx| {
+                cx.notify()
+            }),
+            cx.observe(&crate::state::YoutubeLibrary::global(cx), |_, _, cx| {
+                cx.notify()
+            }),
             cx.observe(&LyricsPrefs::global(cx), |_, _, cx| cx.notify()),
             cx.observe(&lyrics_state, |this, _, cx| {
                 this.load(cx);
@@ -176,7 +174,6 @@ impl OverlayPlayer {
         }
     }
 
-    /// Fetches the artwork backdrop of a new track and takes over its lyrics.
     fn load(&mut self, cx: &mut Context<Self>) {
         let track = self.model(cx).track;
         let url = track
@@ -207,7 +204,6 @@ impl OverlayPlayer {
         let state = state.read(cx);
         if self.lyrics_version != Some(state.version()) {
             self.lyrics_version = Some(state.version());
-            // plain lyrics have no place in the tray
             self.lyrics = state
                 .track()
                 .zip(state.lyrics().filter(|lyrics| lyrics.synced))
@@ -215,7 +211,6 @@ impl OverlayPlayer {
         }
     }
 
-    /// The synced lines of the track on screen.
     fn lines(&self, model: &Model, cx: &Context<Self>) -> Option<Arc<Vec<LyricLine>>> {
         let track = model.track.as_ref()?;
         let shown = OverlaySettings::global(cx).read(cx).values().show_lyrics;
@@ -256,7 +251,6 @@ impl OverlayPlayer {
             line: self.line_at(&model, cx),
             pose: self.pose(&model, cx),
         };
-        // a long line scrolls smoothly while it is sung
         let scrolling = model.playing && self.tray_open && !self.line.0.is_empty();
         if clock != self.clock || scrolling {
             self.clock = clock;
@@ -273,7 +267,6 @@ impl OverlayPlayer {
         if model.track.is_none() {
             return;
         }
-        // wheel up or right goes forward
         let delta = event.delta.pixel_delta(NOTCH);
         let (x, y) = (f32::from(delta.x), f32::from(delta.y));
         let delta = if x.abs() > y.abs() { -x } else { y };
@@ -302,7 +295,6 @@ impl OverlayPlayer {
         crate::features::player::controls::press_like(track, cx);
     }
 
-    /// The miniplayer's own shortcuts, while the overlay has the keyboard.
     fn key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let shortcuts = Shortcuts::global(cx).read(cx);
         let Some(action) = shortcuts
@@ -429,7 +421,6 @@ impl OverlayPlayer {
         let icon = |path: &'static str, size: f32, color: gpui::Hsla| {
             crate::icons::svg(path).size(px(size)).text_color(color)
         };
-        // the glyphs are painted, so hover swaps between two layers
         let skip = |id: &'static str, back: bool| {
             control(id)
                 .relative()
@@ -543,7 +534,6 @@ impl OverlayPlayer {
                     .font_weight(FontWeight::LIGHT)
                     .text_color(theme::white(0.5)),
             )
-            // the new title and artist come in from below
             .with_animation(
                 SharedString::from(format!("overlay-text-{id}")),
                 Animation::new(Duration::from_millis(260))
@@ -652,7 +642,6 @@ impl Render for OverlayPlayer {
                     .child(self.info(&model, cx))
                     .child(self.controls(&model, cx)),
             )
-            // the card comes up as the window opens
             .with_animation(
                 "overlay-card-in",
                 Animation::new(Duration::from_millis(80))
@@ -671,7 +660,6 @@ impl Render for OverlayPlayer {
             .overflow_hidden()
             .font_family(cx.fonts().sans.clone())
             .text_color(theme::white(1.))
-            // under the card: painted first
             .children(tray.map(|tray| lyrics_tray(tray, cx.fonts().sans.clone(), window)))
             .child(card)
     }

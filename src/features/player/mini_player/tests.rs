@@ -31,7 +31,6 @@ fn track(id: &str, title: &str, artist: &str) -> Track {
     }
 }
 
-/// Puts a paused session into storage, where the player finds it.
 fn store_session() {
     let data = std::env::temp_dir().join(format!("resonance-snapshot-{}", std::process::id()));
     // SAFETY: snapshots run with --test-threads=1.
@@ -55,7 +54,6 @@ fn store_session() {
     crate::storage::flush();
 }
 
-/// The player at the bottom of a window, as the app frame places it.
 struct Framed(gpui::Entity<MiniPlayer>);
 
 impl Render for Framed {
@@ -171,7 +169,6 @@ fn snapshot_song_cards() {
     ] {
         let mut shot = Snapshot::open(720., 640., mode, |_, cx| cx.new(|_| Rows));
         shot.settle(Duration::from_secs(4));
-        // the context menu of the first row
         let at = point(px(200.), px(40.));
         shot.save(name);
         shot.update(|window, cx| {

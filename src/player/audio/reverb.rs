@@ -1,6 +1,3 @@
-//! The original's `ConvolverNode` reverb: a generated 2.8 s impulse, uniformly partitioned FFT
-//! convolution, then a 120 Hz high pass and the wet gain.
-
 use std::f32::consts::PI;
 
 use super::dsp::{Biquad, Filter};
@@ -32,7 +29,6 @@ impl Fft {
         Self { twiddles }
     }
 
-    /// In-place radix-2; the inverse is not scaled.
     fn run(&self, data: &mut [Complex], inverse: bool) {
         let shift = usize::BITS - SIZE.trailing_zeros();
         for i in 0..SIZE {
@@ -85,7 +81,6 @@ fn impulse(sample_rate: u32) -> [Vec<f32>; 2] {
             channel[i] = *low * envelope;
         }
     }
-    // ConvolverNode.normalize, after the original's peak normalization (which it cancels)
     let power = channels.iter().flatten().map(|s| s * s).sum::<f32>() / (2 * length) as f32;
     let scale = 0.00125 / power.sqrt().max(0.000125) * 44_100.0 / sample_rate as f32;
     for sample in channels.iter_mut().flatten() {
@@ -98,7 +93,6 @@ struct Convolver {
     fft: Fft,
     /// Spectra of the impulse blocks, per channel.
     filters: [Vec<Vec<Complex>>; 2],
-    /// Spectra of the last input blocks, newest at `head`.
     history: [Vec<Vec<Complex>>; 2],
     head: usize,
     input: [Vec<f32>; 2],
@@ -136,7 +130,6 @@ impl Convolver {
         }
     }
 
-    /// One frame in, one (a block late) out.
     fn push(&mut self, frame: [f32; 2]) -> [f32; 2] {
         let out = [self.output[0][self.filled], self.output[1][self.filled]];
         for ch in 0..2 {
@@ -179,7 +172,6 @@ impl Convolver {
     }
 }
 
-/// The reverb send; the convolver exists only while it is audible.
 pub struct Reverb {
     sample_rate: u32,
     convolver: Option<Box<Convolver>>,
@@ -209,7 +201,6 @@ impl Reverb {
         self.convolver.is_some()
     }
 
-    /// Adds the wet signal to the dry one.
     pub fn process(&mut self, frames: &mut [[f32; 2]]) {
         if self.target == 0.0 && self.wet < 1e-3 {
             self.wet = 0.0;

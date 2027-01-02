@@ -1,12 +1,3 @@
-//! Demuxing and decoding with symphonia into stereo frames.
-//!
-//! YouTube's itag 140 is fragmented mp4. Read as seekable, symphonia would walk every fragment
-//! before the first sample, so the fragment index (`sidx`) is read here and a seek opens a new
-//! reader on "header + fragments from the target on", which downloads only what it plays.
-//!
-//! Itag 251/774 are Opus in WebM: symphonia demuxes those, and [`super::opus`] decodes them, since
-//! symphonia 0.5 ships no Opus codec.
-
 use std::{
     fs::File,
     io::{self, Read, Seek, SeekFrom},
@@ -15,20 +6,23 @@ use std::{
 };
 
 use symphonia::core::{
-    audio::SampleBuffer,
-    codecs::{CODEC_TYPE_NULL, CODEC_TYPE_OPUS, Decoder as Codec, DecoderOptions},
+    codecs::{
+        CodecParameters,
+        audio::{
+            AudioDecoder as Codec, AudioDecoderOptions, CODEC_ID_NULL_AUDIO,
+            well_known::CODEC_ID_OPUS,
+        },
+    },
     errors::Error as SymphoniaError,
-    formats::{FormatOptions, FormatReader, SeekMode, SeekTo},
+    formats::{FormatOptions, FormatReader, SeekMode, SeekTo, probe::Hint},
     io::{MediaSource, MediaSourceStream},
     meta::MetadataOptions,
-    probe::Hint,
     units::Time,
 };
 
 use super::{buffer::HttpSource, hls::HlsSource};
 use crate::innertube;
 
-/// Where the bytes of a track come from.
 #[derive(Clone)]
 pub enum Input {
     Http(Arc<HttpSource>),
@@ -48,7 +42,6 @@ impl Input {
         })
     }
 
-    /// Why the download gave up.
     pub fn error(&self) -> Option<innertube::Error> {
         match self {
             Self::Http(source) => source.error(),
@@ -75,10 +68,8 @@ impl Input {
     }
 }
 
-/// The reader given to symphonia: the whole file, or the header followed by a later fragment.
 struct Source {
     inner: Box<dyn ReadSeek>,
-    /// `(header length, offset of the first fragment to read)`.
     splice: Option<(u64, u64)>,
     pos: u64,
     len: Option<u64>,
@@ -127,7 +118,6 @@ struct Index {
     /// `(start seconds, byte offset)` per fragment.
     fragments: Vec<(f64, u64)>,
     duration: f64,
-    /// Where the last indexed fragment ends.
     end: u64,
 }
 
@@ -154,7 +144,6 @@ fn parse_sidx(body: &[u8], end: u64) -> Option<Sidx> {
     for i in 0..count {
         let at = 12 + 2 * wide + 4 + i * 12;
         let size = be(at, 4)?;
-        // a reference to another index instead of media
         if size & 0x8000_0000 != 0 || timescale == 0.0 {
             return None;
         }
@@ -165,8 +154,6 @@ fn parse_sidx(body: &[u8], end: u64) -> Option<Sidx> {
     Some((fragments, time, offset))
 }
 
-/// The segments of an HLS stream as fragments; their offsets are segment numbers, which is what
-/// its reader seeks by.
 fn hls_index(source: &HlsSource) -> Index {
     Index {
         header_len: 0,
@@ -203,7 +190,6 @@ fn next_sidx(reader: &mut dyn ReadSeek, mut at: u64) -> io::Result<Option<Sidx>>
         if &kind == b"sidx" && size < SIDX_LIMIT {
             let mut body = vec![0; size as usize - 8];
             reader.read_exact(&mut body)?;
-            // an index that covers nothing would be read forever
             return Ok(parse_sidx(&body, at + size).filter(|(_, _, end)| *end > at + size));
         }
         if matches!(&kind, b"moof" | b"mdat") {
@@ -214,7 +200,6 @@ fn next_sidx(reader: &mut dyn ReadSeek, mut at: u64) -> io::Result<Option<Sidx>>
     Ok(None)
 }
 
-/// The kind and size of the box at `at`; the reader is left at its body.
 fn box_at(reader: &mut dyn ReadSeek, at: u64) -> io::Result<Option<([u8; 4], u64)>> {
     reader.seek(SeekFrom::Start(at))?;
     let mut header = [0; 8];
@@ -226,7 +211,6 @@ fn box_at(reader: &mut dyn ReadSeek, at: u64) -> io::Result<Option<([u8; 4], u64
     Ok((size >= 8).then_some((kind, size)))
 }
 
-/// Reads the top-level boxes up to the first fragment.
 fn read_index(reader: &mut dyn ReadSeek) -> io::Result<Option<Index>> {
     let mut at = 0u64;
     let mut sidx = None;
@@ -265,16 +249,13 @@ struct Reader {
     track: u32,
 }
 
-/// An open track: call [`Decoder::next`] until it returns `false`.
 pub struct Decoder {
     input: Input,
     cancel: Arc<AtomicBool>,
     index: Option<Index>,
     reader: Reader,
-    samples: Option<(SampleBuffer<f32>, u64, usize)>,
-    /// Frames still to drop to land exactly on a seek target.
+    samples: Vec<f32>,
     skip: u64,
-    /// Frames per second of the packet timestamps; the sample rate for mp4, 1000 for WebM.
     units: f64,
     pub sample_rate: u32,
     /// Seconds, 0 when the container does not say.
@@ -305,28 +286,36 @@ fn open_reader(
     {
         hint.with_extension(extension);
     }
-    let probed = symphonia::default::get_probe().format(
+    let format = symphonia::default::get_probe().probe(
         &hint,
         MediaSourceStream::new(Box::new(source), Default::default()),
-        &FormatOptions::default(),
-        &MetadataOptions::default(),
+        FormatOptions::default(),
+        MetadataOptions::default(),
     )?;
-    let format = probed.format;
-    let track = format
+    let (track_id, audio_params) = format
         .tracks()
         .iter()
-        .find(|t| t.codec_params.codec != CODEC_TYPE_NULL && t.codec_params.sample_rate.is_some())
+        .find_map(|t| match t.codec_params.as_ref() {
+            Some(CodecParameters::Audio(params))
+                if params.codec != CODEC_ID_NULL_AUDIO && params.sample_rate.is_some() =>
+            {
+                Some((t.id, params))
+            }
+            _ => None,
+        })
         .ok_or(SymphoniaError::Unsupported("no audio track"))?;
-    let codec: Box<dyn Codec> = if track.codec_params.codec == CODEC_TYPE_OPUS {
-        Box::new(super::opus::OpusDecoder::new(&track.codec_params)?)
+    let codec: Box<dyn Codec> = if audio_params.codec == CODEC_ID_OPUS {
+        Box::new(super::opus::OpusDecoder::new(audio_params)?)
     } else {
-        symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default())?
+        // Concatenated HLS MP3 streams (live or cached) carry segment 0's Xing frame count;
+        // disabling gapless trimming prevents Symphonia 0.6 from truncating later segments.
+        symphonia::default::get_codecs()
+            .make_audio_decoder(audio_params, &AudioDecoderOptions::default().gapless(false))?
     };
-    let track = track.id;
     Ok(Reader {
         format,
         codec,
-        track,
+        track: track_id,
     })
 }
 
@@ -341,33 +330,37 @@ impl Decoder {
             .as_ref()
             .and_then(|i| Some((i.header_len, i.fragments.first()?.1)));
         let reader = open_reader(&input, &cancel, splice)?;
-        let params = reader.format.tracks().iter().find(|t| t.id == reader.track);
-        let sample_rate = params
-            .and_then(|t| t.codec_params.sample_rate)
+        let track = reader.format.tracks().iter().find(|t| t.id == reader.track);
+        let sample_rate = track
+            .and_then(|t| match t.codec_params.as_ref() {
+                Some(CodecParameters::Audio(params)) => params.sample_rate,
+                _ => None,
+            })
             .unwrap_or(44_100);
         if sample_rate == 0 {
             return Err(SymphoniaError::Unsupported("zero sample rate"));
         }
-        let container = params
-            .and_then(|t| Some((t.codec_params.n_frames?, t.codec_params.time_base?)))
-            .map(|(frames, base)| {
-                let time = base.calc_time(frames);
-                time.seconds as f64 + time.frac
+        let container = track
+            .and_then(|t| t.duration.and_then(|d| t.time_base?.calc_duration(d)))
+            .map(|time| time.as_secs_f64())
+            .or_else(|| {
+                let frames = track?.num_frames?;
+                Some(frames as f64 / f64::from(sample_rate))
             })
             .unwrap_or(0.0);
         let duration = index.as_ref().map_or(container, |i| i.duration);
         // mp4 keeps its timestamps in samples, WebM in milliseconds
-        let units = params
-            .and_then(|t| t.codec_params.time_base)
+        let units = track
+            .and_then(|t| t.time_base)
             .map_or(f64::from(sample_rate), |base| {
-                f64::from(base.denom) / f64::from(base.numer)
+                f64::from(base.denom.get()) / f64::from(base.numer.get())
             });
         Ok(Self {
             input,
             cancel,
             index,
             reader,
-            samples: None,
+            samples: Vec::new(),
             skip: 0,
             units,
             sample_rate,
@@ -400,22 +393,26 @@ impl Decoder {
         let seeked = self.reader.format.seek(
             SeekMode::Accurate,
             SeekTo::Time {
-                time: Time::new(target as u64, target.fract()),
+                time: Time::try_from_secs_f64(target).unwrap_or_default(),
                 track_id: Some(self.reader.track),
             },
         )?;
-        let behind = seeked.required_ts.saturating_sub(seeked.actual_ts);
+        let behind = seeked
+            .required_ts
+            .get()
+            .saturating_sub(seeked.actual_ts.get())
+            .max(0) as u64;
         self.skip = (behind as f64 * f64::from(self.sample_rate) / self.units) as u64;
         self.reader.codec.reset();
         Ok(())
     }
 
-    /// Appends the next packet's frames to `out`; `false` at the end of the track.
     pub fn next(&mut self, out: &mut Vec<[f32; 2]>) -> Result<bool, SymphoniaError> {
         let packet = loop {
             match self.reader.format.next_packet() {
-                Ok(packet) if packet.track_id() == self.reader.track => break packet,
-                Ok(_) => {}
+                Ok(Some(packet)) if packet.track_id == self.reader.track => break packet,
+                Ok(Some(_)) => {}
+                Ok(None) => return Ok(false),
                 Err(SymphoniaError::IoError(error))
                     if error.kind() == io::ErrorKind::UnexpectedEof =>
                 {
@@ -426,38 +423,27 @@ impl Decoder {
         };
         let decoded = match self.reader.codec.decode(&packet) {
             Ok(decoded) => decoded,
-            // one bad frame is skipped
             Err(SymphoniaError::DecodeError(error)) => {
                 log::warn!("bad audio packet: {error}");
                 return Ok(true);
             }
             Err(error) => return Err(error),
         };
-        let spec = *decoded.spec();
-        if spec.rate == 0 {
+        let spec = decoded.spec();
+        if spec.rate() == 0 {
             log::warn!("bad audio packet: zero sample rate");
             return Ok(true);
         }
-        let channels = spec.channels.count().max(1);
-        let capacity = decoded.capacity() as u64;
-        if self
-            .samples
-            .as_ref()
-            .is_none_or(|(_, size, ch)| *size < capacity || *ch != channels)
-        {
-            self.samples = Some((SampleBuffer::new(capacity, spec), capacity, channels));
-        }
-        let Some((samples, _, _)) = &mut self.samples else {
-            return Ok(true);
-        };
-        samples.copy_interleaved_ref(decoded);
-        self.sample_rate = spec.rate;
-        let data = samples.samples();
-        let frames = data.len() / channels;
+        let channels = spec.channels().count().max(1);
+        let frames = decoded.frames();
+        self.samples.resize(frames * channels, 0.0);
+        decoded.copy_to_slice_interleaved(&mut self.samples);
+        self.sample_rate = spec.rate();
         let drop = (self.skip.min(frames as u64)) as usize;
         self.skip -= drop as u64;
         out.extend(
-            data.chunks_exact(channels)
+            self.samples
+                .chunks_exact(channels)
                 .skip(drop)
                 .map(|frame| [frame[0], frame[1.min(channels - 1)]]),
         );

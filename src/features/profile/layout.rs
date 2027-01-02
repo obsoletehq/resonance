@@ -1,12 +1,7 @@
-//! `lib/moduleLayout.ts` and `ui/modules/dragTarget.ts`: two shown columns, then two hidden.
-
-/// Columns of the profile; the hidden section has as many.
 pub const MODULE_COLUMNS: usize = 2;
 
-/// Module keys, top to bottom in each column.
 pub type ModuleLayout = Vec<Vec<String>>;
 
-/// Deals the keys left and right in order; nothing hidden.
 pub fn default_layout(keys: &[&str]) -> ModuleLayout {
     (0..MODULE_COLUMNS * 2)
         .map(|column| {
@@ -19,7 +14,6 @@ pub fn default_layout(keys: &[&str]) -> ModuleLayout {
         .collect()
 }
 
-/// The saved order without what no longer exists, with new modules on the shorter column.
 pub fn reconcile(saved: &[Vec<String>], keys: &[&str]) -> ModuleLayout {
     if saved.is_empty() {
         return default_layout(keys);
@@ -51,7 +45,6 @@ pub fn reconcile(saved: &[Vec<String>], keys: &[&str]) -> ModuleLayout {
     next
 }
 
-/// Deals a lone shown column across both sides.
 pub fn balance(layout: ModuleLayout) -> ModuleLayout {
     let filled: Vec<&Vec<String>> = layout
         .iter()
@@ -72,7 +65,6 @@ pub fn balance(layout: ModuleLayout) -> ModuleLayout {
     next
 }
 
-/// Whether the module sits in the hidden section.
 pub fn is_hidden(layout: &[Vec<String>], key: &str) -> bool {
     layout
         .iter()
@@ -80,7 +72,6 @@ pub fn is_hidden(layout: &[Vec<String>], key: &str) -> bool {
         .any(|column| column.iter().any(|k| k == key))
 }
 
-/// The module moved to the same column of the other section (profile <-> hidden).
 pub fn toggled(layout: &[Vec<String>], key: &str) -> Option<ModuleLayout> {
     let (from, _) = locate(layout, key)?;
     let to = (from + MODULE_COLUMNS) % (MODULE_COLUMNS * 2);
@@ -101,7 +92,6 @@ fn without(layout: &[Vec<String>], key: &str) -> ModuleLayout {
         .collect()
 }
 
-/// The two modules trade places.
 pub fn swap(layout: &[Vec<String>], a: &str, b: &str) -> ModuleLayout {
     let mut next = layout.to_vec();
     if let (Some(from), Some(to)) = (locate(layout, a), locate(layout, b))
@@ -113,7 +103,6 @@ pub fn swap(layout: &[Vec<String>], a: &str, b: &str) -> ModuleLayout {
     next
 }
 
-/// The module moved to the bottom of `column`.
 pub fn move_to_column_end(
     layout: &[Vec<String>],
     key: &str,
@@ -128,7 +117,6 @@ pub fn move_to_column_end(
     Some(next)
 }
 
-/// The module moved just above `target`.
 pub fn insert_before(layout: &[Vec<String>], key: &str, target: &str) -> ModuleLayout {
     if key == target || locate(layout, key).is_none() {
         return layout.to_vec();
@@ -143,7 +131,6 @@ pub fn insert_before(layout: &[Vec<String>], key: &str, target: &str) -> ModuleL
     }
 }
 
-/// A rectangle in window pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
     pub left: f32,
@@ -158,12 +145,10 @@ impl Rect {
     }
 }
 
-/// What the pointer is over while a module is dragged.
 pub struct PointerOver<'a> {
     pub dragged: &'a str,
     pub x: f32,
     pub y: f32,
-    /// The layout when the drag began, and the one shown now.
     pub start: &'a [Vec<String>],
     pub current: &'a [Vec<String>],
     pub swapped_with: Option<&'a str>,
@@ -172,7 +157,6 @@ pub struct PointerOver<'a> {
     pub hidden_zone: Option<Rect>,
 }
 
-/// Where a drop here would put the module.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DragTarget {
     pub id: String,
@@ -210,7 +194,6 @@ fn tail_under(state: &PointerOver) -> Option<usize> {
     column_under(state, 0).filter(|column| below_column(state, *column))
 }
 
-/// `findDragTarget`.
 pub fn find_drag_target(state: &PointerOver) -> Option<DragTarget> {
     let over_own = state
         .cards

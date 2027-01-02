@@ -1,5 +1,3 @@
-//! What the library grid lists (`LibraryPage.tsx`, `useExternalItems.ts`, `useYoutubeLibraryItems.ts`).
-
 use std::path::Path;
 
 use gpui::SharedString;
@@ -13,7 +11,6 @@ use crate::{
     state::{Library, SavedItem, SavedKind, sidebar_prefs_store::pinned_first},
 };
 
-/// The tabs of the page.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Tab {
     #[default]
@@ -60,20 +57,15 @@ pub(super) enum Kind {
     Artist,
 }
 
-/// Where an item comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Origin {
-    /// A playlist of this library.
     Own,
     Saved,
-    /// A playlist of the signed-in YouTube account.
     Youtube,
-    /// A playlist of the signed-in SoundCloud account.
     SoundCloud,
 }
 
 impl Origin {
-    /// Whether the item belongs to an account and only shows here.
     pub fn is_account(self) -> bool {
         matches!(self, Self::Youtube | Self::SoundCloud)
     }
@@ -85,12 +77,10 @@ pub(super) struct Item {
     pub title: String,
     pub subtitle: String,
     pub cover_url: String,
-    /// The collage of a playlist without its own cover.
     pub cover_urls: Vec<String>,
     pub kind: Kind,
     pub origin: Origin,
     pub track_count: Option<u32>,
-    /// RFC 3339; empty for account playlists, which keep their order at the end.
     pub added_at: String,
 }
 
@@ -179,7 +169,6 @@ fn account_item(release: &Release) -> Item {
     }
 }
 
-/// Every item of a tab matching `query` (trimmed, lowercase), newest first, pinned ones leading.
 pub(super) fn collect(
     library: &Library,
     account: &[Release],

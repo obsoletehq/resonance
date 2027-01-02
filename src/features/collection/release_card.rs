@@ -1,5 +1,3 @@
-//! The card of a single or EP (`ReleaseCard.tsx`). Fills its parent's width.
-
 use gpui::{
     App, ElementId, IntoElement, ParentElement as _, RenderOnce, SharedString, Styled as _, Window,
     div,

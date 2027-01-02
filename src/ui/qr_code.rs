@@ -1,5 +1,3 @@
-//! `QrCode.tsx`: error correction M, no quiet zone, drawn in the text color.
-
 use std::sync::Arc;
 
 use gpui::{
@@ -10,7 +8,6 @@ use qrcode::{Color, EcLevel, QrCode as Encoder};
 
 use crate::theme::ActiveTheme as _;
 
-/// Dark modules as horizontal runs `(x, y, length)`, and the side in modules.
 fn runs(value: &str) -> (usize, Vec<(usize, usize, usize)>) {
     let Ok(code) = Encoder::with_error_correction_level(value, EcLevel::M) else {
         return (0, Vec::new());
@@ -47,7 +44,6 @@ impl QrCode {
         }
     }
 
-    /// Side of the square; fills its parent when unset.
     pub fn size(mut self, side: Pixels) -> Self {
         self.size = Some(side);
         self
@@ -74,7 +70,6 @@ impl RenderOnce for QrCode {
                 }
                 let scale = window.scale_factor();
                 let module = f32::from(bounds.size.width.min(bounds.size.height)) / side as f32;
-                // edges on device pixels, so neighbours meet without seams
                 let snap = |v: f32| px((v * module * scale).round() / scale);
                 for &(x, y, length) in runs {
                     let (left, top) = (snap(x as f32), snap(y as f32));

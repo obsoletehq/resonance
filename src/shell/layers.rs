@@ -1,5 +1,3 @@
-//! Every overlay of the window, mounted once; each draws nothing while it is closed.
-
 use gpui::{AnyView, AppContext as _, Context, Entity, Window};
 
 use super::{PageBackdropLayer, RightDrawer};
@@ -21,13 +19,11 @@ use crate::{
     ui::ToastLayer,
 };
 
-/// The entities the frame places around the page.
 pub(super) struct Layers {
     pub backdrop: AnyView,
     pub mini_player: AnyView,
     pub drawer: Entity<RightDrawer>,
     pub fullscreen: AnyView,
-    /// Search and the dialogs, bottom to top.
     pub overlays: Vec<AnyView>,
 }
 
@@ -52,7 +48,6 @@ impl Layers {
                 cx.new(|cx| YoutubeAuthDialog::new(window, cx)).into(),
                 cx.new(|cx| UpdateDialog::new(window, cx)).into(),
                 cx.new(|cx| ConnectivityBanner::new(window, cx)).into(),
-                // audio files dropped anywhere are imported
                 cx.new(|cx| LocalDropZone::new(window, cx)).into(),
                 cx.new(ToastLayer::new).into(),
             ],

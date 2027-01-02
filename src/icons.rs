@@ -1,5 +1,3 @@
-//! Swappable UI icon packs resolved to distinct embedded SVG paths for GPUI's atlas cache.
-
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use gpui::{SharedString, Svg};
@@ -72,7 +70,6 @@ impl IconPack {
     }
 }
 
-/// Sentinel value indicating `ACTIVE` has not been loaded from storage yet.
 const UNLOADED: u8 = u8::MAX;
 static ACTIVE: AtomicU8 = AtomicU8::new(UNLOADED);
 
@@ -94,13 +91,11 @@ pub fn pack() -> IconPack {
     }
 }
 
-/// Saves the selected pack; callers refresh windows (`cx.refresh_windows()`).
 pub fn set_pack(next: IconPack) {
     ACTIVE.store(next as u8, Ordering::Release);
     storage::save(STORAGE_KEY, &next.id());
 }
 
-/// Three representative raw SVG paths for previewing a pack regardless of the active one.
 pub fn preview_paths(target: IconPack) -> [&'static str; 3] {
     match target {
         IconPack::Default => [
@@ -146,10 +141,8 @@ pub fn preview_paths(target: IconPack) -> [&'static str; 3] {
     }
 }
 
-/// Maps a default UI icon path to its canonical slug. Brand icons and badges return `None`.
 pub fn semantic_slug(path: &str) -> Option<&'static str> {
     Some(match path {
-        // Navigation & chevrons
         "icons/mingcute/home7-fill.svg" => "home-fill",
         "icons/mingcute/search-line.svg"
         | "icons/mingcute/search2-line.svg"
@@ -167,13 +160,13 @@ pub fn semantic_slug(path: &str) -> Option<&'static str> {
         "icons/mingcute/external-link-line.svg" => "external-link",
         "icons/mingcute/exit-line.svg" => "exit",
         "icons/player/sidebar-outline.svg" => "panel-right",
-        "icons/player/maximize-square3-outline.svg"
-        | "icons/solar/maximize-square.svg" => "maximize",
+        "icons/player/maximize-square3-outline.svg" | "icons/solar/maximize-square.svg" => {
+            "maximize"
+        }
 
-        // Actions
-        "icons/lu/lu-plus.svg"
-        | "icons/mingcute/add-fill.svg"
-        | "icons/mingcute/add-line.svg" => "plus",
+        "icons/lu/lu-plus.svg" | "icons/mingcute/add-fill.svg" | "icons/mingcute/add-line.svg" => {
+            "plus"
+        }
         "icons/mingcute/minimize-line.svg" => "minus",
         "icons/mingcute/close-line.svg" | "icons/ph/x-bold.svg" => "close",
         "icons/mingcute/close-circle-fill.svg" => "close-circle-fill",
@@ -209,7 +202,6 @@ pub fn semantic_slug(path: &str) -> Option<&'static str> {
         "icons/lu/lu-heart.svg" | "icons/mingcute/heart-line.svg" => "heart",
         "icons/mingcute/heart-fill.svg" | "icons/player/lu-heart-fill.svg" => "heart-fill",
 
-        // Media & player
         "icons/solar/play.svg" => "play",
         "icons/mingcute/play-fill.svg" | "icons/player/morph-play.svg" => "play-fill",
         "icons/mingcute/play-circle-fill.svg" => "play-circle-fill",
@@ -246,7 +238,6 @@ pub fn semantic_slug(path: &str) -> Option<&'static str> {
         "icons/mingcute/mic-line.svg" => "mic",
         "icons/mingcute/file-music-line.svg" => "file-music",
 
-        // Files, folders & images
         "icons/mingcute/folder-open-line.svg" => "folder-open",
         "icons/lu/lu-folder-plus.svg" | "icons/mingcute/new-folder-line.svg" => "folder-plus",
         "icons/mingcute/folder-check-fill.svg" => "folder-check-fill",
@@ -254,7 +245,6 @@ pub fn semantic_slug(path: &str) -> Option<&'static str> {
         "icons/lu/lu-image-off.svg" => "image-off",
         "icons/mingcute/camera-line.svg" => "camera",
 
-        // Users & social
         "icons/mingcute/user1-line.svg" => "user",
         "icons/fa/fa-user.svg"
         | "icons/mingcute/user2-fill.svg"
@@ -263,7 +253,6 @@ pub fn semantic_slug(path: &str) -> Option<&'static str> {
         "icons/mingcute/user-question-fill.svg" => "user-question-fill",
         "icons/mingcute/group2-fill.svg" | "icons/ph/users-bold.svg" => "users-fill",
 
-        // Layout, status & misc
         "icons/mingcute/grid-line.svg" => "grid",
         "icons/mingcute/grid-fill.svg" => "grid-fill",
         "icons/mingcute/list-check-line.svg" => "list-check",
@@ -297,12 +286,10 @@ pub fn resolve_for(target: IconPack, path: impl Into<SharedString>) -> SharedStr
     }
 }
 
-/// Resolves an icon path for the active icon pack.
 pub fn resolve(path: impl Into<SharedString>) -> SharedString {
     resolve_for(pack(), path)
 }
 
-/// Builds a GPUI `Svg` routed through the active icon pack.
 pub fn svg(path: impl Into<SharedString>) -> Svg {
     gpui::svg().path(resolve(path))
 }
@@ -412,10 +399,22 @@ mod tests {
     #[test]
     fn toggle_icon_pairs_are_visually_distinct_in_every_pack() {
         let pairs = [
-            ("icons/mingcute/heart-line.svg", "icons/mingcute/heart-fill.svg"),
-            ("icons/player/repeat-outline.svg", "icons/player/repeat-one-outline.svg"),
-            ("icons/player/volume-small-outline.svg", "icons/player/volume-loud-outline.svg"),
-            ("icons/player/morph-volume-low.svg", "icons/player/morph-volume-high.svg"),
+            (
+                "icons/mingcute/heart-line.svg",
+                "icons/mingcute/heart-fill.svg",
+            ),
+            (
+                "icons/player/repeat-outline.svg",
+                "icons/player/repeat-one-outline.svg",
+            ),
+            (
+                "icons/player/volume-small-outline.svg",
+                "icons/player/volume-loud-outline.svg",
+            ),
+            (
+                "icons/player/morph-volume-low.svg",
+                "icons/player/morph-volume-high.svg",
+            ),
             ("icons/lu/lu-image-off.svg", "icons/lu/lu-image-plus.svg"),
         ];
         for target in IconPack::ALL {

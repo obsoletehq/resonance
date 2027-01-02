@@ -1,5 +1,3 @@
-//! What a public link points at: a playlist, a person's likes or one track.
-
 use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
@@ -14,7 +12,6 @@ use crate::{
 const BATCH: usize = 50;
 const MAX_PAGES: usize = 100;
 
-/// The tracks behind a link.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Collection {
     pub title: String,
@@ -34,13 +31,11 @@ fn is_site(host: &str) -> bool {
     )
 }
 
-/// Whether `url` is a SoundCloud page or one of its short links.
 pub fn is_link(url: &Url) -> bool {
     url.host_str()
         .is_some_and(|host| is_site(host) || is_short(host))
 }
 
-/// Follows a short link; the page it leads to must be SoundCloud's.
 async fn expand(url: &Url) -> Result<Url> {
     if !url.host_str().is_some_and(is_short) {
         return Ok(url.clone());
@@ -53,7 +48,6 @@ async fn expand(url: &Url) -> Result<Url> {
     }
 }
 
-/// The page api-v2 can resolve: without the query, and the profile for a page of likes.
 pub(super) fn canonical(url: &Url) -> Option<String> {
     let parts: Vec<_> = url
         .path_segments()?
@@ -67,7 +61,6 @@ pub(super) fn canonical(url: &Url) -> Option<String> {
     Some(format!("https://soundcloud.com/{path}"))
 }
 
-/// Long playlists list most tracks by id only; those are asked for in batches. The order stays.
 pub(super) async fn hydrate(stubs: &[Value]) -> Result<Vec<Track>> {
     let mut known: HashMap<u64, Track> = stubs
         .iter()
@@ -93,7 +86,6 @@ pub(super) async fn hydrate(stubs: &[Value]) -> Result<Vec<Track>> {
         .collect())
 }
 
-/// Tracks of a page of likes; liked playlists are left out.
 pub(super) fn liked_tracks(page: &Value, seen: &mut HashSet<String>) -> Vec<Track> {
     json::items(page, "collection")
         .iter()
@@ -102,7 +94,6 @@ pub(super) fn liked_tracks(page: &Value, seen: &mut HashSet<String>) -> Vec<Trac
         .collect()
 }
 
-/// Every page of a list of api-v2.
 pub(super) async fn pages(path: &str, account: bool) -> Result<Vec<Value>> {
     let query = [("limit", "200"), ("linked_partitioning", "1")];
     let mut next = Some(client::address(path, &query)?);
@@ -118,7 +109,6 @@ pub(super) async fn pages(path: &str, account: bool) -> Result<Vec<Value>> {
     Ok(pages)
 }
 
-/// The liked tracks of a person; `account` when that is the signed-in one.
 pub(super) async fn likes(user: u64, account: bool) -> Result<Vec<Track>> {
     let mut seen = HashSet::new();
     Ok(pages(&format!("/users/{user}/likes"), account)
@@ -128,7 +118,6 @@ pub(super) async fn likes(user: u64, account: bool) -> Result<Vec<Track>> {
         .collect())
 }
 
-/// Reads the playlist, likes or track behind a link accepted by [`is_link`].
 pub async fn resolve(url: &Url) -> Result<Collection> {
     let page = canonical(&expand(url).await?).ok_or(Error::NotFound)?;
     let found = client::get("/resolve", &[("url", &page)]).await?;

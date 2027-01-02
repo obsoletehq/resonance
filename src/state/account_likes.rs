@@ -1,5 +1,3 @@
-//! The liked songs of the signed-in accounts, read from the services and kept in memory.
-
 use std::{
     collections::HashSet,
     time::{Duration, Instant},
@@ -13,12 +11,10 @@ use crate::{innertube, models::Track, runtime};
 const STALE: Duration = Duration::from_secs(5 * 60);
 const MAX_PAGES: usize = 500;
 
-/// The likes of one account.
 #[derive(Default)]
 pub struct Likes {
     session: Option<String>,
     pub tracks: Vec<Track>,
-    /// Why the last read failed.
     pub error: Option<innertube::Error>,
     loaded_at: Option<Instant>,
     task: Option<Task<()>>,
@@ -40,9 +36,12 @@ global_store!(AccountLikes);
 
 pub(super) fn init(cx: &mut App) {
     super::install(AccountLikes::default(), cx).update(cx, |_, cx| {
-        cx.observe(&SoundCloudAuth::global(cx), |this: &mut AccountLikes, _, cx| {
-            this.on_auth(MusicService::SoundCloud, cx);
-        })
+        cx.observe(
+            &SoundCloudAuth::global(cx),
+            |this: &mut AccountLikes, _, cx| {
+                this.on_auth(MusicService::SoundCloud, cx);
+            },
+        )
         .detach();
     });
 }
@@ -62,7 +61,6 @@ impl AccountLikes {
         }
     }
 
-    /// The service whose account likes the track.
     pub fn liking(&self, id: &str) -> Option<MusicService> {
         let service = MusicService::of(id);
         let mut tracks = self.of(service).tracks.iter();
@@ -80,7 +78,6 @@ impl AccountLikes {
         }
     }
 
-    /// Forgets the likes of an account that was signed out or replaced.
     fn follow(&mut self, source: MusicService, cx: &mut Context<Self>) {
         let session = source.session(cx);
         let likes = self.of_mut(source);
@@ -93,7 +90,6 @@ impl AccountLikes {
         }
     }
 
-    /// Lets a failed read be tried again: the page was opened anew, or the account signed in again.
     pub fn forgive(&mut self, source: MusicService, cx: &mut Context<Self>) {
         if source == MusicService::Youtube {
             YoutubeLibrary::global(cx).update(cx, |library, cx| library.forgive(cx));
@@ -104,7 +100,6 @@ impl AccountLikes {
         }
     }
 
-    /// Reads the likes unless they are fresh, being read or failed.
     pub fn ensure(&mut self, source: MusicService, cx: &mut Context<Self>) {
         if source == MusicService::Youtube {
             YoutubeLibrary::global(cx).update(cx, |library, cx| library.ensure(cx));
@@ -130,7 +125,10 @@ impl AccountLikes {
             for _ in 0..MAX_PAGES {
                 match runtime::io(source.liked(next.take())).await {
                     Ok(Ok((page, token))) => {
-                        tracks.extend(page.into_iter().filter(|t: &Track| seen.insert(t.id.clone())));
+                        tracks.extend(
+                            page.into_iter()
+                                .filter(|t: &Track| seen.insert(t.id.clone())),
+                        );
                         next = token;
                     }
                     Ok(Err(error)) => failure = Some(error),
@@ -139,7 +137,6 @@ impl AccountLikes {
                 if failure.is_some() || next.is_none() {
                     break;
                 }
-                // a long list shows while the rest of it is read
                 if first_time {
                     let shown = tracks.clone();
                     let _ = this.update(cx, |this, cx| {
@@ -170,7 +167,6 @@ impl AccountLikes {
         cx.notify();
     }
 
-    /// The likes of an account as another store read them (YouTube Music's library sync).
     pub fn set_tracks(&mut self, source: MusicService, tracks: Vec<Track>, cx: &mut Context<Self>) {
         let session = source.session(cx);
         let likes = self.of_mut(source);

@@ -1,5 +1,3 @@
-//! Resolving a track into playable bytes, and what "stats for nerds" shows about them.
-
 use std::{path::PathBuf, sync::Arc};
 
 use super::{
@@ -13,11 +11,8 @@ use crate::{
     sources::Audio,
 };
 
-/// SoundCloud's addresses do not say when they expire; a preloaded one is asked for again after
-/// this long.
 const SOUNDCLOUD_LIFETIME_MS: u64 = 10 * 60 * 1000;
 
-/// Where the audio of the current track came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StreamSource {
     Youtube,
@@ -40,7 +35,6 @@ pub(super) struct StreamMeta {
     pub expires_at_ms: Option<u64>,
 }
 
-/// An input ready for the engine.
 #[derive(Clone)]
 pub(super) struct Prepared {
     pub input: Input,
@@ -81,7 +75,6 @@ impl Prepared {
         }
     }
 
-    /// A file already on disk: a local track or a cached one.
     pub fn from_disk(track: &Track, bypass_cache: bool) -> Option<Self> {
         if track.is_local() {
             return hooks::local_file(&track.id)
@@ -93,12 +86,10 @@ impl Prepared {
         hooks::cached_file(&track.id).map(|path| Self::file(&track.id, StreamSource::Cache, path))
     }
 
-    /// Starts downloading what `resolve` answered.
     pub fn from_stream(track: &Track, audio: impl Into<Audio>, requested_at_ms: u64) -> Self {
         Self::build(track, audio, requested_at_ms, false)
     }
 
-    /// Like [`Self::from_stream`], but the bytes are only fetched once the track is played.
     pub fn preload_stream(track: &Track, audio: impl Into<Audio>, requested_at_ms: u64) -> Self {
         Self::build(track, audio, requested_at_ms, true)
     }
@@ -125,9 +116,7 @@ impl Prepared {
             preview,
         } = stream;
         let (body, content_length) = match body {
-            media::Body::File { url, length } => {
-                (media::Body::File { url, length }, Some(length))
-            }
+            media::Body::File { url, length } => (media::Body::File { url, length }, Some(length)),
             media::Body::Hls(segments) => (media::Body::Hls(segments), None),
         };
         // a preview must not stand in for the track later
@@ -212,12 +201,10 @@ impl Prepared {
         }
     }
 
-    /// Why the download gave up.
     pub fn error(&self) -> Option<innertube::Error> {
         self.input.error()
     }
 
-    /// The url is about to stop working and there is still something to fetch.
     pub fn expired(&self) -> bool {
         let soon = self
             .meta
@@ -269,7 +256,9 @@ mod tests {
                 let mut request = Vec::new();
                 let mut part = [0; 1024];
                 while !request.windows(4).any(|w| w == b"\r\n\r\n") {
-                    let Ok(count) = stream.read(&mut part) else { break };
+                    let Ok(count) = stream.read(&mut part) else {
+                        break;
+                    };
                     if count == 0 {
                         break;
                     }
@@ -329,7 +318,10 @@ mod tests {
             panic!("expected an http source");
         };
         let mut bytes = Vec::new();
-        source.cursor(Arc::default()).read_to_end(&mut bytes).unwrap();
+        source
+            .cursor(Arc::default())
+            .read_to_end(&mut bytes)
+            .unwrap();
         assert_eq!(bytes, vec![4u8; 100]);
         assert_eq!(*written.lock().unwrap(), 100);
         assert_eq!(*finished.lock().unwrap(), Some(true));
@@ -368,7 +360,10 @@ mod tests {
             panic!("expected an http source");
         };
         let mut bytes = Vec::new();
-        source.cursor(Arc::default()).read_to_end(&mut bytes).unwrap();
+        source
+            .cursor(Arc::default())
+            .read_to_end(&mut bytes)
+            .unwrap();
         assert_eq!(bytes, vec![4u8; 100]);
         assert_eq!(*written.lock().unwrap(), 100);
         assert_eq!(*finished.lock().unwrap(), Some(true));

@@ -1,4 +1,3 @@
-//! One track row (`SongCard.tsx`, `SongCardWithMenu.tsx`).
 use std::{cell::Cell, rc::Rc, time::Duration};
 
 use gpui::{
@@ -26,12 +25,9 @@ use crate::{
 type Callback = Rc<dyn Fn(&mut Window, &mut App)>;
 type GrabCallback = Rc<dyn Fn(&MouseDownEvent, &mut Window, &mut App)>;
 
-/// How long a click waits for a second one.
 const CLICK_DELAY: Duration = Duration::from_millis(200);
-/// The pointer moved this far between press and release: a drag, not a click.
 const DRAG_SLOP: f32 = 4.;
 
-/// The user playlist a row belongs to: adds "Remove from playlist" to its menu.
 #[derive(Clone, Debug)]
 pub struct PlaylistRef {
     pub id: SharedString,
@@ -67,7 +63,6 @@ pub struct SongCard {
 }
 
 impl SongCard {
-    /// Unavailable tracks (`track.unavailable`) are greyed out and inert.
     pub fn new(id: impl Into<ElementId>, track: Track) -> Self {
         Self {
             id: id.into(),
@@ -95,12 +90,10 @@ impl SongCard {
             hover_background: None,
         }
     }
-    /// The row's own background; transparent by default.
     pub fn background(mut self, color: Hsla) -> Self {
         self.background = Some(color);
         self
     }
-    /// The background under the pointer, in place of the default tint.
     pub fn hover_background(mut self, color: Hsla) -> Self {
         self.hover_background = Some(color);
         self
@@ -113,12 +106,10 @@ impl SongCard {
         self.hide_artists = true;
         self
     }
-    /// A round picture (artists in search).
     pub fn circle(mut self) -> Self {
         self.circle = true;
         self
     }
-    /// Marks the track when it comes from SoundCloud.
     pub fn show_source(mut self) -> Self {
         self.show_source = true;
         self
@@ -131,7 +122,6 @@ impl SongCard {
         self.track_number = Some(number);
         self
     }
-    /// The text on the right, e.g. "3:41"; not shown unless set.
     pub fn duration(mut self, text: impl Into<SharedString>) -> Self {
         self.duration = Some(text.into());
         self
@@ -144,12 +134,10 @@ impl SongCard {
         self.highlight = Some(query.into());
         self
     }
-    /// Replaces the artists on the second line.
     pub fn subtitle(mut self, element: impl IntoElement) -> Self {
         self.subtitle = Some(element.into_any_element());
         self
     }
-    /// Replaces the cover.
     pub fn icon(mut self, element: impl IntoElement) -> Self {
         self.icon = Some(element.into_any_element());
         self
@@ -166,7 +154,6 @@ impl SongCard {
         self.on_play = Some(Rc::new(f));
         self
     }
-    /// Called before an artist link navigates away (closes the search panel).
     pub fn on_navigate(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_navigate = Some(Rc::new(f));
         self
@@ -179,13 +166,10 @@ impl SongCard {
         self.on_remove_from_device = Some(Rc::new(f));
         self
     }
-    /// The row was pressed: the owner starts reordering.
     pub fn on_grab(mut self, f: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_grab = Some(Rc::new(f));
         self
     }
-    /// The row stands for an album, artist or playlist (`track.id` is its id): the menu offers
-    /// "Add to library" and "Share", and a double click plays.
     pub fn collection(mut self, kind: SavedKind, total_tracks: Option<u32>) -> Self {
         self.collection = Some((kind, total_tracks));
         self
@@ -429,7 +413,6 @@ impl RenderOnce for SongCard {
                         return;
                     }
                     let anchor = bounds.get();
-                    // about the height of a full menu
                     let below = window.viewport_size().height - anchor.bottom();
                     let at = if below < px(290.) && anchor.top() > below {
                         MenuAt {
@@ -495,7 +478,6 @@ impl RenderOnce for SongCard {
                     .position(Some(at.position))
                     .side(at.side)
                     .on_open_change(move |open, window, cx| {
-                        // a press on the button is left to the button, which closes the menu
                         if !open && !trigger.get().contains(&window.mouse_position()) {
                             close.update(cx, |state, cx| {
                                 state.menu = None;

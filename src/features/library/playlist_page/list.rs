@@ -1,5 +1,3 @@
-//! The rows of the playlist page: only those in view are built, and they are dragged into order.
-
 use std::time::{Duration, Instant};
 
 use gpui::{
@@ -20,22 +18,16 @@ use crate::{
     util::format,
 };
 
-/// Height of a row with its 2px margins.
 const ROW: f32 = 68.;
-/// Rows built beyond each edge of the view.
 const OVERSCAN: usize = 8;
-/// `mx-[24px]` of the panel plus its `p-[4px]`.
 const PANEL_MARGIN: f32 = 24.;
 const PANEL_PADDING: f32 = 4.;
 const DRAG_START: f32 = 6.;
 const EDGE: f32 = 80.;
 const MAX_SPEED: f32 = 22.;
-/// The click that ends a drag plays nothing.
 const CLICK_AFTER_DRAG: Duration = Duration::from_millis(100);
-/// Height of the banner before it has been laid out.
 const HERO_GUESS: f32 = 236.;
 
-/// A row held by the pointer.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Drag {
     from: usize,
@@ -44,11 +36,9 @@ pub(super) struct Drag {
     pointer: Point<Pixels>,
     grab: Point<Pixels>,
     active: bool,
-    /// When it was let go.
     ended: Option<Instant>,
 }
 
-/// The one scroller of the page: the banner and the rows.
 pub(super) fn scroller(handle: &ScrollHandle) -> Stateful<gpui::Div> {
     div()
         .id("playlist-scroll")
@@ -57,14 +47,12 @@ pub(super) fn scroller(handle: &ScrollHandle) -> Stateful<gpui::Div> {
         .track_scroll(handle)
 }
 
-/// The rows to build for a list whose top is `scrolled` pixels above the view's.
 fn window_of(scrolled: f32, viewport: f32, count: usize) -> std::ops::Range<usize> {
     let first = ((scrolled / ROW).floor().max(0.) as usize).saturating_sub(OVERSCAN);
     let last = ((scrolled + viewport) / ROW).ceil().max(0.) as usize + OVERSCAN;
     first.min(count)..last.min(count)
 }
 
-/// The slot under `y` pixels below the list's top, keeping the current one near a border.
 fn drop_slot(y: f32, current: usize, count: usize) -> usize {
     let slot = ((y / ROW).floor().max(0.) as usize).min(count.saturating_sub(1));
     let progress = y / ROW - slot as f32;
@@ -75,7 +63,6 @@ fn drop_slot(y: f32, current: usize, count: usize) -> usize {
     }
 }
 
-/// Where row `index` is drawn while `from` hovers over `to`.
 fn shifted(index: usize, from: usize, to: usize) -> f32 {
     let base = index as f32 * ROW;
     if index > from && index <= to {
@@ -94,12 +81,10 @@ impl PlaylistPage {
             .map_or(HERO_GUESS, |bounds| f32::from(bounds.size.height))
     }
 
-    /// The top of the first row, in window coordinates.
     fn list_top(&self) -> Pixels {
         self.scroll.bounds().top() + self.scroll.offset().y + px(self.hero_height() + PANEL_PADDING)
     }
 
-    /// Scrolls while a row is dragged near an edge, and to the playing track when the page opens.
     pub(super) fn drive_scroll(&mut self, window: &mut Window) {
         let bounds = self.scroll.bounds();
         if bounds.size.height <= px(0.) {
@@ -148,7 +133,6 @@ impl PlaylistPage {
         }
     }
 
-    /// Reordering a filtered or sorted view would be ambiguous.
     fn can_reorder(&self) -> bool {
         !self.is_likes() && self.query.is_empty() && self.sort == TrackSort::Default
     }
@@ -216,7 +200,6 @@ impl PlaylistPage {
         drag.active = false;
         let (from, to) = (drag.from, drag.to);
         if from != to {
-            // the library observer clears the drag and rebuilds the rows
             let id = self.id.clone();
             Library::global(cx).update(cx, |library, cx| {
                 library.move_playlist_item(&id, from, to, cx);
@@ -231,7 +214,6 @@ impl PlaylistPage {
         })
     }
 
-    /// The row of `sorted[index]`; `floating` is the copy under the pointer.
     fn card(
         &self,
         index: usize,
@@ -375,7 +357,6 @@ impl PlaylistPage {
         )
     }
 
-    /// The panel of rows under the banner.
     pub(super) fn render_list(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui::Div {
         let colors = cx.colors().clone();
         let panel = div()

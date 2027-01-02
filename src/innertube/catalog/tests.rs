@@ -1,6 +1,3 @@
-//! Ports of `packages/ytmusic/test/{catalog,continuation,channelUploads,search}.test.ts`,
-//! and live checks against YouTube (`cargo test -- --ignored`).
-
 use parking_lot::Mutex;
 use serde_json::{Value, json};
 
@@ -150,14 +147,18 @@ async fn builds_playlist_radio_with_normalized_id() {
             panel("ccccccccccc", "Three", false),
         ]))
     });
-    let radio = playlist_radio_from(&transport, " VLPLabc ", 2).await.unwrap();
+    let radio = playlist_radio_from(&transport, " VLPLabc ", 2)
+        .await
+        .unwrap();
     assert_eq!(titles(&radio), ["One", "Two"]);
     let (endpoint, body) = transport.calls.lock()[0].clone();
     assert_eq!(endpoint, "next");
     assert_eq!(body["playlistId"], "RDAMPLPLabc");
     assert_eq!(body["isAudioOnly"], true);
 
-    let _ = playlist_radio_from(&transport, "RDCLAKxyz", 5).await.unwrap();
+    let _ = playlist_radio_from(&transport, "RDCLAKxyz", 5)
+        .await
+        .unwrap();
     assert_eq!(transport.calls.lock()[1].1["playlistId"], "RDCLAKxyz");
 
     let empty = playlist_radio_from(&transport, "   ", 5).await.unwrap();
@@ -278,7 +279,9 @@ async fn follows_a_generic_shelf_continuation() {
             } }
         }))
     });
-    let playlist = playlist_with(&transport, "FEmusic_liked_videos").await.unwrap();
+    let playlist = playlist_with(&transport, "FEmusic_liked_videos")
+        .await
+        .unwrap();
     assert_eq!(playlist.continuation.as_deref(), Some("after"));
 }
 
@@ -313,7 +316,9 @@ async fn reads_tracks_from_a_headerless_browse_shelf() {
             "contents": [song("aaaaaaaaaaa", "One")]
         } } }))
     });
-    let (tracks, next) = browse_tracks_with(&transport, "FEmusic_liked_videos").await.unwrap();
+    let (tracks, next) = browse_tracks_with(&transport, "FEmusic_liked_videos")
+        .await
+        .unwrap();
     assert_eq!(titles(&tracks), ["One"]);
     assert_eq!(next, None);
 }
@@ -510,7 +515,6 @@ fn drops_repeated_recordings_but_keeps_other_versions() {
     assert_eq!(ids, ["a", "c", "d", "e"]);
 }
 
-/// Every public future can run on the network runtime.
 #[test]
 fn futures_are_send() {
     fn send<T: Send>(_: T) {}

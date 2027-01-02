@@ -1,5 +1,3 @@
-//! The shell both square release cards share: cover, two text lines and the right-click menu.
-
 use gpui::{
     App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
     MouseDownEvent, ParentElement as _, Pixels, Point, SharedString,
@@ -16,7 +14,6 @@ struct ContextMenu {
     at: Option<Point<Pixels>>,
 }
 
-/// The 3px separator of a facts line.
 pub(super) fn dot(cx: &App) -> gpui::Div {
     div()
         .flex_none()
@@ -67,7 +64,6 @@ pub(super) fn square_card(
                         .display_size(px(180.))
                         .radius(radius::CONTROL),
                 )
-                // stands in for `brightness-[1.15]`
                 .child(
                     div()
                         .absolute()

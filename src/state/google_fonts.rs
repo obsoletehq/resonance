@@ -1,5 +1,3 @@
-//! Keyless Google Fonts catalog, static TTF downloader, and isolated specimen preview helper.
-
 use std::{
     collections::HashMap,
     fs,
@@ -193,7 +191,11 @@ pub fn parse_catalog(raw: &str) -> Result<Vec<CatalogFont>> {
             })
         })
         .collect();
-    fonts.sort_by(|a, b| a.popularity.cmp(&b.popularity).then_with(|| a.family.cmp(&b.family)));
+    fonts.sort_by(|a, b| {
+        a.popularity
+            .cmp(&b.popularity)
+            .then_with(|| a.family.cmp(&b.family))
+    });
     Ok(fonts)
 }
 
@@ -223,7 +225,8 @@ fn write_cached_catalog(fonts: &[CatalogFont], now: u64) {
 pub async fn fetch_catalog(force_refresh: bool) -> Result<Vec<CatalogFont>> {
     let now = now_secs();
     if !force_refresh
-        && let Ok(Some(cached)) = tokio::task::spawn_blocking(move || read_cached_catalog(now)).await
+        && let Ok(Some(cached)) =
+            tokio::task::spawn_blocking(move || read_cached_catalog(now)).await
     {
         return Ok(cached);
     }
@@ -387,7 +390,10 @@ pub async fn download_family_files(
         .await
         .context("failed to read Google Fonts CSS")?;
     let faces = parse_css_faces(&css);
-    ensure!(!faces.is_empty(), "no downloadable TTF faces found for {family}");
+    ensure!(
+        !faces.is_empty(),
+        "no downloadable TTF faces found for {family}"
+    );
     let mut seen_weights = Vec::new();
     let unique_faces: Vec<(u16, String)> = faces
         .into_iter()
@@ -518,7 +524,9 @@ pub fn rewrite_ttf_family_name(data: &[u8], new_family: &str) -> Result<Vec<u8>>
         let tag = &data[entry_off..entry_off + 4];
         let offset = read_u32_be(data, entry_off + 8)? as usize;
         let length = read_u32_be(data, entry_off + 12)? as usize;
-        let end = offset.checked_add(length).context("table bounds overflow")?;
+        let end = offset
+            .checked_add(length)
+            .context("table bounds overflow")?;
         ensure!(end <= data.len(), "table extends past end of file");
         if tag == b"name" {
             name_entry = Some((entry_off, offset, length));
@@ -652,7 +660,10 @@ mod tests {
             .into_iter()
             .map(|f| f.family)
             .collect();
-        assert_eq!(results, vec!["Inter", "Inter Tight", "Open Inter", "MyInter"]);
+        assert_eq!(
+            results,
+            vec!["Inter", "Inter Tight", "Open Inter", "MyInter"]
+        );
         assert_eq!(search_catalog(&catalog, "   ", 2).len(), 2);
     }
 
@@ -673,7 +684,10 @@ mod tests {
         let faces = parse_css_faces(css);
         assert_eq!(
             faces,
-            vec![(400, "https://fonts.gstatic.com/s/inter/v1/regular.ttf".into())]
+            vec![(
+                400,
+                "https://fonts.gstatic.com/s/inter/v1/regular.ttf".into()
+            )]
         );
         assert!(is_allowed_redirect_url(
             &url::Url::parse("https://fonts.gstatic.com/s/inter/v1/a.ttf").unwrap()
@@ -688,7 +702,10 @@ mod tests {
 
     #[test]
     fn picks_preferred_weights_or_falls_back() {
-        assert_eq!(target_weights(&[100, 300, 400, 700, 900]), vec![300, 400, 700]);
+        assert_eq!(
+            target_weights(&[100, 300, 400, 700, 900]),
+            vec![300, 400, 700]
+        );
         assert_eq!(target_weights(&[200]), vec![200]);
         assert_eq!(target_weights(&[]), vec![400]);
         assert_eq!(closest_weight(&[500, 700], 400), 500);
@@ -703,7 +720,6 @@ mod tests {
         // Whole-file SFNT checksum adjustment invariant: sum of all BE u32 words == 0xB1B0AFBA.
         assert_eq!(sfnt_checksum(&rewritten), 0xB1B0_AFBA);
 
-        // Verify all target name records (1, 3, 4, 6, 16) carry the isolated name.
         let num_tables = read_u16_be(&rewritten, 4).unwrap() as usize;
         let mut name_slice = None;
         for i in 0..num_tables {
@@ -731,8 +747,10 @@ mod tests {
             let raw = &table[str_off + soff..str_off + soff + slen];
             let decoded = if pid == 0 || pid == 3 {
                 let units: Vec<u16> = raw
-                    .chunks_exact(2)
-                    .map(|c| u16::from_be_bytes([c[0], c[1]]))
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| u16::from_be_bytes(*c))
                     .collect();
                 String::from_utf16(&units).unwrap()
             } else {

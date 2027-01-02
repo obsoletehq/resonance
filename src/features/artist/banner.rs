@@ -1,8 +1,3 @@
-//! `ArtistBanner.tsx`: the photo across the page, fading into it, with a scrim under the name.
-//! The fade and the two scrims of the original are composited into one stretched image.
-//! The pictures are painted on canvases: `img()` in a box sized in percent takes the
-//! picture's own aspect ratio and stops covering the banner.
-
 use std::{
     collections::HashMap,
     sync::{Arc, LazyLock},
@@ -21,17 +16,17 @@ use crate::{
     util::{blur, color, cover, image_cache},
 };
 
-/// Scroll distance over which the photo reaches full blur.
 pub const BLUR_DISTANCE: f32 = 260.;
 const BRIGHT: f32 = 0.55;
 const SIDE: u32 = 128;
-/// Longest side the photo is kept at.
 const PHOTO_SIDE: u32 = 2400;
 
-/// The longest side of the photo that this banner can show, in pixels.
 fn photo_side(window: &Window) -> u32 {
     let width = (f32::from(window.viewport_size().width) * window.scale_factor()).ceil() as u32;
-    width.div_ceil(256).saturating_mul(256).clamp(400, PHOTO_SIDE)
+    width
+        .div_ceil(256)
+        .saturating_mul(256)
+        .clamp(400, PHOTO_SIDE)
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
@@ -41,7 +36,6 @@ struct PhotoKey {
     side: u32,
 }
 
-/// The sharp and the blurred copy of the banner picture, and how bright its lower part is.
 #[derive(Clone)]
 struct Art {
     sharp: Arc<RenderImage>,
@@ -55,7 +49,6 @@ impl Asset for Photo {
     type Source = PhotoKey;
     type Output = Option<Art>;
 
-    // the trait needs a `Send + 'static` future; an `async fn` would capture `&mut App`
     #[allow(clippy::manual_async_fn)]
     fn load(key: PhotoKey, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         async move { photo(key).await.ok() }
@@ -87,7 +80,6 @@ async fn photo(key: PhotoKey) -> anyhow::Result<Art> {
     .await
 }
 
-/// Piecewise linear `stops` of (position, alpha) at `at`.
 fn ramp(at: f32, stops: &[(f32, f32)]) -> f32 {
     let mut before = stops[0];
     if at <= before.0 {
@@ -105,7 +97,6 @@ fn ramp(at: f32, stops: &[(f32, f32)]) -> f32 {
 
 /// Alpha of the page color over the photo at (`x`, `y`), both 0..1 from the top left.
 fn cover_alpha(x: f32, y: f32, dark: bool, bright: bool) -> f32 {
-    // `mask-image`: the photo is whole down to 42%, gone at the bottom
     let faded = ramp(y, &[(0.42, 0.), (1., 1.)]);
     let up = 1. - y;
     let linear: &[(f32, f32)] = match (dark, bright) {
@@ -114,7 +105,6 @@ fn cover_alpha(x: f32, y: f32, dark: bool, bright: bool) -> f32 {
         (true, true) => &[(0., 1.), (0.44, 0.68), (0.76, 0.20), (1., 0.)],
         (true, false) => &[(0., 1.), (0.46, 0.36), (0.80, 0.)],
     };
-    // `radial-gradient(ellipse 75% 85% at 18% 82%, …)`
     let radial: Option<(f32, f32)> = match (dark, bright) {
         (false, false) => Some((0.72, 0.28)),
         (true, true) => Some((0.65, 0.25)),
@@ -127,7 +117,6 @@ fn cover_alpha(x: f32, y: f32, dark: bool, bright: bool) -> f32 {
     1. - (1. - faded) * (1. - ramp(up, linear)) * (1. - radial)
 }
 
-/// The scrims already painted, by page color and the two flags.
 type Scrims = HashMap<(u32, bool, bool), Arc<RenderImage>>;
 
 fn scrim(page: gpui::Hsla, dark: bool, bright: bool) -> Arc<RenderImage> {
@@ -148,15 +137,12 @@ fn scrim(page: gpui::Hsla, dark: bool, bright: bool) -> Arc<RenderImage> {
         .clone()
 }
 
-/// `image` over the whole box, stretched or cropped as `fit` says.
 fn stretched(image: Arc<RenderImage>, fit: ObjectFit) -> Div {
     div().absolute().inset_0().child(
         canvas(
             |_, _, _| {},
             move |bounds, (), window, _| {
                 let target = match fit {
-                    // the edge texels of a stretched picture would let the photo through:
-                    // they are pushed outside the box
                     ObjectFit::Fill => bounds.dilate(px(3.)),
                     _ => fit.get_bounds(bounds, image.size(0)),
                 };
@@ -173,9 +159,7 @@ pub struct ArtistBanner {
     pub title: AnyElement,
     pub subtitle: Option<AnyElement>,
     pub actions: AnyElement,
-    /// The latest release, at the bottom right.
     pub aside: Option<AnyElement>,
-    /// How far the page is scrolled, in pixels.
     pub scrolled: f32,
 }
 
@@ -204,9 +188,7 @@ impl ArtistBanner {
                             bytes,
                             move || {
                                 Box::new(move |cx| {
-                                    if let Some(Some(art)) =
-                                        cx.fetch_asset::<Photo>(&evict_key)
-                                    {
+                                    if let Some(Some(art)) = cx.fetch_asset::<Photo>(&evict_key) {
                                         cx.drop_image(art.sharp, None);
                                         cx.drop_image(art.blurred, None);
                                     }
@@ -215,16 +197,14 @@ impl ArtistBanner {
                             },
                             cx,
                         );
-                        photo = photo.child(
-                            stretched(art.sharp, ObjectFit::Cover).with_animation(
-                                "banner-photo",
-                                Animation::new(Duration::from_millis(220)),
-                                |layer, delta| layer.opacity(delta),
-                            ),
-                        );
+                        photo = photo.child(stretched(art.sharp, ObjectFit::Cover).with_animation(
+                            "banner-photo",
+                            Animation::new(Duration::from_millis(220)),
+                            |layer, delta| layer.opacity(delta),
+                        ));
                         if k > 0. {
-                            photo = photo
-                                .child(stretched(art.blurred, ObjectFit::Cover).opacity(k));
+                            photo =
+                                photo.child(stretched(art.blurred, ObjectFit::Cover).opacity(k));
                         }
                         let image = scrim(page, dark, art.luminance >= BRIGHT);
                         photo = photo.child(
@@ -277,7 +257,6 @@ impl ArtistBanner {
             .flex_col()
             .flex_none()
             .justify_end()
-            // a definite height: the pictures inside are sized in percent of it
             .h(px(340.))
             .w_full()
             .min_w_0()

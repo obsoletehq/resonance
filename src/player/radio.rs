@@ -1,5 +1,3 @@
-//! Port of `engine/radioMode.ts`: a station is endless and refills before it runs out.
-
 use std::{collections::HashSet, future::Future};
 
 use rand::seq::SliceRandom as _;
@@ -10,7 +8,6 @@ use crate::{innertube, models::Track};
 pub const RADIO_CONTEXT_PREFIX: &str = "radio:";
 pub const WAVE_CONTEXT_PREFIX: &str = "wave:";
 pub const DAILY_MIX_CONTEXT_PREFIX: &str = "playlist:daily-mix-";
-/// Refill once this few tracks (or fewer) are left after the current one.
 pub const RADIO_REFILL_THRESHOLD: usize = 1;
 pub const RADIO_QUEUE_SIZE: usize = 20;
 pub const RADIO_REFILL_SIZE: usize = 20;
@@ -29,7 +26,6 @@ pub fn is_daily_mix_context(context: Option<&str>) -> bool {
     context.is_some_and(|c| c.starts_with(DAILY_MIX_CONTEXT_PREFIX))
 }
 
-/// What the repeat button switches to: off -> all -> one -> off, radio skips "all".
 pub fn next_repeat_mode(current: Repeat, radio: bool) -> Repeat {
     match current {
         Repeat::Off if radio => Repeat::One,
@@ -39,7 +35,6 @@ pub fn next_repeat_mode(current: Repeat, radio: bool) -> Repeat {
     }
 }
 
-/// A lone seed fills the queue to 20 in all, later refills add 20.
 pub fn similar_batch_size(queue_len: usize) -> usize {
     if queue_len <= 1 {
         RADIO_QUEUE_SIZE - 1
@@ -52,17 +47,14 @@ pub fn should_refill_radio(queue_len: usize, current: usize) -> bool {
     queue_len.saturating_sub(current + 1) <= RADIO_REFILL_THRESHOLD
 }
 
-/// True when `track` can seed a station.
 pub fn is_station_seed(track: &Track) -> bool {
     !track.is_local() && !track.unavailable && !track.id.is_empty()
 }
 
-/// True when `tracks` contains at least one playable remote track to seed a station.
 pub fn has_station_seed(tracks: &[Track]) -> bool {
     tracks.iter().any(is_station_seed)
 }
 
-/// Picks up to `limit` distinct random playable remote track ids.
 pub fn select_playlist_seeds(tracks: &[Track], limit: usize) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut ids: Vec<String> = tracks
@@ -76,7 +68,6 @@ pub fn select_playlist_seeds(tracks: &[Track], limit: usize) -> Vec<String> {
     ids
 }
 
-/// What to do after trying native `RDAMPL` playlist radio.
 #[derive(Debug)]
 pub enum NativeOutcome {
     Start(Vec<Track>),
@@ -84,7 +75,6 @@ pub enum NativeOutcome {
     Abort(innertube::Error),
 }
 
-/// Classifies a native `RDAMPL` response: start immediately, fall back, or abort on network error.
 pub fn classify_native_station(
     result: innertube::Result<Vec<Track>>,
     hidden: impl Fn(&Track) -> bool,
@@ -108,12 +98,10 @@ pub fn classify_native_station(
     }
 }
 
-/// Toast key when a station resolves with no playable tracks.
 pub fn empty_station_title_key(first_error: Option<&innertube::Error>) -> &'static str {
     first_error.map_or(STATION_EMPTY_KEY, innertube::Error::message_key)
 }
 
-/// Result of fetching multi-seed fallback radio batches for a playlist station.
 #[derive(Debug)]
 pub struct FallbackStation {
     pub batches: Vec<Vec<Track>>,
@@ -121,8 +109,6 @@ pub struct FallbackStation {
     pub first_error: Option<innertube::Error>,
 }
 
-/// Fetches remote playlist tracks if needed, samples seeds, and runs parallel radio lookups.
-/// Keeps `first_error` from an earlier failed native attempt if fallback lookups also fail.
 pub async fn collect_fallback_station<FP, FutP, FR, FutR>(
     remote_id: Option<String>,
     mut tracks: Vec<Track>,
@@ -166,7 +152,6 @@ where
     })
 }
 
-/// Round-robin blends radio batches: prefers tracks outside `exclude_ids`, then fills from them.
 pub fn blend_radio_batches(
     batches: Vec<Vec<Track>>,
     exclude_ids: &HashSet<String>,
@@ -278,12 +263,8 @@ mod tests {
             remote("in2"),
         ];
         let exclude: HashSet<String> = ["in1", "in2"].into_iter().map(str::to_owned).collect();
-        let blended = blend_radio_batches(
-            vec![batch1, batch2],
-            &exclude,
-            |track| track.id == "hid",
-            5,
-        );
+        let blended =
+            blend_radio_batches(vec![batch1, batch2], &exclude, |track| track.id == "hid", 5);
         let ids: Vec<&str> = blended.iter().map(|t| t.id.as_str()).collect();
         assert_eq!(ids, ["b1", "a1", "dup", "a2", "in1"]);
     }
@@ -316,7 +297,11 @@ mod tests {
             NativeOutcome::Fallback(Some(innertube::Error::NotFound))
         ));
         assert!(matches!(
-            classify_native_station(Err(innertube::Error::Network("offline".into())), |_| false, 5),
+            classify_native_station(
+                Err(innertube::Error::Network("offline".into())),
+                |_| false,
+                5
+            ),
             NativeOutcome::Abort(innertube::Error::Network(_))
         ));
     }

@@ -1,16 +1,11 @@
-//! What the data directory really holds. All calls block.
-
 use std::{fs, path::Path, process::Command};
 
 use crate::{state::lyrics_library, storage};
 
-/// The sizes no store keeps count of.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DiskUsage {
     pub lyrics: u64,
-    /// Downloaded audio with its covers and lyrics.
     pub downloads: u64,
-    /// Free space of the disk, when the system tells it.
     pub free: Option<u64>,
 }
 
@@ -25,11 +20,9 @@ fn dir_size(dir: &Path) -> u64 {
         .sum()
 }
 
-/// The "Available" column of `df -Pk`.
 fn parse_df(output: &str) -> Option<u64> {
     let line = output.lines().nth(1)?;
     let columns: Vec<&str> = line.split_whitespace().collect();
-    // the mount point may hold spaces: count from the capacity column back
     let capacity = columns.iter().position(|column| column.ends_with('%'))?;
     let kilobytes: u64 = columns.get(capacity.checked_sub(1)?)?.parse().ok()?;
     Some(kilobytes * 1024)

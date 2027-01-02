@@ -1,5 +1,3 @@
-//! Discord Rich Presence: port of `electron/discord.ts` and `useDiscordSync.ts`.
-
 mod activity;
 mod client;
 mod ipc;
@@ -25,16 +23,12 @@ use crate::{
 };
 pub use client::ConnectionStatus;
 
-/// The Resonance Discord application id.
 const APPLICATION_ID: &str = "1572906696307646464";
-/// A jump of the position beyond this is a seek.
 const SEEK_AFTER_MS: u64 = 2_500;
 const COVER_SIDE: u32 = 544;
-/// How long quitting waits for the presence to be cleared (GPUI gives 100ms).
 const CLEAR_WITHIN: Duration = Duration::from_millis(90);
 const CACHE_CAPACITY: usize = 256;
 
-/// Whether the Discord app is reachable, for the settings.
 pub fn status() -> ConnectionStatus {
     STATUS.lock().clone()
 }
@@ -48,7 +42,6 @@ struct Sent {
 struct Presence {
     desired: watch::Sender<Desired>,
     sent: Sent,
-    /// Square artwork of tracks that came with a video thumbnail; `None` when there is none.
     covers: Lru<String, Option<String>>,
     photos: Lru<String, Option<String>>,
     cover_task: Option<(String, Task<()>)>,
@@ -92,7 +85,6 @@ impl Presence {
                 this.desired.send_modify(|wanted| wanted.quit = true);
                 let desired = this.desired.clone();
                 async move {
-                    // the client drops its end once the presence is cleared
                     let _ = runtime::io(async move {
                         tokio::time::timeout(CLEAR_WITHIN, desired.closed()).await
                     })
@@ -115,7 +107,6 @@ impl Presence {
         }
     }
 
-    /// Observe `LyricsState` lazily so lyrics are not fetched while the option is off.
     fn sync_lyrics_subscription(&mut self, values: &DiscordValues, cx: &mut Context<Self>) {
         if values.enabled && values.show_lyrics {
             if self.lyrics_subscription.is_none() {
@@ -197,7 +188,6 @@ impl Presence {
         })
     }
 
-    /// Discord shows a letterboxed video thumbnail as it is: look for the square art once.
     fn square_cover(&mut self, track: &Track, cx: &mut Context<Self>) -> String {
         let base = cover::sized(track.cover_url(), COVER_SIDE);
         let needs = base.is_empty() || base.contains("i.ytimg.com/");

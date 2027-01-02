@@ -1,5 +1,3 @@
-//! The banner of the playlist page: cover, name, facts and actions.
-
 use std::{path::PathBuf, sync::LazyLock, time::Duration};
 
 use gpui::{
@@ -161,7 +159,6 @@ impl PlaylistPage {
             .into_any_element()
     }
 
-    /// The field that replaces a text while it is edited.
     fn editor(&self, field: Field, cx: &Context<Self>) -> Option<gpui::Div> {
         let editing = self.editing.as_ref().filter(|e| e.field == field)?;
         Some(
@@ -251,7 +248,11 @@ impl PlaylistPage {
             .text(format::total_duration(view.total_ms));
         let saved = SavedTracks::global(cx);
         let saved = saved.read(cx);
-        if !self.is_likes() || !Services::global(cx).read(cx).offered(cx).is_empty() || !saved.enabled() || view.tracks.is_empty() {
+        if !self.is_likes()
+            || !Services::global(cx).read(cx).offered(cx).is_empty()
+            || !saved.enabled()
+            || view.tracks.is_empty()
+        {
             return meta;
         }
         let done = view
@@ -303,7 +304,6 @@ impl PlaylistPage {
             MenuItem::new(id, t(key))
                 .icon(icon)
                 .on_click(move |window, cx| {
-                    // after the menu gave the focus back
                     let page = page.clone();
                     window.defer(cx, move |window, cx| {
                         let _ = page.update(cx, |this, cx| run(this, window, cx));
@@ -473,7 +473,6 @@ impl PlaylistPage {
     }
 }
 
-/// The 52×32 glass button with only an icon.
 fn glass_square(id: &'static str, icon: &'static str, cx: &Context<PlaylistPage>) -> Button {
     let (rest, hover) = hero_glass_colors(cx);
     hero_button(Button::new(id))

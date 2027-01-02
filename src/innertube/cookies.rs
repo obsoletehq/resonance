@@ -1,6 +1,3 @@
-//! The YouTube Music session of the listener, when there is one: read only.
-//! From Resonance's `src-tauri/src/yt/identity.rs`; the file has the same format.
-
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -16,7 +13,6 @@ const SAPISID: &str = "__Secure-3PAPISID";
 #[derive(Clone, PartialEq)]
 pub struct Credentials {
     pub cookie: String,
-    /// `X-Goog-AuthUser`: which account of the browser session.
     pub auth_user: String,
 }
 
@@ -24,7 +20,6 @@ pub fn path() -> PathBuf {
     crate::storage::data_dir().join("ytmusic-auth.json")
 }
 
-/// `None` when nobody signed in.
 pub fn read() -> Option<Credentials> {
     read_first(&crate::storage::auth_paths(path()))
 }
@@ -33,7 +28,6 @@ fn read_first(paths: &[PathBuf]) -> Option<Credentials> {
     paths.iter().find_map(|path| read_from(path))
 }
 
-/// The account to ask for audio with, unless the listener turned that off.
 pub fn for_playback() -> Option<Credentials> {
     super::auth::preferences()
         .account_playback
@@ -65,7 +59,6 @@ fn read_from(path: &Path) -> Option<Credentials> {
 }
 
 impl Credentials {
-    /// The `Authorization` header of a request from `origin`.
     pub fn authorization(&self, origin: &str) -> String {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -83,7 +76,8 @@ mod tests {
     fn reads_the_file_of_the_sign_in() {
         let path = std::env::temp_dir().join(format!("ytmusic-auth-{}.json", std::process::id()));
         let write = |cookie: &str| {
-            let body = serde_json::json!({ "headers": { "Cookie": cookie, "X-Goog-AuthUser": "1" } });
+            let body =
+                serde_json::json!({ "headers": { "Cookie": cookie, "X-Goog-AuthUser": "1" } });
             std::fs::write(&path, body.to_string()).unwrap();
         };
         write("a=b; __Secure-3PAPISID=secret/x");
@@ -113,5 +107,4 @@ mod tests {
         std::fs::remove_file(&current).unwrap();
         std::fs::remove_file(&legacy).unwrap();
     }
-
 }

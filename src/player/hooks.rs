@@ -1,5 +1,3 @@
-//! What other layers plug into the player without it depending on them.
-
 use std::{path::PathBuf, sync::Arc};
 
 use parking_lot::RwLock;
@@ -24,22 +22,18 @@ static HEAD_WRITER: RwLock<Option<HeadWriter>> = RwLock::new(None);
 
 const LONGEST_CACHED_MS: u64 = 20 * 60 * 1000;
 
-/// The file of a `local:<hash>` track id. Called on the UI thread.
 pub fn set_local_resolver(resolver: impl Fn(&str) -> Option<PathBuf> + Send + Sync + 'static) {
     *LOCAL.write() = Some(Arc::new(resolver));
 }
 
-/// The cached audio file of a video id. Called on the UI thread.
 pub fn set_cache_resolver(resolver: impl Fn(&str) -> Option<PathBuf> + Send + Sync + 'static) {
     *CACHE.write() = Some(Arc::new(resolver));
 }
 
-/// Receives the whole m4a of a streamed track (up to 20 minutes long) on a background thread.
 pub fn set_cache_writer(writer: impl Fn(Track, Vec<u8>) + Send + Sync + 'static) {
     *WRITER.write() = Some(Arc::new(writer));
 }
 
-/// Which tracks radio, mixes and autoplay must leave out.
 pub fn set_hidden_filter(filter: impl Fn(&Track) -> bool + Send + Sync + 'static) {
     *HIDDEN.write() = Some(Arc::new(filter));
 }

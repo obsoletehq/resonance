@@ -1,5 +1,3 @@
-//! The menu of a release or playlist card: the non-track branch of `useSongMenuItems.tsx`.
-
 use gpui::{App, SharedString, px};
 
 use crate::{
@@ -14,7 +12,6 @@ use crate::{
     ui::MenuItem,
 };
 
-/// "Add to library" and "Share".
 pub fn release_menu_items(
     kind: CollectionKind,
     id: &SharedString,

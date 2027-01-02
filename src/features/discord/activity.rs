@@ -1,5 +1,3 @@
-//! What Discord is told (`syncActivity` of `electron/discord.ts`).
-
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -14,11 +12,9 @@ const DOWNLOAD_URL: &str = "https://github.com/obsoletehq/resonance/releases/lat
 pub(super) const MAX_TEXT: usize = 128;
 const MAX_IMAGE_URL: usize = 256;
 
-/// The player as Discord shows it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Listening {
     pub status: PlayerStatus,
-    /// Empty for a file on this device.
     pub track_id: String,
     pub title: String,
     pub artist: String,
@@ -26,7 +22,6 @@ pub struct Listening {
     pub album: Option<String>,
     pub cover_url: String,
     pub artist_image_url: Option<String>,
-    /// Active synced lyric pair (first, optional second line) shown on the two description lines.
     pub lyric: Option<(String, Option<String>)>,
     pub position_ms: u64,
     pub duration_ms: u64,
@@ -37,7 +32,6 @@ fn text(value: &str) -> Option<String> {
     let trimmed = value.trim();
     match trimmed.chars().count() {
         0 => None,
-        // Discord refuses a single character
         1 => Some(format!("{trimmed} ")),
         _ => Some(trimmed.chars().take(MAX_TEXT).collect()),
     }
@@ -47,9 +41,6 @@ fn image(url: &str) -> Option<&str> {
     (url.len() <= MAX_IMAGE_URL && url.starts_with("https://")).then_some(url)
 }
 
-/// The activity for `listening` at `now_ms` (Unix); `None` clears the presence.
-///
-/// The original keeps an idle card only with a profile link; there are no profiles now.
 pub fn activity(
     settings: &DiscordValues,
     listening: Option<&Listening>,
@@ -83,7 +74,6 @@ pub fn activity(
                 .and_then(|(first, second)| Some((text(first)?, second.as_deref().and_then(text))))
         })
         .flatten();
-    // `status_display_type`: 0 the name, 1 the state line, 2 the details line
     let (name, details, state, display) = match settings.status_display_type {
         StatusDisplayType::Title => (title.clone(), mark(&title), artist.clone(), 2),
         StatusDisplayType::App => ("Resonance".into(), title.clone(), mark(&artist), 0),
@@ -301,7 +291,6 @@ mod tests {
             "https://music.youtube.com/watch?v=abc"
         );
 
-        // Paused falls back to normal artist and album text.
         track.status = PlayerStatus::Paused;
         let paused = activity(&chosen, Some(&track), 1_000_000).unwrap();
         assert_eq!(paused["details"], "Song");
@@ -309,7 +298,6 @@ mod tests {
         assert_eq!(paused["assets"]["large_text"], "Record");
         assert_eq!(paused["state_url"], "https://music.youtube.com/channel/UC1");
 
-        // Missing lyric also falls back to normal artist and album text.
         track.status = PlayerStatus::Playing;
         track.lyric = None;
         let fallback = activity(&chosen, Some(&track), 1_000_000).unwrap();
@@ -317,7 +305,6 @@ mod tests {
         assert_eq!(fallback["state"], "Band");
         assert_eq!(fallback["assets"]["large_text"], "Record");
 
-        // Artist-photo-only cards still show the second lyric line, and Artist header does not show lyrics.
         chosen.show_artwork = false;
         chosen.status_display_type = StatusDisplayType::Artist;
         track.lyric = Some(("Line 1".into(), Some("Line 2".into())));

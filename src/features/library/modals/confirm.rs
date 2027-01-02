@@ -1,5 +1,3 @@
-//! `AddToLibraryModal.tsx`, `RemoveFromLibraryModal.tsx` and `RemoveFromPlaylistModal.tsx`.
-
 use gpui::{AnyElement, App, IntoElement, Pixels, SharedString, div, prelude::*, px};
 
 use super::{close, item_card, toast};
@@ -60,7 +58,6 @@ fn cancel_button() -> DialogButton {
         .on_click(|_, _, cx| close(cx))
 }
 
-/// Saves `item`; an item that is already saved stays.
 fn save(item: &LibraryItemDetail, cx: &mut App) -> bool {
     let saved = SavedItem {
         id: item.id.clone(),
@@ -122,7 +119,6 @@ pub(super) fn add_to_library(item: &LibraryItemDetail, cx: &App) -> AnyElement {
     )
 }
 
-/// Whether the page on screen shows the removed item.
 fn shows(route: &Route, detail: &RemoveLibraryDetail) -> bool {
     match (route, detail.kind) {
         (Route::Artist { id }, SavedKind::Artist) => id.as_ref() == detail.id,
@@ -147,7 +143,6 @@ fn shows(route: &Route, detail: &RemoveLibraryDetail) -> bool {
     }
 }
 
-/// Deletes an own playlist or forgets a saved item.
 fn remove(detail: &RemoveLibraryDetail, cx: &mut App) {
     if shows(Router::global(cx).read(cx).current(), detail) {
         navigate(Route::Library, cx);

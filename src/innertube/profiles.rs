@@ -1,30 +1,18 @@
-//! The YouTube clients we talk as: `client.ts` and `playbackProfiles.ts`.
-//!
-//! Audio is asked as the clients of [`super::clients`].
-//!
-//! None of them needs cookies. Only [`TV_ACCOUNT`] carries authorization (an OAuth bearer).
-
-/// A client InnerTube knows: its name, version and the origin it talks to.
 #[derive(Debug, PartialEq)]
 pub struct Profile {
     pub name: &'static str,
     pub version: &'static str,
-    /// The numeric `x-youtube-client-name`.
     pub id: &'static str,
     pub origin: &'static str,
     pub user_agent: Option<&'static str>,
-    /// Extra fields of `context.client`.
     pub context: &'static [(&'static str, &'static str)],
     pub android_sdk: Option<u32>,
-    /// Requests carry the signed-in account's OAuth header.
     pub accepts_oauth: bool,
 }
 
 const MUSIC: &str = "https://music.youtube.com";
 const YOUTUBE: &str = "https://www.youtube.com";
 
-/// YouTube Music's web client: search, browse, next, queue, suggestions. No authorization.
-/// Bump `version` when every request starts to fail with 400.
 pub static WEB_REMIX: Profile = Profile {
     name: "WEB_REMIX",
     version: "1.20260911.08.00",
@@ -48,7 +36,6 @@ pub static WEB: Profile = Profile {
     accepts_oauth: false,
 };
 
-/// The TV client of a signed-in account: liked songs, own playlists, account info. **Needs OAuth.**
 pub static TV_ACCOUNT: Profile = Profile {
     name: "TVHTML5",
     version: "7.20260707.07.00",

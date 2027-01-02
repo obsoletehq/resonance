@@ -1,5 +1,3 @@
-//! `ThemePicker.tsx`: three little windows of the app, each in its own theme.
-
 use gpui::{
     App, Div, FontWeight, IntoElement, Pixels, RenderOnce, SharedString, Window, div, prelude::*,
     px, relative, rgb,
@@ -14,7 +12,6 @@ use crate::{
 const GAP: f32 = 14.;
 const FRAME: f32 = 6.;
 
-/// Fixed colors, so a preview shows its own theme whatever the app is in.
 struct Palette {
     window: u32,
     panel: u32,
@@ -39,7 +36,6 @@ fn palette(dark: bool, picked: bool) -> Palette {
     }
 }
 
-/// The app's window, roughly: the narrow sidebar, the page panel and the mini player under it.
 fn mockup(dark: bool, picked: bool, width: Pixels) -> Div {
     let c = palette(dark, picked);
     let dot = |color: u32| {
@@ -129,7 +125,6 @@ fn preview(mode: ThemeMode, picked: bool, width: Pixels) -> Div {
     match mode {
         ThemeMode::Light => area.child(mockup(false, picked, width).left_0()),
         ThemeMode::Dark => area.child(mockup(true, picked, width).left_0()),
-        // light on the left, dark on the right, cut on a whole pixel
         ThemeMode::System => {
             let cut = (width / 2.).round();
             let half = || div().absolute().top_0().bottom_0().overflow_hidden();
@@ -149,7 +144,6 @@ fn preview(mode: ThemeMode, picked: bool, width: Pixels) -> Div {
     }
 }
 
-/// The radio group of theme cards, `width` wide altogether.
 #[derive(IntoElement)]
 pub struct ThemePicker {
     value: ThemeMode,

@@ -1,9 +1,3 @@
-//! Port of `ConnectionIssueModal.tsx`, with the recovery toasts of `connectionController.ts`.
-//! The original has no banner: the issue shows as this dialog and as the sidebar's badge.
-//!
-//! Only `offline` and `youtube_blocked` can happen without the original app's server, so the
-//! news links, the remote note and the outage hint of the server issues are not here.
-
 use gpui::{Context, FontWeight, IntoElement, Render, Subscription, Window, div, prelude::*, px};
 
 use crate::{
@@ -22,7 +16,6 @@ fn copy(issue: ConnectionIssue) -> (&'static str, &'static str) {
             "offline.issue_offline_title",
             "connectivity.issue_offline_desc",
         ),
-        // the original's blocked text promises the old servers; this one does not
         ConnectionIssue::YoutubeBlocked => (
             "offline.issue_youtube_unreachable_title",
             "offline.issue_youtube_unreachable_desc",
@@ -30,11 +23,9 @@ fn copy(issue: ConnectionIssue) -> (&'static str, &'static str) {
     }
 }
 
-/// The connection dialog; the shell mounts it once.
 pub struct ConnectivityBanner {
     shown: ConnectionIssue,
     previous: Option<ConnectionIssue>,
-    /// "Try again" was pressed and its probe is running.
     retrying: bool,
     _subscription: Subscription,
 }
@@ -196,8 +187,7 @@ mod tests {
         features::{connectivity::SidebarStatusBadge, updater::UpdateDialog},
         snapshot::Snapshot,
         state::{
-            Connectivity, Updater,
-            connectivity_store::ConnectionIssue,
+            Connectivity, Updater, connectivity_store::ConnectionIssue,
             updater_store::UpdaterStatus,
         },
         theme::ThemeMode,
@@ -221,7 +211,6 @@ mod tests {
             let update = cx.new(|cx| UpdateDialog::new(window, cx));
             cx.new(|_| Notices(banner, update))
         });
-        // let the start-up probe answer before overriding it
         shot.settle(Duration::from_secs(3));
         shot
     }

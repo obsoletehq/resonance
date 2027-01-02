@@ -1,5 +1,3 @@
-//! `StorageDownloadsSection.tsx`: downloaded likes, imported files and the download limit.
-
 use chrono::TimeZone as _;
 use gpui::{App, Entity, IntoElement, SharedString, div, prelude::*, px, svg};
 
@@ -18,7 +16,6 @@ use crate::{
 
 const LIMIT_OPTIONS: [u64; 4] = [2, 5, 20, 0];
 
-/// A row led by a 36px icon tile.
 fn tiled(icon: &'static str, row: SettingRow, cx: &App) -> Option<impl IntoElement + use<>> {
     let colors = cx.colors();
     row.visible().then(|| {
@@ -77,7 +74,6 @@ fn liked_description(saved: &SavedTracks) -> SharedString {
     }
 }
 
-/// `downloads` is the size of the download folder, `song` the size of a typical song.
 pub fn downloads_section(tab: &Entity<StorageTab>, song: u64, cx: &App) -> SettingSection {
     let saved = SavedTracks::global(cx).read(cx);
     let (local_count, local_bytes) = LocalTracks::global(cx).read(cx).usage();
@@ -130,7 +126,6 @@ pub fn downloads_section(tab: &Entity<StorageTab>, song: u64, cx: &App) -> Setti
         .title_key("settings.storage.categories.local")
         .description(local_description)
         .control(
-            // forgetting imports frees nothing: the files are the person's own
             StorageSizeAction::new(
                 "storage-remove-local",
                 local_bytes,

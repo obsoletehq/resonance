@@ -1,8 +1,3 @@
-//! SoundCloud: search, related tracks, playlists, likes and audio, with or without an account.
-//! Port of `backend/{soundcloud,public,stream}.rs` of the Tauri app.
-//!
-//! Everything runs inside [`crate::runtime::io`].
-
 pub mod account;
 mod client;
 mod library;
@@ -22,13 +17,11 @@ use crate::{
     models::{Cover, SearchResult, Shelf, Track, TrackArtist},
 };
 
-/// Marks a SoundCloud id among track ids.
 pub const ID_PREFIX: &str = "sc:";
 
 const SEARCH_LIMIT: &str = "30";
 const RELATED_LIMIT: &str = "20";
 
-/// The numeric SoundCloud id of a track id.
 pub fn native_id(track_id: &str) -> Option<u64> {
     track_id.strip_prefix(ID_PREFIX)?.parse().ok()
 }
@@ -37,20 +30,17 @@ fn number(value: &Value, key: &str) -> u64 {
     value.get(key).and_then(Value::as_u64).unwrap_or(0)
 }
 
-/// The 500px variant of an artwork or avatar.
 fn artwork(url: &str) -> String {
     url.replacen("-large.", "-t500x500.", 1)
         .replacen("/large/", "/t500x500/", 1)
 }
 
-/// A track object of api-v2; `None` for the id-only stubs of long playlists.
 fn parse_track(value: &Value) -> Option<Track> {
     let id = number(value, "id");
     let title = json::trimmed(value, "title")?;
     if id == 0 {
         return None;
     }
-    // the uploader is often a re-upload account, the publisher data names the performer
     let artist = json::text(value, "/publisher_metadata/artist")
         .map(str::trim)
         .filter(|name| !name.is_empty())
@@ -60,7 +50,6 @@ fn parse_track(value: &Value) -> Option<Track> {
     let cover = json::trimmed(value, "artwork_url")
         .or_else(|| json::text(value, "/user/avatar_url"))
         .map(artwork);
-    // `duration` is that of the 30 s preview when only a preview may be played
     let duration = match number(value, "full_duration") {
         0 => number(value, "duration"),
         full => full,
@@ -96,7 +85,6 @@ fn playable(answer: &Value) -> Vec<Track> {
         .collect()
 }
 
-/// Tracks matching `query`.
 pub async fn search(query: &str) -> Result<Vec<Track>> {
     let query = query.trim();
     if query.is_empty() {
@@ -106,7 +94,6 @@ pub async fn search(query: &str) -> Result<Vec<Track>> {
     Ok(playable(&answer))
 }
 
-/// Playlists matching `query`, or albums.
 pub async fn search_playlists(query: &str, albums: bool) -> Result<Vec<SearchResult>> {
     let path = if albums {
         "/search/albums"
@@ -117,7 +104,6 @@ pub async fn search_playlists(query: &str, albums: bool) -> Result<Vec<SearchRes
     Ok(playlist_cards(&answer))
 }
 
-/// What people search for that starts with `query`.
 pub async fn suggestions(query: &str) -> Result<Vec<String>> {
     let answer = client::get("/search/queries", &[("q", query), ("limit", "6")]).await?;
     Ok(json::items(&answer, "collection")
@@ -126,7 +112,6 @@ pub async fn suggestions(query: &str) -> Result<Vec<String>> {
         .collect())
 }
 
-/// Playlists as cards; albums are playlists here too, so they open the same way.
 fn playlist_cards(list: &Value) -> Vec<SearchResult> {
     json::items(list, "collection")
         .iter()
@@ -140,20 +125,20 @@ fn playlist_cards(list: &Value) -> Vec<SearchResult> {
         .collect()
 }
 
-/// SoundCloud's own picks of its start page.
 pub async fn selections() -> Result<Vec<Shelf>> {
     let answer = client::get("/mixed-selections", &[("limit", "10")]).await?;
     Ok(json::items(&answer, "collection")
         .iter()
         .map(|selection| Shelf {
-            title: json::trimmed(selection, "title").unwrap_or_default().to_owned(),
+            title: json::trimmed(selection, "title")
+                .unwrap_or_default()
+                .to_owned(),
             items: playlist_cards(&selection["items"]),
         })
         .filter(|shelf| !shelf.items.is_empty())
         .collect())
 }
 
-/// The tracks that are played the most now.
 pub async fn charts() -> Result<Vec<Shelf>> {
     let query = [
         ("kind", "trending"),
@@ -172,7 +157,6 @@ pub async fn charts() -> Result<Vec<Shelf>> {
     }])
 }
 
-/// Tracks similar to a SoundCloud track.
 pub async fn related(id: u64) -> Result<Vec<Track>> {
     let path = format!("/tracks/{id}/related");
     let answer = client::get(&path, &[("limit", RELATED_LIMIT)]).await?;

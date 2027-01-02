@@ -1,11 +1,12 @@
-//! The music service the app shows: one choice that likes, library, search and home follow.
-
 use std::collections::HashSet;
 
 use gpui::{App, Context};
 use serde::{Deserialize, Serialize};
 
-use super::{AccountLikes, Library, SoundCloudAuth, YoutubeAuth, YoutubeStatus, youtube_sign_in_store::SignInReason};
+use super::{
+    AccountLikes, Library, SoundCloudAuth, YoutubeAuth, YoutubeStatus,
+    youtube_sign_in_store::SignInReason,
+};
 use crate::{
     innertube::{self, account, auth},
     models::Track,
@@ -26,7 +27,6 @@ pub enum MusicService {
 impl MusicService {
     pub const ALL: [Self; 2] = [Self::Youtube, Self::SoundCloud];
 
-    /// The service a track, playlist, album or artist belongs to.
     pub fn of(id: &str) -> Self {
         if is_soundcloud_id(id) {
             Self::SoundCloud
@@ -42,7 +42,6 @@ impl MusicService {
         }
     }
 
-    /// The name of the signed-in account.
     pub fn account(self, cx: &App) -> Option<String> {
         match self {
             Self::Youtube => match &YoutubeAuth::global(cx).read(cx).status {
@@ -56,7 +55,6 @@ impl MusicService {
         }
     }
 
-    /// Tells accounts apart; `None` when signed out.
     pub(super) fn session(self, cx: &App) -> Option<String> {
         match self {
             Self::Youtube => match &YoutubeAuth::global(cx).read(cx).status {
@@ -72,7 +70,6 @@ impl MusicService {
         }
     }
 
-    /// Opens the sign-in, also when the session has ended.
     pub fn sign_in(self, cx: &mut App) {
         match self {
             Self::Youtube => YoutubeAuth::global(cx).update(cx, |auth, cx| {
@@ -85,7 +82,6 @@ impl MusicService {
         }
     }
 
-    /// One page of the account's likes, the newest first, and the token of the next.
     pub async fn liked(
         self,
         next: Option<String>,
@@ -97,7 +93,6 @@ impl MusicService {
     }
 }
 
-/// What is shown, from the signed-in services and the listener's choice.
 fn pick(offered: &[MusicService], chosen: Option<MusicService>) -> MusicService {
     chosen
         .filter(|service| offered.contains(service))
@@ -105,11 +100,9 @@ fn pick(offered: &[MusicService], chosen: Option<MusicService>) -> MusicService 
         .unwrap_or_default()
 }
 
-/// The chosen service. Observers hear when another one is shown or one comes or goes.
 #[derive(Default)]
 pub struct Services {
     chosen: Option<MusicService>,
-    /// A stored YouTube sign-in whose account has not been read yet.
     youtube_starting: bool,
     seen: (Vec<MusicService>, MusicService),
 }
@@ -144,26 +137,22 @@ impl Services {
             }
             MusicService::SoundCloud => {
                 let auth = SoundCloudAuth::global(cx).read(cx);
-                // signing in again after the session ended
-                auth.is_signed_in() || (auth.is_waiting() && soundcloud::session::profile().is_some())
+                auth.is_signed_in()
+                    || (auth.is_waiting() && soundcloud::session::profile().is_some())
             }
         }
     }
 
-    /// The services somebody is signed in to.
     pub fn offered(&self, cx: &App) -> Vec<MusicService> {
         let mut offered = MusicService::ALL.to_vec();
         offered.retain(|service| self.is_offered(*service, cx));
         offered
     }
 
-    /// The service to show; YouTube, which needs no account, when nobody is signed in.
     pub fn current(&self, cx: &App) -> MusicService {
         pick(&self.offered(cx), self.chosen)
     }
 
-    /// Whether something of `id`'s service is shown. All is while there is nothing to choose, so
-    /// that nothing kept here is out of reach.
     pub fn shows(&self, id: &str, cx: &App) -> bool {
         self.offered(cx).len() < 2 || MusicService::of(id) == self.current(cx)
     }
@@ -183,13 +172,11 @@ impl Services {
     }
 }
 
-/// Whether the track is liked in the player or in its service's account.
 pub fn is_liked(id: &str, cx: &App) -> bool {
     Library::global(cx).read(cx).is_liked(id)
         || AccountLikes::global(cx).read(cx).liking(id).is_some()
 }
 
-/// True if the shown service has at least one liked track able to seed a station, without cloning.
 pub fn has_liked_station_seed(cx: &App) -> bool {
     let services = Services::global(cx).read(cx);
     let both = services.offered(cx).len() > 1;
@@ -226,14 +213,12 @@ fn for_each_unique_liked(cx: &App, mut visit: impl FnMut(&Track)) {
     }
 }
 
-/// Number of unique liked songs of the shown service, without cloning tracks.
 pub fn liked_count(cx: &App) -> usize {
     let mut count = 0;
     for_each_unique_liked(cx, |_| count += 1);
     count
 }
 
-/// The liked songs of the shown service: those liked in the player, then the account's.
 pub fn liked_songs(cx: &App) -> Vec<Track> {
     let mut tracks = Vec::new();
     for_each_unique_liked(cx, |track| tracks.push(track.clone()));

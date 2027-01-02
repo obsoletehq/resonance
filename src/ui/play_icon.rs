@@ -1,5 +1,3 @@
-//! `PlayIcon.tsx`: the play glyph beside labels.
-
 use gpui::{App, Hsla, IntoElement, Pixels, RenderOnce, Styled as _, Window, px, svg};
 
 use crate::theme::ActiveTheme as _;
@@ -23,7 +21,6 @@ impl PlayIcon {
         self
     }
 
-    /// `svg()` does not inherit color; defaults to `text_primary`.
     pub fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
@@ -64,7 +61,6 @@ impl PauseIcon {
         self
     }
 
-    /// `svg()` does not inherit color; defaults to `text_primary`.
     pub fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self

@@ -1,5 +1,3 @@
-//! Port of `StatsForNerdsModal.tsx`, shown while `Modals.open` is `Modal::Stats`.
-
 use std::time::Duration;
 
 use gpui::{
@@ -151,7 +149,6 @@ fn dsp_line(stats: &NerdStats) -> String {
     )
 }
 
-/// The rows as shown and as copied.
 struct Report {
     stats: NerdStats,
     primary: String,
@@ -203,7 +200,6 @@ impl Report {
     }
 }
 
-/// The "stats for nerds" dialog.
 pub struct StatsModal {
     open: bool,
     copied: Option<Task<()>>,

@@ -1,5 +1,3 @@
-//! Port of the original login art: the zig-zag ribbon in 1-bit ordered dithering.
-
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 use gpui::{App, Bounds, Corners, IntoElement, RenderImage, Styled as _, Window, canvas};
@@ -30,9 +28,7 @@ fn gradient_alpha(t: f32) -> f32 {
         })
 }
 
-/// Which cells of the `cols` by `rows` grid carry a dot.
 fn lit_cells(cols: usize, rows: usize) -> Vec<bool> {
-    // the 435x598 login-mark space, scaled to fill the panel
     let scale = (cols as f32 / 435.).max(rows as f32 / 598.);
     let offset = (
         (cols as f32 - 435. * scale) * 0.35,
@@ -58,7 +54,6 @@ fn lit_cells(cols: usize, rows: usize) -> Vec<bool> {
             coverage * gradient_alpha(t)
         })
         .collect();
-    // `shadowBlur = 24` with a 25% white shadow, under the stroke
     let mut shadow = alpha.clone();
     raster::blur(&mut shadow, cols, rows, 12.);
     alpha
@@ -73,7 +68,6 @@ fn lit_cells(cols: usize, rows: usize) -> Vec<bool> {
         .collect()
 }
 
-/// The art for a `width` by `height` panel, fading out from 55% to the right edge.
 fn render(width: f32, height: f32, scale: f32, dark: bool) -> Option<Arc<RenderImage>> {
     let cols = (width / PIXEL_SIZE).ceil() as usize;
     let rows = (height / PIXEL_SIZE).ceil() as usize;
@@ -101,7 +95,6 @@ fn render(width: f32, height: f32, scale: f32, dark: bool) -> Option<Arc<RenderI
     Some(Arc::new(RenderImage::new(vec![image::Frame::new(image)])))
 }
 
-/// The last drawn picture and what it was drawn for.
 #[derive(Default)]
 pub struct ArtCache(Option<((u32, u32, bool), Arc<RenderImage>)>);
 

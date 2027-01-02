@@ -1,5 +1,3 @@
-//! The right third of the bottom player: equalizer, speed, queue, volume and fullscreen.
-
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
@@ -13,14 +11,12 @@ use super::super::{
 };
 use crate::{i18n::t, player::Player, state::Modals};
 
-/// The pickers that pop up over the player.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Picker {
     Equalizer,
     Speed,
 }
 
-/// What the pane asks of the player around it.
 pub(super) enum ToolsEvent {
     Toggle(Picker),
     ClosePopups,
@@ -48,11 +44,9 @@ fn shown(cx: &App) -> Shown {
     }
 }
 
-/// The buttons at the right end.
 pub(super) struct ToolsPane {
     shown: Shown,
     pub(super) open: Option<Picker>,
-    /// Where the two toggles were last drawn.
     eq_bounds: Rc<Cell<Bounds<Pixels>>>,
     speed_bounds: Rc<Cell<Bounds<Pixels>>>,
     _player: Subscription,

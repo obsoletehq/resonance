@@ -1,5 +1,3 @@
-//! Port of `shortcuts/store/shortcutsStore.ts` and the defaults of `shortcuts/types.ts`.
-
 use serde_json::{Map, Value};
 
 use super::{
@@ -51,7 +49,6 @@ pub enum ShortcutScope {
 impl ShortcutScope {
     pub const ALL: [Self; 3] = [Self::Global, Self::MainApp, Self::Miniplayer];
 
-    /// `(action, default)` in the settings order; action names double as i18n keys.
     pub fn defaults(self) -> Defaults {
         match self {
             Self::Global => GLOBAL,
@@ -75,7 +72,6 @@ impl ShortcutScope {
 
 type Bindings = Vec<(&'static str, String)>;
 
-/// Keyboard shortcuts and the volume key settings.
 pub struct Shortcuts {
     bindings: [Bindings; 3],
     is_recording: bool,
@@ -130,12 +126,10 @@ impl Shortcuts {
         Self::from_stored(&stored_map(STORAGE_KEY))
     }
 
-    /// `(action, accelerator)` of a section, in order.
     pub fn bindings(&self, scope: ShortcutScope) -> &[(&'static str, String)] {
         &self.bindings[scope as usize]
     }
 
-    /// The accelerator of an action; empty when unbound or unknown.
     pub fn get(&self, scope: ShortcutScope, action: &str) -> &str {
         self.bindings(scope)
             .iter()
@@ -147,7 +141,6 @@ impl Shortcuts {
         self.get(ShortcutScope::Global, "toggleOverlay")
     }
 
-    /// Another action of the same section already bound to `candidate`.
     pub fn conflict(
         &self,
         scope: ShortcutScope,
@@ -192,7 +185,6 @@ impl Shortcuts {
         self.save(cx);
     }
 
-    /// Binds an action; an empty value goes back to the default.
     pub fn set_shortcut(
         &mut self,
         scope: ShortcutScope,
@@ -212,7 +204,6 @@ impl Shortcuts {
         self.save(cx);
     }
 
-    /// Stores the overlay shortcut the recorder captured.
     pub fn commit_global_shortcut(&mut self, action: &str, raw: &str, cx: &mut impl Notify) {
         if GLOBAL.iter().any(|(name, _)| *name == action) {
             self.set_shortcut(ShortcutScope::Global, action, raw, cx);

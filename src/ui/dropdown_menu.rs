@@ -1,5 +1,3 @@
-//! Port of `DropdownMenu.tsx`: a menu under its trigger, or at a point of the window.
-
 use std::{rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{
@@ -11,7 +9,6 @@ use gpui::{
 use super::{ScrollableText, sync_layer, use_layer};
 use crate::theme::{self, ActiveTheme, radius};
 
-/// Draw priority of menus, above dialogs.
 pub(crate) const MENU_PRIORITY: usize = 9000;
 
 const ITEM_HEIGHT: f32 = 30.;
@@ -19,25 +16,17 @@ const ITEM_GAP: f32 = 1.;
 const PADDING: f32 = 4.;
 const EDGE: f32 = 8.;
 
-/// What stands before the label of a menu item or select option.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MenuIcon {
-    /// A monochrome svg asset, colored by the menu.
     Svg(SharedString),
-    /// Raw svg paths shown side by side without active icon-pack remapping.
     SvgPreview([&'static str; 3]),
-    /// A colored image asset or url.
     Image(SharedString),
-    /// A glyph or emoji.
     Text(SharedString),
 }
 
-/// One row of a [`DropdownMenu`].
 #[derive(Clone)]
 pub struct MenuItem {
-    /// Stable id.
     pub id: SharedString,
-    /// Visible text.
     pub label: SharedString,
     icon: Option<MenuIcon>,
     icon_size: Pixels,
@@ -48,7 +37,6 @@ pub struct MenuItem {
 }
 
 impl MenuItem {
-    /// A plain item.
     pub fn new(id: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -62,72 +50,56 @@ impl MenuItem {
         }
     }
 
-    /// A monochrome icon.
     pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
         self.icon = Some(MenuIcon::Svg(path.into()));
         self
     }
 
-    /// Any kind of leading mark.
     pub fn leading(mut self, icon: Option<MenuIcon>) -> Self {
         self.icon = icon;
         self
     }
 
-    /// Side of the icon, 16px by default.
     pub fn icon_size(mut self, size: Pixels) -> Self {
         self.icon_size = size;
         self
     }
 
-    /// Red, destructive styling.
     pub fn danger(mut self, danger: bool) -> Self {
         self.danger = danger;
         self
     }
 
-    /// Dimmed and inert.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
-    /// Persistent highlight of the selected option.
     pub fn active(mut self, active: bool) -> Self {
         self.active = active;
         self
     }
 
-    /// Runs after the menu closes.
     pub fn on_click(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(Rc::new(handler));
         self
     }
 }
 
-/// Which side of the trigger or point the menu opens to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MenuSide {
-    /// Above.
     Top,
-    /// Below.
     #[default]
     Bottom,
 }
 
-/// Which edge of the menu lines up with the trigger or point.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MenuAlign {
-    /// Left edges.
     #[default]
     Start,
-    /// Right edges.
     End,
 }
 
-/// Vertical placement of a menu of `height` at the anchor `y`: its top and the height it may take.
-/// A menu that does not fit below opens upward from `flip_y` when there is more room there, and
-/// scrolls.
 pub(crate) fn place_menu(
     y: f32,
     flip_y: f32,
@@ -175,7 +147,6 @@ pub struct DropdownMenu {
 }
 
 impl DropdownMenu {
-    /// A closed menu without trigger.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
@@ -190,25 +161,21 @@ impl DropdownMenu {
         }
     }
 
-    /// The element that toggles the menu.
     pub fn trigger(mut self, trigger: impl IntoElement) -> Self {
         self.trigger = Some(trigger.into_any_element());
         self
     }
 
-    /// The rows.
     pub fn items(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.items = items.into_iter().collect();
         self
     }
 
-    /// Takes over the open state.
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
         self
     }
 
-    /// Told when the menu wants to open or close.
     pub fn on_open_change(
         mut self,
         handler: impl Fn(bool, &mut Window, &mut App) + 'static,
@@ -217,25 +184,21 @@ impl DropdownMenu {
         self
     }
 
-    /// Opens at a point of the window (context menus) instead of by the trigger.
     pub fn position(mut self, position: Option<Point<Pixels>>) -> Self {
         self.position = position;
         self
     }
 
-    /// Above or below.
     pub fn side(mut self, side: MenuSide) -> Self {
         self.side = side;
         self
     }
 
-    /// Start or end edge.
     pub fn align(mut self, align: MenuAlign) -> Self {
         self.align = align;
         self
     }
 
-    /// Makes the menu exactly as wide as its trigger.
     pub fn match_trigger_width(mut self) -> Self {
         self.match_trigger_width = true;
         self
@@ -272,7 +235,11 @@ pub(super) fn svg_preview_row(
         .items_center()
         .gap(px(4.))
         .children(paths.into_iter().map(|path| {
-            let icon = svg().path(path).size(px(13.)).flex_shrink_0().text_color(color);
+            let icon = svg()
+                .path(path)
+                .size(px(13.))
+                .flex_shrink_0()
+                .text_color(color);
             if let Some(hover) = hover {
                 icon.group_hover("menu-item", move |s| s.text_color(hover))
             } else {
@@ -340,7 +307,6 @@ impl RenderOnce for DropdownMenu {
                 };
                 point(x, y)
             });
-            // a menu under a trigger flips to the other side of it, not over it
             let flip_y = if self.position.is_none() && self.side == MenuSide::Bottom {
                 trigger_bounds.top() + px(EDGE - 4.)
             } else {
@@ -437,7 +403,6 @@ impl RenderOnce for DropdownMenu {
                 .max_h(px(max_height))
                 .overflow_y_scroll()
                 .rounded(px(11.))
-                // no backdrop blur: the panel color stays solid
                 .bg(colors.bg_panel)
                 .font_family(cx.fonts().sans.clone())
                 .map(|list| match width {
@@ -445,7 +410,6 @@ impl RenderOnce for DropdownMenu {
                     None => list.min_w(px(160.)),
                 })
                 .on_mouse_down_out(move |event, window, cx| {
-                    // the trigger toggles by itself
                     if !(has_trigger && trigger_bounds.contains(&event.position)) {
                         outside(window, cx);
                     }

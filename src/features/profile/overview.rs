@@ -1,8 +1,4 @@
-//! The numbers under the header: what the library holds and how much has been played.
-
-use gpui::{
-    App, FontWeight, IntoElement, ParentElement as _, SharedString, Styled as _, div, px,
-};
+use gpui::{App, FontWeight, IntoElement, ParentElement as _, SharedString, Styled as _, div, px};
 
 use super::{data::Data, modules::surface};
 use crate::{
@@ -42,7 +38,6 @@ fn tile(value: SharedString, label: SharedString, cx: &App) -> impl IntoElement 
         )
 }
 
-/// Liked songs, playlists, saved albums and the plays of the chosen range.
 pub(super) fn overview(data: &Data, cx: &App) -> impl IntoElement + use<> {
     surface(cx)
         .flex_row()

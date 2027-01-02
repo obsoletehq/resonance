@@ -1,5 +1,3 @@
-//! Port of `library/cached/store/cachedTracksStore.ts` and the limit of `audioCache.ts`.
-
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -18,12 +16,10 @@ use crate::{models::Track, storage};
 pub const LIMIT_KEY: &str = "resonance_audio_cache_limit_bytes";
 pub const VISIBLE_ONLINE_KEY: &str = "resonance_cached_songs_online";
 
-/// One song in the cache.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CachedTrack {
     pub track: Track,
     pub bytes: u64,
-    /// Unix milliseconds.
     pub last_played_at: i64,
 }
 
@@ -48,7 +44,6 @@ fn snapshot(cache: &AudioCache) -> Snapshot {
     (items, paths)
 }
 
-/// The audio cache, most recently played first.
 pub struct CachedTracks {
     cache: Arc<Mutex<AudioCache>>,
     items: Vec<CachedTrack>,
@@ -56,7 +51,6 @@ pub struct CachedTracks {
     limit_bytes: u64,
     limit_shared: Arc<AtomicU64>,
     visible_online: bool,
-    /// Bumped by a clear: writes started before it are dropped.
     generation: Arc<Mutex<u64>>,
 }
 
@@ -129,7 +123,6 @@ impl CachedTracks {
         self.items.iter().map(|item| item.bytes).sum()
     }
 
-    /// `0` is unlimited.
     pub fn limit_bytes(&self) -> u64 {
         self.limit_bytes
     }
@@ -154,7 +147,6 @@ impl CachedTracks {
         self.run(|_| {}, cx);
     }
 
-    /// The cached file of a video; call `touch` when it is played.
     pub fn path_for(&self, video_id: &str) -> Option<PathBuf> {
         self.paths.get(video_id).cloned()
     }
@@ -177,7 +169,6 @@ impl CachedTracks {
         .detach();
     }
 
-    /// Writes a fully downloaded audio file and evicts what no longer fits.
     pub fn store(&mut self, track: Track, bytes: Vec<u8>, cx: &mut Context<Self>) {
         if track.id.is_empty() || track.is_local() {
             return;
@@ -267,7 +258,9 @@ mod tests {
         let finished_clone = finished.clone();
         let writer = store
             .progressive_cache()
-            .begin(track.clone(), 100, 140, move || *finished_clone.lock() = true)
+            .begin(track.clone(), 100, 140, move || {
+                *finished_clone.lock() = true
+            })
             .unwrap();
         let mut audio = vec![0u8; 100];
         audio[..4].copy_from_slice(b"OggS");

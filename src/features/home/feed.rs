@@ -1,5 +1,3 @@
-//! The public rows of the home page from `catalog::home` and `catalog::charts`, kept in memory.
-
 use std::{
     collections::{HashMap, HashSet},
     sync::{Arc, LazyLock},
@@ -21,23 +19,18 @@ const FRESH: Duration = Duration::from_secs(10 * 60);
 const ROW_LIMIT: usize = 20;
 const PLAYLIST_LIMIT: usize = 8;
 
-/// An album or public playlist card.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Card {
     pub id: String,
     pub title: String,
-    /// Album credits; empty for a playlist.
     pub artists: Vec<TrackArtist>,
-    /// The playlist's byline.
     pub author: String,
     pub cover_url: String,
 }
 
-/// What the shelves hold, by kind.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Feed {
     pub albums: Vec<Card>,
-    /// The most played songs on the shelves, the most played first.
     pub tracks: Vec<Track>,
     pub playlists: Vec<Card>,
 }
@@ -145,19 +138,18 @@ fn save_to_disk(service: MusicService, feed: Arc<Feed>) {
     });
 }
 
-/// The last answer of a service and whether it is still fresh.
-/// Falls back to the last persisted feed (marked stale) so cold start renders immediately.
 pub fn cached(service: MusicService) -> Option<(Arc<Feed>, bool)> {
     if let Some((at, feed)) = CACHE.lock().get(&service) {
         return Some((feed.clone(), at.elapsed() < FRESH));
     }
     let disk = load_from_disk(service)?;
-    let stale_at = Instant::now().checked_sub(FRESH).unwrap_or_else(Instant::now);
+    let stale_at = Instant::now()
+        .checked_sub(FRESH)
+        .unwrap_or_else(Instant::now);
     CACHE.lock().insert(service, (stale_at, disk.clone()));
     Some((disk, false))
 }
 
-/// Keeps `feed` for the next visit; a partial one is shown but asked for again.
 pub fn keep(service: MusicService, feed: Arc<Feed>, complete: bool) {
     let now = Instant::now();
     let at = if complete {
@@ -171,7 +163,6 @@ pub fn keep(service: MusicService, feed: Arc<Feed>, complete: bool) {
     }
 }
 
-/// Both pages at once. One failing keeps the other; the error is for when nothing came.
 pub async fn load(service: MusicService) -> Result<(Feed, bool), innertube::Error> {
     let (home, charts) = match service {
         MusicService::Youtube => futures::join!(catalog::home(), catalog::charts()),

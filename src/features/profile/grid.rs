@@ -1,6 +1,3 @@
-//! `ProfileModules.tsx`, `HiddenModules.tsx` and `useModuleDrag.ts`: the two columns, the hidden
-//! section and dragging between them.
-
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use gpui::{
@@ -33,7 +30,6 @@ const RANGES: [(ProfileRange, &str); 3] = [
     (ProfileRange::All, "profile.menu.range_all"),
 ];
 
-/// Where the cards were drawn last, for the drag targets.
 #[derive(Default)]
 pub(super) struct Zones {
     cards: Vec<(String, Rect)>,
@@ -41,10 +37,8 @@ pub(super) struct Zones {
     hidden: Option<Rect>,
 }
 
-/// A module in the person's hand.
 pub(super) struct Drag {
     key: String,
-    /// Where in the card it was taken hold of.
     grab: Point<Pixels>,
     pointer: Point<Pixels>,
     start: ModuleLayout,
@@ -53,7 +47,6 @@ pub(super) struct Drag {
     pending: Option<(DragTarget, Task<()>)>,
 }
 
-/// The value GPUI carries for a dragged module.
 struct DraggedModule(String);
 
 fn rect(bounds: Bounds<Pixels>) -> Rect {
@@ -65,7 +58,6 @@ fn rect(bounds: Bounds<Pixels>) -> Rect {
     }
 }
 
-/// An invisible layer that reports where its parent was drawn.
 fn record(zones: Rc<RefCell<Zones>>, write: impl FnOnce(&mut Zones, Rect) + 'static) -> AnyElement {
     canvas(
         move |bounds, _, _| write(&mut zones.borrow_mut(), rect(bounds)),
@@ -79,7 +71,6 @@ fn record(zones: Rc<RefCell<Zones>>, write: impl FnOnce(&mut Zones, Rect) + 'sta
 }
 
 impl ProfileModal {
-    /// The layout on screen.
     pub(super) fn layout(&self, cx: &App) -> ModuleLayout {
         self.shown_layout
             .clone()
@@ -150,7 +141,6 @@ impl ProfileModal {
         }
     }
 
-    /// Commits the order once GPUI's drag has ended.
     pub(super) fn settle_drag(&mut self, cx: &mut Context<Self>) {
         if self.drag.is_none() || cx.has_active_drag() {
             return;
@@ -164,8 +154,6 @@ impl ProfileModal {
         });
     }
 
-    /// Saves new columns. A module that needs a pick waits where it was put while its picker is
-    /// open.
     pub(super) fn apply_layout(&mut self, next: ModuleLayout, cx: &mut Context<Self>) {
         let before = self.saved_layout(cx);
         let unset = MODULES.iter().find(|key| {
@@ -188,7 +176,6 @@ impl ProfileModal {
         cx.notify();
     }
 
-    /// Moves a module between the profile and the hidden section.
     fn toggle_hidden(&mut self, key: &str, cx: &mut Context<Self>) {
         if let Some(next) = toggled(&self.layout(cx), key) {
             self.apply_layout(next, cx);
@@ -204,7 +191,6 @@ impl ProfileModal {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let dragged = self.drag.as_ref().is_some_and(|drag| drag.key == key);
-        // a live card with nothing to show leaves the profile; the hidden section keeps it
         let Some(content) = self.module(key, width, !hidden && !dragged, editable, cx) else {
             self.zones.borrow_mut().cards.retain(|(k, _)| k != key);
             return None;
@@ -254,7 +240,6 @@ impl ProfileModal {
         )
     }
 
-    /// The card under the pointer, above everything.
     pub(super) fn floating_card(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let drag = self.drag.as_ref()?;
         if drag.pointer == Point::default() {
@@ -289,7 +274,6 @@ impl ProfileModal {
         )
     }
 
-    /// The module cards: two columns and, outside the editor, the hidden section.
     pub(super) fn modules(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let colors = cx.colors().clone();
         let editable = self.editor.is_none();
@@ -435,7 +419,6 @@ impl ProfileModal {
             .into_any_element()
     }
 
-    /// The right-click menus of a module card and of a track.
     pub(super) fn menus(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut menus = Vec::new();
         if let Some((key, position)) = self.card_menu.clone() {
@@ -556,7 +539,6 @@ impl ProfileModal {
     }
 }
 
-/// `cx.defer` that comes back to the view.
 trait DeferInView {
     fn defer_in_view(
         &mut self,

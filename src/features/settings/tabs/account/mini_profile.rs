@@ -1,5 +1,3 @@
-//! `AccountMiniProfile.tsx`: the picture and name of the local profile.
-
 use gpui::{App, Entity, FontWeight, IntoElement, Window, div, prelude::*, px, rgb};
 
 use super::{super::youtube::session::YoutubeSession, tiles::roll};
@@ -11,7 +9,6 @@ use crate::{
 
 const AVATAR_SIZE: f32 = 64.;
 
-/// The big avatar with the green dot, the name and the handles under it.
 pub fn mini_profile(
     session: &Entity<YoutubeSession>,
     window: &mut Window,
@@ -34,7 +31,6 @@ pub fn mini_profile(
     .join(" · ");
     let colors = cx.colors();
     let (primary, secondary, panel) = (colors.text_primary, colors.text_secondary, colors.bg_panel);
-    // the dialog's page card, which the cut-out around the dot shows
     let page = if cx.theme().is_dark {
         colors.bg_elevated
     } else {

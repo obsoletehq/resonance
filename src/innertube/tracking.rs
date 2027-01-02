@@ -1,8 +1,3 @@
-//! YouTube Music playback and watchtime tracking beacons (`videostats*`).
-//!
-//! Feeds official YouTube Music Listening History and Yearly Recaps using the
-//! existing `WEB_REMIX` cookie session (`ytmusic-auth.json`).
-
 use std::{
     collections::HashMap,
     sync::LazyLock,
@@ -10,7 +5,7 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use rand::Rng as _;
+use rand::RngExt as _;
 use reqwest::{StatusCode, header};
 use serde_json::{Value, json};
 use url::Url;
@@ -88,7 +83,6 @@ struct CachedEntry {
 
 static URL_CACHE: LazyLock<Mutex<HashMap<String, CachedEntry>>> = LazyLock::new(Mutex::default);
 
-/// Generates a random 16-character URL-safe client playback nonce (`cpn`).
 pub fn new_cpn() -> String {
     let mut rng = rand::rng();
     (0..CPN_LEN)
@@ -115,10 +109,15 @@ fn is_allowed_tracking_url(raw: &str) -> bool {
         || host.ends_with(".google.com")
 }
 
-/// Extracts `videostatsPlaybackUrl` and `videostatsWatchtimeUrl` from a `/player` response.
 pub fn parse_playback_urls(player_json: &Value) -> Option<PlaybackUrls> {
-    let playback = text(player_json, "/playbackTracking/videostatsPlaybackUrl/baseUrl")?;
-    let watchtime = text(player_json, "/playbackTracking/videostatsWatchtimeUrl/baseUrl")?;
+    let playback = text(
+        player_json,
+        "/playbackTracking/videostatsPlaybackUrl/baseUrl",
+    )?;
+    let watchtime = text(
+        player_json,
+        "/playbackTracking/videostatsWatchtimeUrl/baseUrl",
+    )?;
     if !is_allowed_tracking_url(playback) || !is_allowed_tracking_url(watchtime) {
         return None;
     }
@@ -128,7 +127,6 @@ pub fn parse_playback_urls(player_json: &Value) -> Option<PlaybackUrls> {
     })
 }
 
-/// Stores account-bound tracking URLs parsed from an authenticated `WEB_REMIX` `/player` answer.
 pub(super) fn remember_urls(video_id: &str, urls: PlaybackUrls) {
     let now = Instant::now();
     let mut cache = URL_CACHE.lock();
@@ -156,12 +154,10 @@ fn take_cached_urls(video_id: &str) -> Option<PlaybackUrls> {
     (entry.saved_at.elapsed() < CACHED_URL_TTL).then_some(entry.urls)
 }
 
-/// Whether listening history sync is enabled and a web session cookie is available.
 pub fn is_enabled() -> bool {
     auth::preferences().sync_history && web_session::is_signed_in()
 }
 
-/// Returns true for errors that should disable tracking for the rest of the current track.
 pub fn is_unrecoverable(error: &Error) -> bool {
     match error {
         Error::SignInRequired => true,
@@ -297,13 +293,11 @@ async fn send_beacon(url: Url, endpoint: &'static str) -> Result<()> {
     }
 }
 
-/// Sends the initial `videostatsPlaybackUrl` beacon that registers the track in Watch History.
 pub async fn send_playback(session: &TrackingSession, state: BeaconState) -> Result<()> {
     let url = build_playback_url(session, state)?;
     send_beacon(url, "videostatsPlayback").await
 }
 
-/// Sends a `videostatsWatchtimeUrl` beacon for a played segment. Zero-length segments are skipped.
 pub async fn send_watchtime(session: &TrackingSession, segment: WatchSegment) -> Result<()> {
     if segment.end_secs <= segment.start_secs {
         return Ok(());
@@ -389,7 +383,11 @@ mod tests {
         assert!(pairs.iter().any(|(k, v)| k == "ns" && v == "yt"));
         assert!(pairs.iter().any(|(k, v)| k == "cl" && v == "123"));
         assert_eq!(pairs.iter().filter(|(k, _)| k == "el").count(), 1);
-        assert!(pairs.iter().any(|(k, v)| k == "cpn" && v == "AbCdEfGhIjKlMnOp"));
+        assert!(
+            pairs
+                .iter()
+                .any(|(k, v)| k == "cpn" && v == "AbCdEfGhIjKlMnOp")
+        );
         assert!(pairs.iter().any(|(k, v)| k == "c" && v == "WEB_REMIX"));
         assert!(pairs.iter().any(|(k, v)| k == "cmt" && v == "3.125"));
         assert!(pairs.iter().any(|(k, v)| k == "rt" && v == "3.500"));

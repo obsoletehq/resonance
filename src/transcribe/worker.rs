@@ -1,5 +1,3 @@
-//! One background thread runs one recognition at a time and keeps the model it used last.
-
 use std::{
     ffi::c_void,
     sync::{
@@ -29,25 +27,18 @@ use crate::{
     player::analysis::{SAMPLE_RATE, VOCAL_SAMPLE_RATE},
 };
 
-/// A model takes up to a gigabyte, so it is let go this long after the last job.
 const KEEP_MODEL: Duration = Duration::from_secs(30);
-/// Shorter first streaming window (2 MDX chunks, ~11.6 s) so live UI previews appear quickly.
 const FIRST_VOCAL_WINDOW_44K: usize = 2 * MdxConfig::DEFAULT.step();
 /// Subsequent streaming windows (4 MDX chunks, ~23.2 s).
 const VOCAL_WINDOW_44K: usize = 4 * MdxConfig::DEFAULT.step();
 /// 3.0 s overlap between adjacent streaming windows for wide LCS midpoint splicing.
 const VOCAL_OVERLAP_44K: usize = 3 * VOCAL_SAMPLE_RATE as usize;
 
-/// Margin inside which Cyrillic title hints break ties between Ukrainian and Russian audio ID.
 const UK_RU_TIE_MARGIN: f32 = 0.15;
-/// Minimum top-language probability required to lock a single language for the whole song.
 const LANG_LOCK_CONFIDENCE: f32 = 0.70;
-/// Minimum secondary probability to classify an `en` + `uk`/`ru` track as bilingual.
 const BILINGUAL_SECOND_MIN: f32 = 0.20;
 
-/// Minimum vocal-active frame ratio required before allowing a Pass 2 temperature retry.
 const RETRY_MIN_ACTIVE_RATIO: f32 = 0.25;
-/// Maximum mean `no_speech_prob` on Pass 1 segments allowed for a Pass 2 temperature retry.
 const RETRY_MAX_NO_SPEECH: f32 = 0.40;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,14 +72,10 @@ pub struct Job {
     pub model: Model,
     pub threads: usize,
     pub sampling: SamplingMode,
-    /// An ISO code or `auto`.
     pub language: &'static str,
-    /// Optional Cyrillic title hint (`"uk"` or `"ru"`) used only as a weak tie-breaker.
     pub title_hint: Option<&'static str>,
     pub audio: AudioInput,
-    /// Called once vocal separation finishes the first window and Whisper starts.
     pub on_whisper: Option<Box<dyn FnOnce() + Send>>,
-    /// Called after each decoded window with the cumulative merged lyrics.
     pub on_partial: Option<Box<dyn Fn(Vec<LyricLine>) + Send>>,
 }
 
@@ -96,7 +83,6 @@ type Answer = Result<Vec<LyricLine>, String>;
 
 enum Message {
     Run(Job, Arc<AtomicBool>, oneshot::Sender<Answer>),
-    /// Lets the model go and answers when its file is free.
     Unload(oneshot::Sender<()>),
 }
 
@@ -119,7 +105,6 @@ impl Drop for CancelOnDrop {
     }
 }
 
-/// Recognizes the words of a song; dropping the future stops the work.
 pub async fn run(job: Job) -> Answer {
     let cancel = CancelOnDrop(Arc::default());
     let (reply, answer) = oneshot::channel();
@@ -163,7 +148,6 @@ fn lower_priority() {
     }
 }
 
-/// whisper.cpp asks this while it works; `true` stops it.
 unsafe extern "C" fn should_stop(cancel: *mut c_void) -> bool {
     // SAFETY: `recognize` passes a flag that outlives the call to `full`.
     unsafe { &*cancel.cast::<AtomicBool>() }.load(Ordering::Relaxed)
@@ -180,9 +164,7 @@ fn work(messages: &Receiver<Message>) {
     loop {
         let message = if loaded.is_some() || separator.is_some() || vad.is_some() {
             // the hold is absolute: frequent jobs cannot keep the model alive forever
-            let wait = loaded_at.map_or(KEEP_MODEL, |at| {
-                KEEP_MODEL.saturating_sub(at.elapsed())
-            });
+            let wait = loaded_at.map_or(KEEP_MODEL, |at| KEEP_MODEL.saturating_sub(at.elapsed()));
             messages.recv_timeout(wait)
         } else {
             messages.recv().map_err(Into::into)
@@ -202,7 +184,6 @@ fn work(messages: &Receiver<Message>) {
                     None
                 };
                 if let Some(answer) = recognized {
-                    // the model stays warm for the next song, then goes after an idle wait
                     if loaded.is_some() || separator.is_some() || vad.is_some() {
                         loaded_at = Some(Instant::now());
                     }
@@ -231,7 +212,6 @@ fn load(model: Model) -> Result<WhisperContext, String> {
     let mut parameters = WhisperContextParameters::default();
     // DTW alignment breaks/crashes if flash attention is enabled.
     parameters.flash_attn(false);
-    // word times by alignment follow the voice; the plain ones drift over long intros
     parameters.dtw_parameters(DtwParameters {
         mode: DtwMode::ModelPreset {
             model_preset: match model {
@@ -252,8 +232,6 @@ enum LanguageChoice {
     Bilingual(&'static str, &'static str),
 }
 
-/// Decides whether to lock one language or track a bilingual pair from Whisper audio language ID
-/// probabilities, applying `title_hint` only as a weak tie-breaker between `uk` and `ru`.
 fn pick_language(
     top: &[(&'static str, f32)],
     p_uk: f32,
@@ -269,7 +247,6 @@ fn pick_language(
         && (p_uk - p_ru).abs() < UK_RU_TIE_MARGIN
     {
         first = hint;
-        // Combined uk+ru probability mass when the Cyrillic title broke a close tie.
         first_prob = p_uk + p_ru;
     }
 
@@ -290,9 +267,7 @@ fn pick_language(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LanguageResolver {
     Locked(&'static str),
-    Detect {
-        title_hint: Option<&'static str>,
-    },
+    Detect { title_hint: Option<&'static str> },
     Bilingual(&'static str, &'static str),
 }
 
@@ -370,10 +345,6 @@ impl LanguageResolver {
     }
 }
 
-/// Decides whether a failed/empty Pass 1 chunk warrants a Pass 2 retry with `temperature_inc`.
-///
-/// Requires acoustic vocal evidence (`active_ratio >= 0.25` and `pre_norm_rms >= retry_floor`),
-/// and when Pass 1 returned segments, also requires mean `no_speech_prob <= 0.40`.
 fn should_retry_with_temp(
     active_ratio: f32,
     pre_norm_rms: f32,
@@ -393,8 +364,6 @@ fn should_retry_with_temp(
     true
 }
 
-/// Computes safe `[overlap_start_ms, overlap_end_ms]` bounds for a trimmed streaming window so
-/// `overlap_start_ms <= overlap_end_ms` always holds even when `trim_window` skips past the overlap.
 fn trimmed_overlap_bounds(
     win_start_ms: u64,
     trim_offset_ms: u64,
@@ -404,38 +373,39 @@ fn trimmed_overlap_bounds(
     (slice_start_ms, raw_overlap_end_ms.max(slice_start_ms))
 }
 
-fn run_whisper_pass(
-    state: &mut WhisperState,
-    audio: &[f32],
+struct WhisperPass<'a> {
     threads: i32,
     sampling: SamplingMode,
     language: &'static str,
     isolated: bool,
     temperature_inc: f32,
-    cancel: &Arc<AtomicBool>,
+    cancel: &'a Arc<AtomicBool>,
+}
+
+fn run_whisper_pass(
+    state: &mut WhisperState,
+    audio: &[f32],
+    pass: &WhisperPass<'_>,
 ) -> Result<Vec<Segment>, String> {
-    let mut params = FullParams::new(sampling.to_strategy());
-    params.set_n_threads(threads);
-    params.set_language(Some(language));
+    let mut params = FullParams::new(pass.sampling.to_strategy());
+    params.set_n_threads(pass.threads);
+    params.set_language(Some(pass.language));
     params.set_no_context(true);
     params.set_token_timestamps(true);
     params.set_suppress_blank(true);
-    // without this every sung part comes back as "[Music]"
     params.set_suppress_nst(true);
     params.set_temperature(0.0);
-    params.set_temperature_inc(temperature_inc);
-    params.set_no_speech_thold(if isolated { 0.45 } else { 0.60 });
+    params.set_temperature_inc(pass.temperature_inc);
+    params.set_no_speech_thold(if pass.isolated { 0.45 } else { 0.60 });
     params.set_logprob_thold(-1.0);
     params.set_entropy_thold(2.7);
     params.set_print_special(false);
     params.set_print_progress(false);
     params.set_print_realtime(false);
     params.set_print_timestamps(false);
-    // `set_abort_callback_safe` of whisper-rs 0.16 reads the closure as another type and stops
-    // at random, so the plain callback is used
     unsafe {
         params.set_abort_callback(Some(should_stop));
-        params.set_abort_callback_user_data(Arc::as_ptr(cancel).cast_mut().cast());
+        params.set_abort_callback_user_data(Arc::as_ptr(pass.cancel).cast_mut().cast());
     }
     state
         .full(params, audio)
@@ -485,20 +455,17 @@ fn transcribe_slice(
     };
     let language = lang_resolver.resolve(state, &normalized, threads.max(1) as usize);
 
-    // Pass 1: greedy/beam at t=0.0 with temperature fallback disabled to block bleed hallucinations.
-    let segments = run_whisper_pass(
-        state,
-        &normalized,
+    let mut pass = WhisperPass {
         threads,
         sampling,
         language,
         isolated,
-        0.0,
+        temperature_inc: 0.0,
         cancel,
-    )?;
+    };
+    let segments = run_whisper_pass(state, &normalized, &pass)?;
     let mut chunk_lines = lines::build(&segments);
 
-    // Guarded Pass 2: retry with temperature_inc(0.2) only on genuinely voiced chunks.
     if chunk_lines.is_empty()
         && !cancel.load(Ordering::Relaxed)
         && should_retry_with_temp(
@@ -508,20 +475,11 @@ fn transcribe_slice(
             &segments,
         )
     {
-        let retry_segments = run_whisper_pass(
-            state,
-            &normalized,
-            threads,
-            sampling,
-            language,
-            isolated,
-            0.2,
-            cancel,
-        )?;
+        pass.temperature_inc = 0.2;
+        let retry_segments = run_whisper_pass(state, &normalized, &pass)?;
         chunk_lines = lines::build(&retry_segments);
     }
 
-    // Snap line-initial words against this slice's local envelope while timestamps are slice-local.
     preprocess::snap_words(&mut chunk_lines, &local_env, isolated);
     Ok(chunk_lines)
 }
@@ -538,7 +496,6 @@ fn recognize(
         return Err("cancelled".into());
     }
     if loaded.as_ref().is_none_or(|(model, _)| *model != job.model) {
-        // the old one is let go before the new one takes its memory
         *loaded = None;
         *loaded_at = None;
         *loaded = Some((job.model, load(job.model)?));
@@ -725,10 +682,8 @@ fn recognize(
                             slice_vad,
                             cancel,
                         )?;
-                        let win_start_ms =
-                            (start_44k as u64 * 1000) / u64::from(VOCAL_SAMPLE_RATE);
-                        let trim_offset_ms =
-                            (trim_start as u64 * 1000) / u64::from(SAMPLE_RATE);
+                        let win_start_ms = (start_44k as u64 * 1000) / u64::from(VOCAL_SAMPLE_RATE);
+                        let trim_offset_ms = (trim_start as u64 * 1000) / u64::from(SAMPLE_RATE);
                         let (overlap_start_ms, overlap_end_ms) = trimmed_overlap_bounds(
                             win_start_ms,
                             trim_offset_ms,
@@ -750,7 +705,6 @@ fn recognize(
                     }
                     Ok(all_lines)
                 })();
-                // Always drop `rx` before leaving `thread::scope` so a blocked `tx.send` unblocks.
                 drop(rx);
                 consumer_result
             });
@@ -766,21 +720,15 @@ mod tests {
 
     #[test]
     fn language_tie_breaker_uses_cyrillic_hint_only_within_margin() {
-        // Close uk/ru split (0.48 vs 0.42 -> diff 0.06 < 0.15, combined 0.90 >= 0.70):
-        // Ukrainian title hint breaks the tie and locks uk.
         let choice = pick_language(&[("ru", 0.48), ("uk", 0.42)], 0.42, 0.48, Some("uk"));
         assert_eq!(choice, LanguageChoice::Locked("uk"));
 
-        // High-confidence English audio overrides a Cyrillic title hint (Ukrainian artist singing
-        // in English).
         let en = pick_language(&[("en", 0.88), ("uk", 0.05)], 0.05, 0.02, Some("uk"));
         assert_eq!(en, LanguageChoice::Locked("en"));
 
-        // Clear Russian audio (0.85 vs 0.05 -> diff 0.80 >= 0.15) ignores uk hint.
         let ru = pick_language(&[("ru", 0.85), ("uk", 0.05)], 0.05, 0.85, Some("uk"));
         assert_eq!(ru, LanguageChoice::Locked("ru"));
 
-        // Bilingual en + uk song (0.55 vs 0.30) keeps per-chunk pair detection.
         let bi = pick_language(&[("en", 0.55), ("uk", 0.30)], 0.30, 0.05, Some("uk"));
         assert_eq!(bi, LanguageChoice::Bilingual("en", "uk"));
     }
@@ -788,8 +736,6 @@ mod tests {
     #[test]
     fn language_resolver_keeps_bilingual_after_mixed_first_chunk() {
         let mut resolver = LanguageResolver::new("auto", Some("uk"));
-        // Chunk 1 is mixed en + uk -> immediately commits to Bilingual("en", "uk") rather than
-        // staying in Detect where a monolingual chunk 2 would permanently lock one language.
         let chunk1_choice = pick_language(&[("en", 0.55), ("uk", 0.30)], 0.30, 0.05, Some("uk"));
         assert_eq!(resolver.apply_choice(chunk1_choice), "en");
         assert_eq!(resolver, LanguageResolver::Bilingual("en", "uk"));
@@ -800,14 +746,11 @@ mod tests {
         let mut track = TrackRms::new();
         track.observe(0.25);
 
-        // Low vocal activity or quiet bleed -> blocked even when Pass 1 returned 0 segments.
         assert!(!should_retry_with_temp(0.10, 0.10, &track, &[]));
         assert!(!should_retry_with_temp(0.50, 0.01, &track, &[]));
 
-        // Genuinely voiced window with 0 segments -> allowed.
         assert!(should_retry_with_temp(0.50, 0.12, &track, &[]));
 
-        // Voiced window where Pass 1 segments had high no_speech_prob (0.75 > 0.40) -> blocked.
         let noisy = [Segment {
             start: 0,
             end: 100,
@@ -823,13 +766,10 @@ mod tests {
         let (start, end) = trimmed_overlap_bounds(10_000, 5_000, 13_000);
         assert_eq!((start, end), (15_000, 15_000));
 
-        // Normal overlap preserved when trim_offset < overlap.
         let (start, end) = trimmed_overlap_bounds(10_000, 500, 13_000);
         assert_eq!((start, end), (10_500, 13_000));
     }
 
-    /// Finds `WHISPER_TEST_SONG` on SoundCloud and recognizes it. The base model must be in
-    /// `RESONANCE_DATA_DIR`.
     #[tokio::test]
     #[ignore = "network and a model"]
     async fn recognizes_a_song() {
@@ -865,7 +805,6 @@ mod tests {
             }
             assert!(!lines.is_empty());
 
-            // a dropped job stops, and the next one does not wait for it
             let dropped = tokio::time::timeout(Duration::from_millis(500), run(job(samples)));
             assert!(dropped.await.is_err());
             let started = std::time::Instant::now();

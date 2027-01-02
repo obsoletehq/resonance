@@ -1,5 +1,3 @@
-//! Port of `ArtistPage.tsx` with `useArtist.ts`.
-
 use std::{
     sync::{Arc, LazyLock},
     time::{Duration, Instant},
@@ -49,10 +47,8 @@ use crate::{
 const STALE: Duration = Duration::from_secs(10 * 60);
 const SHOWN_TRACKS: usize = 5;
 const ROW: f32 = 64.;
-/// The name pill appears once the name has scrolled away.
 const PILL_AFTER: f32 = 240.;
 
-/// How many artist pages stay in memory.
 const CACHED_ARTISTS: usize = 24;
 
 type Cache = crate::util::blur::Lru<String, (Instant, Arc<ArtistDetails>)>;
@@ -63,7 +59,6 @@ fn year(release: &Release) -> u32 {
     release.year.unwrap_or(0)
 }
 
-/// The first release of the newest year; releases without a year are skipped.
 fn newest(releases: &[Release]) -> Option<&Release> {
     releases.iter().fold(None, |best, release| {
         if year(release) > best.map_or(0, year) {
@@ -74,7 +69,6 @@ fn newest(releases: &[Release]) -> Option<&Release> {
     })
 }
 
-/// An album wins a tie with a single of the same year.
 fn latest_release(data: &ArtistDetails) -> Option<&Release> {
     let album = newest(&data.albums);
     match newest(&data.singles) {
@@ -83,7 +77,6 @@ fn latest_release(data: &ArtistDetails) -> Option<&Release> {
     }
 }
 
-/// "3.7M monthly audience", else the subscriber count.
 fn audience(data: &ArtistDetails) -> Option<SharedString> {
     if let Some(monthly) = &data.monthly_listeners {
         let number: String = monthly
@@ -108,7 +101,6 @@ fn audience(data: &ArtistDetails) -> Option<SharedString> {
     )
 }
 
-/// The other artists of a song on `artist`'s page.
 fn featured(track: &Track, id: &str, name: &str) -> Vec<TrackArtist> {
     let page = name.trim().to_lowercase();
     track
@@ -130,7 +122,6 @@ pub struct ArtistPage {
     load: Option<Task<()>>,
     scroll: ScrollHandle,
     show_all: bool,
-    /// The data arrived after the skeleton: fade it in.
     faded: bool,
     profile: Entity<ArtistProfileModal>,
     playback: (Option<SharedString>, PlayerStatus),
@@ -220,7 +211,6 @@ impl ArtistPage {
             .map(|cover| cover::sized(&cover.url, 1920).into())
     }
 
-    /// The popular songs, with the artist's picture where a song has no cover.
     fn queue(data: &ArtistDetails) -> Vec<Track> {
         data.tracks
             .iter()
@@ -259,7 +249,10 @@ impl ArtistPage {
 
     fn toggle_play(&self, cx: &mut Context<Self>) {
         let context = self.context();
-        let active = Player::global(cx).read(cx).state().is_context_active(&context);
+        let active = Player::global(cx)
+            .read(cx)
+            .state()
+            .is_context_active(&context);
         if active {
             Player::global(cx).update(cx, |player, cx| player.toggle_play_pause(cx));
         } else {

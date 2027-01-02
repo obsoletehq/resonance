@@ -26,7 +26,6 @@ use crate::{
 
 const POPOVER_WIDTH: f32 = 320.;
 const LIST_MAX_HEIGHT: f32 = 336.;
-/// Above the settings dialog.
 const POPOVER_PRIORITY: usize = 8000;
 const RESULT_LIMIT: usize = 40;
 const PREVIEW_CONCURRENCY: usize = 3;
@@ -253,7 +252,8 @@ impl FontPicker {
     }
 
     fn select_installed(&mut self, family: String, cx: &mut Context<Self>) {
-        let result = FontPrefs::global(cx).update(cx, |prefs, cx| prefs.activate_installed(&family, cx));
+        let result =
+            FontPrefs::global(cx).update(cx, |prefs, cx| prefs.activate_installed(&family, cx));
         match result {
             Ok(()) => self.close(cx),
             Err(error) => {
@@ -423,7 +423,9 @@ impl FontPicker {
                                 remove_picker
                                     .update(cx, |this, cx| this.uninstall(fam_remove.clone(), cx));
                             })
-                            .child(crate::icons::svg("icons/mingcute/delete2-line.svg").size(px(13.))),
+                            .child(
+                                crate::icons::svg("icons/mingcute/delete2-line.svg").size(px(13.)),
+                            ),
                     )
                     .into_any_element(),
             );
@@ -431,12 +433,7 @@ impl FontPicker {
         rows
     }
 
-    fn google_rows(
-        &self,
-        picker: &Entity<Self>,
-        has_installed: bool,
-        cx: &App,
-    ) -> Vec<AnyElement> {
+    fn google_rows(&self, picker: &Entity<Self>, has_installed: bool, cx: &App) -> Vec<AnyElement> {
         let colors = cx.colors().clone();
         let prefs = FontPrefs::global(cx).read(cx);
         let mut rows = Vec::new();
@@ -485,8 +482,7 @@ impl FontPicker {
                                 .text_color(colors.text_primary)
                                 .hover(|s| s.bg(colors.fill_hover))
                                 .on_click(move |_, _, cx| {
-                                    retry_picker
-                                        .update(cx, |this, cx| this.load_catalog(true, cx));
+                                    retry_picker.update(cx, |this, cx| this.load_catalog(true, cx));
                                 })
                                 .child(t("settings.font.retry")),
                         )
@@ -573,12 +569,7 @@ impl FontPicker {
         rows
     }
 
-    fn popover(
-        &self,
-        anchor: Point<Pixels>,
-        picker: Entity<Self>,
-        cx: &App,
-    ) -> impl IntoElement {
+    fn popover(&self, anchor: Point<Pixels>, picker: Entity<Self>, cx: &App) -> impl IntoElement {
         let colors = cx.colors().clone();
         let installed_rows = self.installed_rows(&picker, cx);
         let google_rows = self.google_rows(&picker, !installed_rows.is_empty(), cx);
@@ -620,7 +611,10 @@ impl FontPicker {
                     .flex()
                     .flex_col()
                     .gap(px(1.))
-                    .child(Self::section_label(t("settings.font.section_installed"), cx))
+                    .child(Self::section_label(
+                        t("settings.font.section_installed"),
+                        cx,
+                    ))
                     .children(installed_rows)
             }))
             .children((!google_rows.is_empty()).then(|| {

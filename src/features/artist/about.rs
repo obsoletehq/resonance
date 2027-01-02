@@ -1,5 +1,3 @@
-//! `ArtistAboutText.tsx`: two lines of the biography under the name.
-
 use std::sync::LazyLock;
 
 use gpui::{
@@ -31,7 +29,6 @@ static SMUSHED: LazyLock<Vec<(Option<Regex>, &str)>> = LazyLock::new(|| {
     .collect()
 });
 
-/// The biography without its markup.
 pub fn strip_markdown(text: &str) -> String {
     let mut out = text.to_owned();
     for (pattern, with) in SMUSHED.iter() {
@@ -63,7 +60,6 @@ pub fn about_text(
                 .text_size(text::BODY)
                 .line_height(relative(1.5))
                 .text_color(colors.text_secondary)
-                // as `white-space: normal` shows it
                 .child(
                     strip_markdown(description)
                         .split_whitespace()

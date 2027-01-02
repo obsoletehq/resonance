@@ -1,5 +1,3 @@
-//! `ExplicitBadge.tsx`: the grey "E" tile.
-
 use gpui::{
     App, Bounds, IntoElement, ParentElement as _, RenderOnce, Styled as _, Window, canvas, div,
     fill, point, px, size,
@@ -7,7 +5,6 @@ use gpui::{
 
 use crate::theme::ActiveTheme as _;
 
-/// The E in a 10×10 box: left, top, width, height.
 const GLYPH: [(f32, f32, f32, f32); 4] = [
     (2.2, 1., 1.6, 8.),
     (3.8, 1., 4., 1.4),
@@ -25,7 +22,6 @@ impl ExplicitBadge {
         Self::default()
     }
 
-    /// The 15px variant.
     pub fn md(mut self) -> Self {
         self.medium = true;
         self

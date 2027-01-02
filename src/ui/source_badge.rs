@@ -1,6 +1,3 @@
-//! Marks library items that come from YouTube Music (`features/library/ui/SourceBadge.tsx`) and
-//! tracks that come from SoundCloud (`shared/ui/SourceBadge.tsx`).
-
 use gpui::{App, IntoElement, RenderOnce, Window, px};
 
 use crate::ui::IconBadge;
@@ -23,7 +20,6 @@ impl SourceBadge {
         }
     }
 
-    /// The 15px variant.
     pub fn md(mut self) -> Self {
         self.medium = true;
         self

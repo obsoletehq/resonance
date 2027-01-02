@@ -1,6 +1,3 @@
-//! `app/routes.tsx` and `KeepAlivePage.tsx`: the page of the current route. Home and library
-//! stay alive (and keep their scroll); every other page is built anew when its route changes.
-
 use std::time::Duration;
 
 use gpui::{
@@ -25,7 +22,6 @@ use crate::{
 
 const ENTER: Duration = Duration::from_millis(200);
 
-/// Whether two routes are the same page (the preview is only a placeholder).
 fn same_page(a: &Route, b: &Route) -> bool {
     match (a, b) {
         (Route::Collection { kind: a, id: x, .. }, Route::Collection { kind: b, id: y, .. }) => {
@@ -35,7 +31,6 @@ fn same_page(a: &Route, b: &Route) -> bool {
     }
 }
 
-/// The page entity of the current route.
 pub struct Outlet {
     route: Route,
     page: AnyView,

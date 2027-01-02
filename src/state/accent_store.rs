@@ -1,5 +1,3 @@
-//! Port of `settings/store/accentStore.ts` and `settings/lib/accentTone.ts`.
-
 use gpui::rgb;
 
 use super::{Notify, field, stored_map};
@@ -19,7 +17,6 @@ const DEEP_LIGHTNESS: f64 = 0.62;
 const BRIGHT_LIGHTNESS: f64 = 0.76;
 const LIGHT_MIN_CHROMA: f64 = 0.16;
 
-/// `#rrggbb`, any case.
 pub fn is_hex_color(value: &str) -> bool {
     value.len() == 7
         && value.starts_with('#')
@@ -38,7 +35,6 @@ fn is_accent(value: &str) -> bool {
     value == MONO_ACCENT || is_hex_color(value)
 }
 
-/// `0xrrggbb` of the three colors an accent turns into.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tones {
     pub fill: u32,
@@ -79,7 +75,6 @@ pub fn mix_color(from: u32, to: u32, t: f32) -> u32 {
     (mix(16) << 16) | (mix(8) << 8) | mix(0)
 }
 
-/// Blends two accent tone triples in linear RGB space.
 pub fn blend_tones(from: Tones, to: Tones, t: f32) -> Tones {
     Tones {
         fill: mix_color(from.fill, to.fill, t),
@@ -88,7 +83,6 @@ pub fn blend_tones(from: Tones, to: Tones, t: f32) -> Tones {
     }
 }
 
-/// The theme colors with the chosen accent in the brand slots.
 pub fn accented(colors: Colors, accent: &str, is_dark: bool) -> Colors {
     let tones = accent_tones(accent, is_dark);
     colors.with_accent(
@@ -117,7 +111,6 @@ fn from_linear(channel: f64) -> u32 {
     (v * 255.).round() as u32
 }
 
-/// Chroma and hue (radians) in OKLCH.
 fn oklch(value: u32) -> (f64, f64) {
     let r = to_linear((value >> 16) & 255);
     let g = to_linear((value >> 8) & 255);
@@ -143,7 +136,6 @@ fn oklch_to_linear(lightness: f64, chroma: f64, hue: f64) -> [f64; 3] {
     ]
 }
 
-/// The accent darkened for the light theme, and the ink that reads on it.
 fn deep_tone(value: u32) -> (u32, u32) {
     let (c, hue) = oklch(value);
     let degrees = (hue.to_degrees() + 360.) % 360.;
@@ -166,7 +158,6 @@ fn deep_tone(value: u32) -> (u32, u32) {
     )
 }
 
-/// The accent color picked in settings.
 pub struct Accent {
     accent: String,
 }
@@ -188,7 +179,6 @@ impl Accent {
             .map_or_else(Self::default, |accent| Self { accent })
     }
 
-    /// `"mono"` or `#rrggbb`.
     pub fn accent(&self) -> &str {
         &self.accent
     }
@@ -258,7 +248,6 @@ mod tests {
         assert_eq!(blend_tones(a, b, 0.), a);
         assert_eq!(blend_tones(a, b, 1.), b);
         let mid = blend_tones(a, b, 0.5);
-        // Linear midpoint between 0 and 255 is brighter in sRGB (~188) than naive sRGB (~128).
         assert_ne!(mid.fill, 0x808080);
         assert!((mid.fill & 0xff) > 170);
     }

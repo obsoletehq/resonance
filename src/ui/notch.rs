@@ -1,5 +1,3 @@
-//! `Notch.tsx`: a tab hanging from the top edge of the window.
-
 use gpui::{
     AnyElement, App, Bounds, Hsla, IntoElement, ParentElement, PathBuilder, Pixels, RenderOnce,
     Styled as _, Window, canvas, div, point, px,
@@ -12,7 +10,6 @@ const H: f32 = 30.;
 const B: f32 = 15.;
 const PAD_BOTTOM: f32 = 4.;
 
-/// Which window edge the notch is flush with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotchAlign {
     Start,
@@ -22,10 +19,8 @@ pub enum NotchAlign {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum NotchTone {
-    /// The window canvas color.
     #[default]
     Canvas,
-    /// Translucent black over artwork.
     Glass,
 }
 
@@ -37,7 +32,6 @@ pub struct Notch {
 }
 
 impl Notch {
-    /// Round the outer bottom corner of the edge button by 10px yourself.
     pub fn new(align: NotchAlign) -> Self {
         Self {
             align,

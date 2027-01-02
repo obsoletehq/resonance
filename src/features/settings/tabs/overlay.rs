@@ -1,5 +1,3 @@
-//! `OverlayTab.tsx`: the miniplayer overlay's switches, position and shortcut.
-
 mod mascot;
 mod recorder;
 
@@ -16,7 +14,6 @@ use crate::{
     ui::{SegmentedControl, ToggleSwitch},
 };
 
-/// The overlay settings.
 pub struct OverlayTab {
     recorder: Entity<ShortcutRecorder>,
     mascot: Option<Entity<Mascot>>,
@@ -38,7 +35,6 @@ impl OverlayTab {
         this
     }
 
-    /// The mascot is there once the easter egg was found.
     fn unlock(&mut self, cx: &mut Context<Self>) {
         let unlocked = OverlaySettings::global(cx)
             .read(cx)
@@ -50,7 +46,6 @@ impl OverlayTab {
     }
 }
 
-/// A switch writing one flag of the stored settings.
 fn flag(id: &'static str, checked: bool, change: fn(&mut OverlayValues, bool)) -> ToggleSwitch {
     ToggleSwitch::new(id, checked).on_change(move |on, _, cx| {
         OverlaySettings::global(cx).update(cx, |settings, cx| {

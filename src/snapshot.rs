@@ -1,5 +1,3 @@
-//! Test helper: draws a view without a window and saves a PNG.
-
 use std::{
     path::PathBuf,
     sync::Arc,
@@ -9,8 +7,8 @@ use std::{
 use gpui::{
     AnyWindowHandle, App, AppContext as _, Context, Entity, HeadlessAppContext, IntoElement,
     Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _,
-    PlatformInput, Render, ScrollDelta, ScrollEvent, Styled as _, Window, WindowAppearance,
-    div, point, px, size,
+    PlatformInput, Render, ScrollDelta, ScrollEvent, Styled as _, Window, WindowAppearance, div,
+    point, px, size,
 };
 
 use crate::{
@@ -19,7 +17,6 @@ use crate::{
     theme::{ActiveTheme as _, Theme, ThemeMode},
 };
 
-/// The view under test on the app's canvas, with its fonts and colors.
 struct Canvas<V>(Entity<V>);
 
 impl<V: Render> Render for Canvas<V> {
@@ -40,7 +37,6 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    /// Starts the whole app state in a temporary data directory and opens `build`'s view.
     pub fn open<V: Render + 'static>(
         width: f32,
         height: f32,
@@ -61,7 +57,6 @@ impl Snapshot {
             cx.set_global(Theme::resolve(mode, WindowAppearance::Dark));
             Router::init(cx);
             state::init(cx);
-            // the accent store resolves the theme again from storage
             cx.set_global(Theme::resolve(mode, WindowAppearance::Dark));
             crate::ui::init_text_input(cx);
             crate::ui::init_toasts(cx);
@@ -78,7 +73,6 @@ impl Snapshot {
         Self { cx, window }
     }
 
-    /// Lets tasks, requests and animations run for `time` of real time.
     pub fn settle(&mut self, time: Duration) {
         let end = Instant::now() + time;
         while Instant::now() < end {
@@ -141,9 +135,10 @@ impl Snapshot {
         self.click_with(x, y, MouseButton::Left, 1);
     }
 
-    /// Presses at the first point, moves through the others and lets go at the last.
     pub fn drag(&mut self, points: &[(f32, f32)]) {
-        let Some(&(x, y)) = points.first() else { return };
+        let Some(&(x, y)) = points.first() else {
+            return;
+        };
         self.hover(x, y);
         self.send(PlatformInput::MouseDown(MouseDownEvent {
             button: MouseButton::Left,
@@ -178,7 +173,6 @@ impl Snapshot {
         }));
     }
 
-    /// A key such as `escape` or `cmd-a`.
     pub fn key(&mut self, key: &str) {
         let key = Keystroke::parse(String::leak(key.to_owned())).expect("a valid key");
         self.update(|window, cx| {
@@ -190,11 +184,14 @@ impl Snapshot {
 
     pub fn type_text(&mut self, text: &str) {
         for letter in text.chars() {
-            self.key(&if letter == ' ' { "space".to_owned() } else { letter.to_string() });
+            self.key(&if letter == ' ' {
+                "space".to_owned()
+            } else {
+                letter.to_string()
+            });
         }
     }
 
-    /// Draws and writes `$RESONANCE_SNAPSHOTS/<name>.png` (`target/snapshots` by default).
     pub fn save(&mut self, name: &str) -> PathBuf {
         self.draw();
         let image = match self.cx.capture_screenshot(self.window) {
@@ -227,18 +224,24 @@ fn snapshot_ui_samples() {
                 .gap(px(16.))
                 .p(px(24.))
                 .child(Button::new("play").child("Play Музыка"))
-                .child(CoverImage::new("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg").size(px(96.)).radius(px(12.)))
+                .child(
+                    CoverImage::new("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg")
+                        .size(px(96.))
+                        .radius(px(12.)),
+                )
                 .child(Spinner::new())
         }
     }
-    for (mode, name) in [(ThemeMode::Dark, "samples-dark"), (ThemeMode::Light, "samples-light")] {
+    for (mode, name) in [
+        (ThemeMode::Dark, "samples-dark"),
+        (ThemeMode::Light, "samples-light"),
+    ] {
         let mut shot = Snapshot::open(480., 160., mode, |_, cx| cx.new(|_| Samples));
         shot.settle(Duration::from_secs(3));
         println!("{}", shot.save(name).display());
     }
 }
 
-/// Real glyphs without the platform object, which only the main thread may create.
 #[cfg(target_os = "macos")]
 fn text_system() -> Arc<dyn gpui::PlatformTextSystem> {
     Arc::new(gpui_platform_apple::AppleTextSystem::new())

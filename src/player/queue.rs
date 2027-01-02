@@ -1,6 +1,3 @@
-//! The queue half of `engine/playerEngine.ts`, free of audio and network so it can be tested.
-//! Methods change [`PlayerState`] and tell the caller what to load or fetch next.
-
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
@@ -24,40 +21,29 @@ use crate::models::Track;
 
 pub const MAX_CONSECUTIVE_AUTO_SKIPS: u32 = 3;
 
-/// What playing the next track takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Advance {
-    /// Load the current track.
     Load,
-    /// The station ran dry: fetch more, then advance again.
     FetchMore,
-    /// The queue is over.
     Stop,
 }
 
-/// Why a track could not be played.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FailureKind {
     Unavailable,
-    /// SoundCloud has only a DRM protected stream of it.
     Protected,
-    /// YouTube refuses every stream: the connection, not the track.
     Refused,
-    /// No network: skipping would not help.
     Offline,
 }
 
-/// The i18n texts of a playback failure and whether to go on with the next track.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Failure {
     pub title_key: &'static str,
     pub description_key: Option<&'static str>,
-    /// "Title — Artists" of the failed track.
     pub description: Option<String>,
     pub skip: bool,
 }
 
-/// A similar-tracks request and the situation it was made in.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Extension {
     pub seed: String,
@@ -66,14 +52,11 @@ pub struct Extension {
     context: Option<SharedString>,
 }
 
-/// The state plus what the engine remembers about where the queue came from.
 #[derive(Default)]
 pub struct Core {
     pub state: PlayerState,
     /// Counts track changes; stale answers compare it.
     pub session: u64,
-    /// The queue in the order the user gave it; shared with the playlist source and the saved
-    /// upcoming order instead of being copied for each of them.
     master: Arc<Vec<Track>>,
     original_upcoming: Arc<Vec<Track>>,
     source: Option<PlaylistSource>,
@@ -95,8 +78,6 @@ fn restore_order(upcoming: Vec<Track>, reference: &[Track]) -> Vec<Track> {
     sorted
 }
 
-/// The queue without tracks that are not playable yet. A picked one starts the next that is
-/// (wrapping round); `None` when none is.
 pub fn without_unavailable(
     queue: Vec<Track>,
     track: Track,
@@ -144,7 +125,6 @@ impl Core {
         is_radio_context(self.state.context.as_deref())
     }
 
-    /// Makes `queue[index]` the loading track.
     fn select(&mut self, index: usize) {
         let duration = self.state.queue.get(index).map_or(0, |t| t.duration_ms);
         self.state.current_index = Some(index);
@@ -155,7 +135,6 @@ impl Core {
         self.state.error = None;
     }
 
-    /// `playTrack`: returns false when nothing in the request can be played.
     pub fn play_track(
         &mut self,
         track: Track,
@@ -233,7 +212,6 @@ impl Core {
         true
     }
 
-    /// `playShuffled`: the whole list in random order, starting at `start` or anywhere.
     pub fn play_shuffled(
         &mut self,
         tracks: Vec<Track>,
@@ -282,7 +260,6 @@ impl Core {
         true
     }
 
-    /// Replaces the queue with an endless stream (`startRadioStation`, `startWave`).
     pub fn start_station(&mut self, queue: Vec<Track>, context: String) {
         self.session += 1;
         self.state.context = Some(context.into());
@@ -301,7 +278,6 @@ impl Core {
         self.select(0);
     }
 
-    /// Jumps to a track of the current queue, keeping its order.
     pub fn play_index(&mut self, index: usize) -> bool {
         if self.state.queue.get(index).is_none_or(|t| t.unavailable) {
             return false;
@@ -346,7 +322,6 @@ impl Core {
         }
     }
 
-    /// Ends playback; the queue stays.
     pub fn stop(&mut self) {
         self.state.status = PlayerStatus::Idle;
         self.state.position_ms = 0;
@@ -356,7 +331,6 @@ impl Core {
         self.state.fullscreen = false;
     }
 
-    /// Past three seconds the track restarts (`false`); before that the previous one is selected.
     pub fn skip_previous(&mut self, position_ms: u64) -> bool {
         if self.state.queue.is_empty() || position_ms > 3000 {
             return false;
@@ -471,7 +445,6 @@ impl Core {
         true
     }
 
-    /// Tops up a lazily shuffled playlist when few tracks are left.
     fn refill_shuffle_window(&mut self) {
         let (Some(source), Some(current)) = (self.source.as_mut(), self.state.current_index) else {
             return;
@@ -487,7 +460,6 @@ impl Core {
         }
     }
 
-    /// More of the playing playlist has loaded.
     pub fn sync_playlist_tracks(&mut self, context: &str, tracks: &[Track]) {
         let Some(source) = self.source.as_mut().filter(|s| s.context == context) else {
             return;
@@ -518,7 +490,6 @@ impl Core {
         self.state.queue.push(track);
     }
 
-    /// Queues after the current track; returns false when there is no queue to put it in.
     pub fn play_next(&mut self, track: Track) -> bool {
         if track.unavailable {
             return true;
@@ -583,7 +554,6 @@ impl Core {
         insert_after(Arc::make_mut(&mut self.original_upcoming), after.as_ref());
     }
 
-    /// The playing track is not removable.
     pub fn remove_from_queue(&mut self, index: usize) -> Option<Track> {
         if index >= self.state.queue.len() || Some(index) == self.state.current_index {
             return None;
@@ -659,7 +629,6 @@ impl Core {
         self.source = None;
     }
 
-    /// Stops and empties everything that belongs to the listening session.
     pub fn reset_playback(&mut self) {
         self.session += 1;
         self.stop();
@@ -671,7 +640,6 @@ impl Core {
         self.forget_origin();
     }
 
-    /// Removes hidden tracks still ahead in a radio or daily mix; true when the current one is hidden.
     pub fn drop_hidden(&mut self, hidden: impl Fn(&Track) -> bool) -> bool {
         let context = self.state.context.as_deref();
         if !is_radio_context(context) && !is_daily_mix_context(context) {
@@ -709,7 +677,6 @@ impl Core {
         }
     }
 
-    /// The request to make now, `None` when the queue should not grow.
     pub fn extension(&self) -> Option<Extension> {
         let seed = self.state.current_track()?;
         if seed.is_local() || (!self.radio() && !self.continues_with_similar()) {
@@ -723,14 +690,12 @@ impl Core {
         })
     }
 
-    /// Appends the answer without repeats; returns how many tracks were added.
     pub fn apply_extension(
         &mut self,
         request: &Extension,
         tracks: Vec<Track>,
         hidden: impl Fn(&Track) -> bool,
     ) -> usize {
-        // radio stays valid while the same station plays, anything else only for the exact track
         let stale = if self.radio() {
             self.state.context != request.context
         } else {
@@ -750,14 +715,12 @@ impl Core {
         self.state.queue.len() - before
     }
 
-    /// Playback is really running: the error run is over.
     pub fn playing(&mut self) {
         self.state.status = PlayerStatus::Playing;
         self.state.error = None;
         self.consecutive_skips = 0;
     }
 
-    /// `handlePlaybackError`: stop or skip. The caller advances when `skip` is set.
     pub fn fail(&mut self, kind: FailureKind) -> Option<Failure> {
         let track = self.state.current_track()?;
         let title = match track.artists_line() {

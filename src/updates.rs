@@ -18,18 +18,11 @@ use tokio::io::AsyncWriteExt as _;
 
 use crate::util::sha256::Sha256;
 
-/// The release this build came from: the workflow stamps a release with its version, so an
-/// installed copy compares itself with the one after it. A build from the source tree has only
-/// the package version.
-pub const VERSION: &str = match option_env!("RESONANCE_VERSION") {
-    Some(version) => version,
-    None => env!("CARGO_PKG_VERSION"),
-};
+pub const VERSION: &str = env!("RESONANCE_VERSION");
 const REPOSITORY: &str = "obsoletehq/resonance";
 const TAG_PREFIX: &str = "resonance-v";
 const LEGACY_TAG_PREFIX: &str = "liner-v";
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(20);
-/// The longest silence in the middle of a download.
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_SIZE: u64 = 512 * 1024 * 1024;
 const MAX_CHECKSUMS_SIZE: usize = 1024 * 1024;
@@ -50,7 +43,7 @@ fn allowed_host(url: &Url) -> bool {
 
 static HTTP: LazyLock<Client> = LazyLock::new(|| {
     Client::builder()
-        .user_agent(concat!("resonance-gpui/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("resonance-gpui/", env!("RESONANCE_VERSION")))
         .https_only(true)
         .connect_timeout(Duration::from_secs(8))
         .read_timeout(READ_TIMEOUT)
@@ -82,7 +75,6 @@ pub enum UpdateError {
 }
 
 impl UpdateError {
-    /// The i18n key of the text shown to the listener.
     pub fn message_key(&self) -> &'static str {
         match self {
             Self::Network(_) => "updater.error_network",
@@ -112,7 +104,6 @@ struct Asset {
     size: u64,
 }
 
-/// A newer release with a file for this system.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Update {
     pub version: String,
@@ -134,7 +125,9 @@ impl Update {
         Self {
             version: version.to_owned(),
             notes: None,
-            url: format!("https://github.com/{REPOSITORY}/releases/download/{TAG_PREFIX}{version}/{file}"),
+            url: format!(
+                "https://github.com/{REPOSITORY}/releases/download/{TAG_PREFIX}{version}/{file}"
+            ),
             checksum_url: format!(
                 "https://github.com/{REPOSITORY}/releases/download/{TAG_PREFIX}{version}/{CHECKSUMS_ASSET}"
             ),
@@ -144,12 +137,10 @@ impl Update {
     }
 }
 
-/// The page of a release.
 pub fn release_url(version: &str) -> String {
     format!("https://github.com/{REPOSITORY}/releases/tag/{TAG_PREFIX}{version}")
 }
 
-/// What the release workflow calls the file of this system; `None` where it builds nothing.
 fn file_name(version: &str) -> Option<String> {
     if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
         Some(windows_file_name(version))
@@ -177,7 +168,6 @@ fn release_version(tag: &str) -> Option<Version> {
     Version::parse(rest).ok()
 }
 
-/// The newest release above `current` for this system.
 fn newest(
     releases: Vec<Release>,
     current: &Version,
@@ -224,7 +214,6 @@ fn newest(
         .map(|(_, update)| update)
 }
 
-/// Asks GitHub for a newer version.
 pub async fn check() -> Result<Option<Update>, UpdateError> {
     if file_name(VERSION).is_none() {
         return Err(UpdateError::Unsupported);
@@ -365,7 +354,6 @@ fn write_download(target: &Path, bytes: &[u8]) -> Result<PathBuf, UpdateError> {
     Ok(target.to_path_buf())
 }
 
-/// Returns the cached download for `update` if a complete file is already on disk.
 pub fn downloaded_path(update: &Update, executable: &Path) -> Option<PathBuf> {
     let path = download_path(executable, update);
     let meta = fs::metadata(&path).ok()?;
@@ -386,18 +374,20 @@ pub(crate) fn seed_download(update: &Update, executable: &Path, bytes: &[u8]) ->
     write_download(&target, bytes).expect("seed test download")
 }
 
-/// Where the downloaded file waits. Windows and Linux rename it over the running file, so it
-/// goes beside it keyed by version (avoiding `EXDEV` across filesystems on Linux); macOS unpacks
-/// from the data folder instead of writing into an app bundle.
 fn download_path(executable: &Path, update: &Update) -> PathBuf {
     #[cfg(target_os = "macos")]
     {
         let _ = executable;
-        crate::storage::data_dir().join("updates").join(&update.file)
+        crate::storage::data_dir()
+            .join("updates")
+            .join(&update.file)
     }
     #[cfg(not(target_os = "macos"))]
     {
-        beside(&running_file(executable), &format!("{}.new", update.version))
+        beside(
+            &running_file(executable),
+            &format!("{}.new", update.version),
+        )
     }
 }
 
@@ -438,7 +428,6 @@ fn make_executable(_: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// `resonance.exe` → `resonance.exe.<suffix>`, in the same folder so that a rename is enough.
 fn beside(executable: &Path, suffix: &str) -> PathBuf {
     let mut name = OsString::from(executable);
     name.push(".");
@@ -446,7 +435,6 @@ fn beside(executable: &Path, suffix: &str) -> PathBuf {
     name.into()
 }
 
-/// Puts a downloaded update in place of the running app.
 pub fn install(downloaded: &Path, executable: &Path) -> Result<(), UpdateError> {
     // checked first: a missing update must not move the working app
     fs::metadata(downloaded).map_err(UpdateError::Install)?;
@@ -553,7 +541,6 @@ pub fn leave_terminal() -> bool {
     }
 }
 
-/// The `.app` bundle the running executable belongs to.
 #[cfg(target_os = "macos")]
 fn app_bundle(executable: &Path) -> Result<PathBuf, UpdateError> {
     executable
@@ -600,7 +587,6 @@ fn relaunch_command(pid: u32, target: &Path) -> std::process::Command {
     command
 }
 
-/// Spawns a detached helper that waits for this process to exit and launches `target`.
 #[cfg(target_os = "macos")]
 pub fn relaunch(target: &Path) -> Result<(), UpdateError> {
     relaunch_command(std::process::id(), target)
@@ -609,7 +595,6 @@ pub fn relaunch(target: &Path) -> Result<(), UpdateError> {
         .map_err(UpdateError::Install)
 }
 
-/// Unpacks the app out of the disk image the release ships, then swaps it in.
 #[cfg(target_os = "macos")]
 fn install_app(downloaded: &Path, executable: &Path) -> Result<(), UpdateError> {
     let bundle = app_bundle(executable)?;
@@ -617,7 +602,6 @@ fn install_app(downloaded: &Path, executable: &Path) -> Result<(), UpdateError> 
         .join("updates")
         .join("Resonance.app");
     if let Err(error) = unpack_image(downloaded, &staged) {
-        // drop corrupt or unmountable images so retries re-download cleanly
         let _ = remove(downloaded);
         return Err(error);
     }
@@ -641,7 +625,6 @@ fn ditto_copy(from: &Path, to: &Path) -> io::Result<()> {
     }
 }
 
-/// Mounts the image read only, copies the app inside it into the data folder and unmounts it.
 #[cfg(target_os = "macos")]
 fn unpack_image(image: &Path, staged: &Path) -> Result<(), UpdateError> {
     use std::process::Command;
@@ -679,14 +662,12 @@ fn unpack_image(image: &Path, staged: &Path) -> Result<(), UpdateError> {
     unpacked.map_err(UpdateError::Install)
 }
 
-/// Puts `new` where `current` is, keeping the old one until the copy of the new one lands.
 #[cfg(target_os = "macos")]
 fn replace_bundle(new: &Path, current: &Path) -> Result<(), UpdateError> {
     let previous = beside(current, "old");
     remove_all(&previous).map_err(UpdateError::Install)?;
     fs::rename(current, &previous).map_err(UpdateError::Install)?;
     match ditto_copy(new, current) {
-        // the old app stays until the next start, in case the new one does not come up
         Ok(()) => Ok(()),
         Err(error) => {
             let _ = remove_all(current);
@@ -706,7 +687,6 @@ fn remove_all(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Deletes a file; a missing one is fine.
 pub fn remove(path: &Path) -> io::Result<()> {
     match fs::remove_file(path) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
@@ -714,7 +694,6 @@ pub fn remove(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Parses the version from a cached updater filename (`Resonance_<ver>_*` or `Liner_<ver>_*`).
 fn cached_file_version(name: &str) -> Option<Version> {
     let rest = name
         .strip_prefix("Resonance_")
@@ -723,8 +702,6 @@ fn cached_file_version(name: &str) -> Option<Version> {
     Version::parse(version).ok()
 }
 
-/// Removes stale cached updates (`<= current`), partial `.part` files, and the macOS staging dir
-/// without touching unrelated files or cached downloads for newer versions.
 fn cleanup_updates_dir(dir: &Path, current: &Version) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
@@ -747,8 +724,6 @@ fn cleanup_updates_dir(dir: &Path, current: &Version) {
     }
 }
 
-/// Removes stale Windows `<exe>.<ver>.new` (`<= current`), legacy `<exe>.new`, and `.part` files
-/// beside `executable`, leaving newer cached updates and unrelated files intact.
 fn cleanup_windows_downloads(executable: &Path, current: &Version) {
     let (Some(parent), Some(exe_name)) = (
         executable.parent(),
@@ -782,15 +757,13 @@ fn cleanup_windows_downloads(executable: &Path, current: &Version) {
     }
 }
 
-/// Deletes the version that the last update replaced, plus stale cached downloads.
 pub fn remove_previous() {
     let Ok(executable) = std::env::current_exe() else {
         return;
     };
     #[cfg(target_os = "macos")]
-    let removed = app_bundle(&executable).and_then(|bundle| {
-        remove_all(&beside(&bundle, "old")).map_err(UpdateError::Install)
-    });
+    let removed = app_bundle(&executable)
+        .and_then(|bundle| remove_all(&beside(&bundle, "old")).map_err(UpdateError::Install));
     #[cfg(not(target_os = "macos"))]
     let removed = remove(&beside(&running_file(&executable), "old")).map_err(UpdateError::Install);
     if let Err(error) = removed {

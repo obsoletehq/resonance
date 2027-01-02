@@ -1,5 +1,3 @@
-//! `ShareModal.tsx`, with the link, its preview card and QR code.
-
 use gpui::{
     AnyElement, App, ClipboardItem, Context, Entity, FontWeight, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _,
@@ -19,7 +17,6 @@ use crate::{
     util::cover,
 };
 
-/// The share dialog: shows while `Modals.open` is `Share`.
 pub struct ShareModal {
     search: Entity<TextInput>,
     item: Option<SharedItem>,
@@ -28,7 +25,6 @@ pub struct ShareModal {
 }
 
 impl ShareModal {
-    /// A closed dialog.
     pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = PersonList::search_input(cx);
         let subscriptions = [
@@ -38,7 +34,6 @@ impl ShareModal {
                     _ => None,
                 };
                 this.open = item.is_some();
-                // the last item stays while closed, as in the original
                 if let Some(item) = item
                     && this.item.as_ref() != Some(&item)
                 {
@@ -78,7 +73,6 @@ impl ShareModal {
     }
 }
 
-/// Puts the link on the clipboard and says so.
 fn copy_link(url: String, cx: &mut App) {
     cx.write_to_clipboard(ClipboardItem::new_string(url));
     show_toast(
@@ -229,7 +223,6 @@ fn link_block(url: String, cx: &App) -> AnyElement {
                         .child(t("player.room.copy_link")),
                 ),
         )
-        // dark modules on white, so phones can read it in both themes
         .child(
             div()
                 .p(px(10.))

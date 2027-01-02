@@ -1,5 +1,3 @@
-//! `SettingsSidebar.tsx`, `SettingsNavItem.tsx` and `SettingsUserFooter.tsx`.
-
 use gpui::{
     App, ClickEvent, Div, ElementId, Entity, FontWeight, ScrollHandle, SharedString, SpringConfig,
     Stateful, Window, div, prelude::*, px, rgb,
@@ -22,7 +20,6 @@ use crate::{
 const DOCS_URL: &str = "https://github.com/obsoletehq/resonance/blob/main/README.md";
 const SUPPORT_URL: &str = "https://github.com/obsoletehq/resonance/issues";
 
-/// What the sidebar draws and reports.
 pub struct Sidebar {
     pub search: Entity<TextInput>,
     pub query: String,
@@ -31,7 +28,6 @@ pub struct Sidebar {
 }
 
 impl Sidebar {
-    /// The 240px column; `select` runs when a tab is clicked.
     pub fn element(
         self,
         select: impl Fn(TabId, &mut Window, &mut App) + Clone + 'static,
@@ -214,7 +210,6 @@ fn nav_item(
         .child(div().relative().min_w_0().truncate().child(label))
 }
 
-/// The signed-in YouTube account, or the app's own name without one.
 fn footer(cx: &App) -> Div {
     let colors = cx.colors();
     let account = match &YoutubeAuth::global(cx).read(cx).status {

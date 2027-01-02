@@ -1,5 +1,3 @@
-//! Port of `MenuSelect.tsx`: a filled trigger whose options open as a dropdown menu.
-
 use std::{f32::consts::PI, rc::Rc};
 
 use gpui::{
@@ -15,7 +13,6 @@ use crate::theme::{self, ActiveTheme};
 
 type ChangeHandler<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 
-/// A compact select built on [`DropdownMenu`]. `Styled` methods restyle the trigger.
 #[derive(IntoElement)]
 pub struct MenuSelect<T: Clone + PartialEq + 'static> {
     id: ElementId,
@@ -29,7 +26,6 @@ pub struct MenuSelect<T: Clone + PartialEq + 'static> {
 }
 
 impl<T: Clone + PartialEq + 'static> MenuSelect<T> {
-    /// A select showing `value`, opening below and aligned to its end.
     pub fn new(id: impl Into<ElementId>, value: T) -> Self {
         Self {
             id: id.into(),
@@ -43,31 +39,26 @@ impl<T: Clone + PartialEq + 'static> MenuSelect<T> {
         }
     }
 
-    /// The choices.
     pub fn options(mut self, options: impl IntoIterator<Item = SelectOption<T>>) -> Self {
         self.options = options.into_iter().collect();
         self
     }
 
-    /// Runs when an option is picked.
     pub fn on_change(mut self, handler: impl Fn(&T, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(handler));
         self
     }
 
-    /// Above or below.
     pub fn side(mut self, side: MenuSide) -> Self {
         self.side = side;
         self
     }
 
-    /// Start or end edge.
     pub fn align(mut self, align: MenuAlign) -> Self {
         self.align = align;
         self
     }
 
-    /// Dims the trigger and ignores the pointer.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self

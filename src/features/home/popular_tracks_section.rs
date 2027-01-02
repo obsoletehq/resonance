@@ -1,5 +1,3 @@
-//! Port of `PopularTracksSection.tsx`: a titled shelf of track and album cards.
-
 use std::time::Duration;
 
 use gpui::{
@@ -19,7 +17,6 @@ use crate::{
     ui::{CoverImage, ExplicitBadge, ScrollableRow, ToastOptions, ToastVariant, show_toast},
 };
 
-/// What one card of a shelf stands for.
 #[derive(Clone)]
 pub enum Item {
     Track(Track),
@@ -34,7 +31,6 @@ fn credits(artists: &[TrackArtist]) -> String {
         .join(", ")
 }
 
-/// The square picture and the two lines under it, without behavior.
 pub(super) fn card_frame(
     picture: impl IntoElement,
     title: SharedString,
@@ -70,7 +66,6 @@ pub(super) fn card_frame(
 }
 
 impl HomePage {
-    /// Plays one track the way a click on its card does.
     pub(super) fn play_card_track(track: Track, cx: &mut App) {
         let context = SharedString::from(format!("{} Radio", track.title));
         let cover = SharedString::from(track.cover_url().to_owned());
@@ -79,7 +74,6 @@ impl HomePage {
         });
     }
 
-    /// A single click plays after a moment; a double click does what the settings say instead.
     fn click_track(&mut self, track: Track, clicks: usize, cx: &mut Context<Self>) {
         self.pending_play = None;
         if clicks >= 2 {
@@ -198,7 +192,6 @@ impl HomePage {
             .into_any_element()
     }
 
-    /// Nothing for an empty list, so that one missing shelf leaves no gap.
     pub(super) fn shelf(
         &self,
         section: &'static str,

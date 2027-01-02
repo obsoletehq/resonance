@@ -63,7 +63,6 @@ pub fn fonts_root() -> PathBuf {
     storage::data_dir().join("fonts")
 }
 
-/// Deterministic, traversal-safe directory name for a font family.
 pub fn font_dir_name(family: &str) -> String {
     let mut slug = String::new();
     let mut last_dash = false;
@@ -325,7 +324,6 @@ impl FontPrefs {
         cx.changed();
     }
 
-    /// Ensures `family` is registered in `cx.text_system()` before selecting it.
     pub fn activate_installed(&mut self, family: &str, cx: &mut Context<Self>) -> Result<()> {
         let entry = self
             .installed
@@ -500,7 +498,9 @@ mod tests {
 
             store.select_default(cx);
             assert_eq!(store.active(), None);
-            store.activate_installed("Test Sans", cx).expect("activates");
+            store
+                .activate_installed("Test Sans", cx)
+                .expect("activates");
             assert_eq!(store.active(), Some("Test Sans"));
         });
 
@@ -533,9 +533,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn apply_theme_propagates_all_font_slots_and_reverts_on_default(
-        cx: &mut gpui::TestAppContext,
-    ) {
+    fn apply_theme_propagates_all_font_slots_and_reverts_on_default(cx: &mut gpui::TestAppContext) {
         super::super::test_data_dir();
         let fonts = cx.update(|cx| {
             cx.set_global(Theme::resolve(ThemeMode::Dark, WindowAppearance::Dark));

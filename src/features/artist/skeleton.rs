@@ -1,5 +1,3 @@
-//! `ArtistPageSkeleton.tsx`.
-
 use gpui::{
     App, IntoElement, ParentElement as _, RenderOnce, Styled as _, Window, div, linear_color_stop,
     linear_gradient, px, relative,
@@ -59,7 +57,6 @@ fn hero(cx: &App) -> impl IntoElement {
         .w_full()
         .overflow_hidden()
         .child(Skeleton::new().absolute().inset_0())
-        // the fade of `mask-image`
         .child(
             div()
                 .absolute()

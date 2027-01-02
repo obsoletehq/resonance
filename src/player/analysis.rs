@@ -1,5 +1,3 @@
-//! A track as plain samples, for speech recognition.
-
 use std::{
     f32::consts::PI,
     path::PathBuf,
@@ -27,10 +25,8 @@ use crate::{
 pub const SAMPLE_RATE: u32 = 16_000;
 /// MDX-Net expects 44.1 kHz stereo input.
 pub const VOCAL_SAMPLE_RATE: u32 = 44_100;
-/// Longer tracks are mixes; only their beginning is read.
 pub const LONGEST_SECONDS: usize = 600;
 
-/// The file of a track that is on this computer. Called on the UI thread.
 pub fn file_of(track: &Track) -> Option<PathBuf> {
     if track.is_local() {
         hooks::local_file(&track.id)
@@ -39,7 +35,6 @@ pub fn file_of(track: &Track) -> Option<PathBuf> {
     }
 }
 
-/// Stops the decoder when the future that waits for it is dropped.
 struct CancelOnDrop(Arc<AtomicBool>);
 
 impl Drop for CancelOnDrop {
@@ -77,7 +72,6 @@ pub async fn stereo_samples(track: Track, file: Option<PathBuf>) -> Result<Vec<[
     decoded.map_err(|error| Error::Unplayable(error.to_string()))?
 }
 
-/// Resamples a mono buffer between two sample rates through the windowed sinc filter.
 pub fn resample_mono(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
     if from == to || samples.is_empty() {
         return samples.to_vec();
@@ -90,7 +84,6 @@ pub fn resample_mono(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
     out
 }
 
-/// The stream without the cache of played tracks behind it.
 async fn stream(track_id: &str) -> Result<Input> {
     Ok(match sources::resolve(track_id).await? {
         Audio::Youtube(stream) => Input::Http(Arc::new(HttpSource::start_youtube(
@@ -132,7 +125,6 @@ fn decode(input: Input, cancel: Arc<AtomicBool>) -> Result<Vec<f32>> {
         if !decoder.next(&mut frames).map_err(failed)? {
             break;
         }
-        // the rate is certain once a packet is decoded
         emphasized.clear();
         emphasis
             .get_or_insert_with(|| CenterEmphasis::new(decoder.sample_rate))
@@ -183,12 +175,7 @@ fn decode_stereo(input: Input, cancel: Arc<AtomicBool>) -> Result<Vec<[f32; 2]>>
             right_out.clear();
             left.push(frames.iter().map(|[l, _]| *l), &mut left_out);
             right.push(frames.iter().map(|[_, r]| *r), &mut right_out);
-            out.extend(
-                left_out
-                    .iter()
-                    .zip(right_out.iter())
-                    .map(|(&l, &r)| [l, r]),
-            );
+            out.extend(left_out.iter().zip(right_out.iter()).map(|(&l, &r)| [l, r]));
         }
     }
     if let Some(error) = input.error() {
@@ -199,19 +186,13 @@ fn decode_stereo(input: Input, cancel: Arc<AtomicBool>) -> Result<Vec<[f32; 2]>>
         right_out.clear();
         left.finish(&mut left_out);
         right.finish(&mut right_out);
-        out.extend(
-            left_out
-                .iter()
-                .zip(right_out.iter())
-                .map(|(&l, &r)| [l, r]),
-        );
+        out.extend(left_out.iter().zip(right_out.iter()).map(|(&l, &r)| [l, r]));
     }
     out.truncate(longest);
     out.shrink_to_fit();
     Ok(out)
 }
 
-/// Zero crossings of the filter on each side.
 const LOBES: f64 = 12.;
 
 /// Fast-path vocal emphasis before 16 kHz resampling: 120 Hz high-pass to strip kick/sub-bass
@@ -289,16 +270,11 @@ impl CenterEmphasis {
     }
 }
 
-/// Converts to [`SAMPLE_RATE`] through a windowed sinc, so that cymbals do not fold into speech.
 struct Resampler {
-    /// Input samples per output sample.
     step: f64,
-    /// How many input samples the filter reaches to each side.
     reach: usize,
-    /// Relative to the input rate.
     cutoff: f64,
     held: Vec<f32>,
-    /// The position of the next output sample in `held`.
     at: f64,
 }
 
@@ -311,7 +287,6 @@ impl Resampler {
             step,
             reach,
             cutoff,
-            // silence before the first sample
             held: vec![0.; reach],
             at: reach as f64,
         }
@@ -328,7 +303,6 @@ impl Resampler {
         self.at -= done as f64;
     }
 
-    /// Gives out what still waits for input after it.
     fn finish(&mut self, out: &mut Vec<f32>) {
         let silence = std::iter::repeat_n(0., self.reach + 1);
         self.push(silence, out);
@@ -424,7 +398,6 @@ mod tests {
             (tail.iter().map(|x| x * x).sum::<f32>() / tail.len() as f32).sqrt()
         };
         assert!(rms(&out_center) > 0.65);
-        // Wide mix has mid_rms = 0.2/sqrt(2) ~= 0.141, attenuated below raw mid
         assert!(rms(&out_wide) < 0.11);
     }
 }

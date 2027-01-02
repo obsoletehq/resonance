@@ -12,7 +12,6 @@ use crate::{
 };
 
 impl PlaylistPage {
-    /// Has the likes of the shown service read.
     pub(super) fn ensure_likes(&self, cx: &mut Context<Self>) {
         if self.is_likes() {
             let service = Services::global(cx).read(cx).current(cx);
@@ -20,7 +19,6 @@ impl PlaylistPage {
         }
     }
 
-    /// What stands in for an empty list of an account: a spinner, or why it could not be read.
     pub(super) fn likes_notice(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
         if !self.is_likes() {
             return None;

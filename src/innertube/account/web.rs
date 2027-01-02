@@ -1,6 +1,3 @@
-//! The account of [`web_session`]: the same answers through YouTube Music's web client.
-//! Port of the library part of `yt/music_api.rs`.
-
 use std::collections::HashSet;
 
 use serde_json::{Value, json};
@@ -25,7 +22,6 @@ const LIKED: &str = "VLLM";
 const LIKED_FALLBACK: &str = "FEmusic_liked_videos";
 const PLAYLISTS: &str = "FEmusic_liked_playlists";
 
-/// YouTube Music as the signed-in account. Refused cookies are renewed once.
 struct Account;
 
 impl Transport for Account {
@@ -69,14 +65,12 @@ fn menu() -> Value {
     json!({ "deviceOutputType": "BROWSER_UNKNOWN" })
 }
 
-/// Whose `cookies` are; [`Error::SignInRequired`] when nobody's.
 pub(in crate::innertube) async fn who(cookies: &str) -> Result<AccountInfo> {
     let profile = &crate::innertube::profiles::WEB_REMIX;
     let body = post_with_cookies(profile, "account/account_menu", &menu(), "", cookies).await?;
     parse_account(&body).ok_or(Error::SignInRequired)
 }
 
-/// The signed-in account; without a connection, as last seen.
 pub(super) async fn info() -> Result<AccountInfo> {
     let info = match Account.post("account/account_menu", menu()).await {
         Ok(body) => parse_account(&body).ok_or(Error::SignInRequired)?,
@@ -102,12 +96,10 @@ async fn liked_with(
     }
 }
 
-/// One page of liked songs and the token of the next.
 pub(super) async fn liked(continuation: Option<String>) -> Result<(Vec<Track>, Option<String>)> {
     liked_with(&Account, continuation).await
 }
 
-/// The playlist cards of a library page.
 fn cards(body: &Value) -> Vec<Release> {
     let mut found = Vec::new();
     walk_records(body, &mut |record| {
@@ -156,7 +148,6 @@ async fn playlists_with(transport: &impl Transport) -> Result<Vec<Release>> {
         let Some(token) = extract_continuation_token(&body).filter(|_| all.len() > before) else {
             break;
         };
-        // a grid's token is the old style: it goes in the url, not only the body
         let query = format!("&ctoken={token}&continuation={token}");
         let page = transport
             .send(
@@ -166,7 +157,6 @@ async fn playlists_with(transport: &impl Transport) -> Result<Vec<Release>> {
                 &query,
             )
             .await;
-        // the pages so far are the answer
         match page {
             Ok(page) => body = page,
             Err(error) => {
@@ -178,7 +168,6 @@ async fn playlists_with(transport: &impl Transport) -> Result<Vec<Release>> {
     Ok(all)
 }
 
-/// The account's playlists, without the system ones.
 pub(super) async fn playlists() -> Result<Vec<Release>> {
     playlists_with(&Account).await
 }
@@ -212,17 +201,14 @@ async fn full_playlist_with(
         .0)
 }
 
-/// A playlist with all its tracks: only the account may read the further pages of a private one.
 pub(super) async fn playlist(playlist_id: &str) -> Result<CollectionDetails> {
     full_playlist_with(&Account, playlist_id).await
 }
 
-/// One page of a playlist, for checking a mutation without reading the whole list.
 pub(super) async fn playlist_page(playlist_id: &str) -> Result<CollectionDetails> {
     Ok(playlist_pages_with(&Account, playlist_id, 1).await?.0)
 }
 
-/// Up to `max_pages` pages of a playlist, and whether the end was reached.
 pub(super) async fn playlist_pages(
     playlist_id: &str,
     max_pages: usize,

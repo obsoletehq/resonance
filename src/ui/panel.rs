@@ -1,5 +1,3 @@
-//! Port of `Panel.tsx`: the two surfaces everything sits on, and the track list panel.
-
 use gpui::{
     AnyElement, App, IntoElement, Refineable, RenderOnce, StyleRefinement, Window, div, prelude::*,
     px,
@@ -7,7 +5,6 @@ use gpui::{
 
 use crate::theme::{ActiveTheme, radius};
 
-/// A glass container (dialogs, popovers) or a quiet filled block inside one.
 #[derive(IntoElement)]
 pub struct Panel {
     glass: bool,
@@ -16,7 +13,6 @@ pub struct Panel {
 }
 
 impl Panel {
-    /// `variant="glass"`.
     pub fn glass() -> Self {
         Self {
             glass: true,
@@ -25,7 +21,6 @@ impl Panel {
         }
     }
 
-    /// `variant="fill"`, the default of the original.
     pub fn fill() -> Self {
         Self {
             glass: false,
@@ -50,7 +45,6 @@ impl RenderOnce for Panel {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = cx.colors();
         let mut panel = if self.glass {
-            // no backdrop blur: the glass is made nearly opaque
             div()
                 .rounded(radius::PANEL)
                 .bg(colors.surface_glass.opacity(1.).alpha(0.97))
@@ -62,7 +56,6 @@ impl RenderOnce for Panel {
     }
 }
 
-/// The rounded block of track rows under an entity hero.
 #[derive(IntoElement)]
 pub struct ListPanel {
     style: StyleRefinement,
@@ -70,7 +63,6 @@ pub struct ListPanel {
 }
 
 impl ListPanel {
-    /// An empty list panel with the page margins of the original.
     pub fn new() -> Self {
         Self {
             style: StyleRefinement::default(),

@@ -1,5 +1,3 @@
-//! `YoutubeAccountCard.tsx` and `YoutubeAccountSwitcher.tsx`.
-
 use gpui::{
     AnyElement, App, Entity, IntoElement, SharedString, Transformation, div, prelude::*, px,
     radians, svg,
@@ -42,7 +40,6 @@ fn chevron(open: bool, cx: &App) -> impl IntoElement {
         )
 }
 
-/// The chooser between the accounts of one Google sign-in.
 #[derive(IntoElement)]
 struct Switcher {
     session: Entity<YoutubeSession>,
@@ -105,7 +102,6 @@ fn action_pill(
         .into_any_element()
 }
 
-/// Who is signed in, with sign in, sign out and the account chooser.
 pub fn account_card(session: &Entity<YoutubeSession>, cx: &App) -> AnyElement {
     let state = session.read(cx);
     if !state.signed_in() {

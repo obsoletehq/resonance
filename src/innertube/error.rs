@@ -1,5 +1,3 @@
-//! What an InnerTube call can fail with.
-
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
@@ -14,10 +12,8 @@ pub enum Error {
     NotFound,
     #[error("{0}")]
     Unplayable(String),
-    /// YouTube turned the connection away, in a new session too; the track may be fine.
     #[error("YouTube refused every audio stream from this network ({0})")]
     Refused(String),
-    /// SoundCloud offers the track only as a DRM protected stream.
     #[error("SoundCloud offers this track only as a protected stream")]
     Protected,
     #[error("this needs a YouTube account")]
@@ -37,7 +33,6 @@ impl Error {
         }
     }
 
-    /// The i18n key of the text shown to the user.
     pub fn message_key(&self) -> &'static str {
         match self {
             Self::Network(_) => "offline.issue_offline_title",

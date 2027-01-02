@@ -1,9 +1,3 @@
-//! Keyboard shortcuts of the main window: port of `useGlobalShortcuts.ts` and
-//! `shortcutGuards.ts`.
-//!
-//! System-wide shortcuts and media keys (`electron/mediaShortcuts.ts`, `mediaSession`) are not
-//! ported: GPUI has no API for them.
-
 mod key_repeat;
 
 pub use key_repeat::note_key_down;
@@ -39,7 +33,6 @@ enum Command {
     VolumeDown,
 }
 
-/// In the order the original tries them: the first binding that matches wins.
 const COMMANDS: [(Command, &str); 11] = [
     (Command::PlayPause, "playPause"),
     (Command::Next, "nextTrack"),
@@ -59,12 +52,10 @@ struct IgnoredWindows(Vec<WindowId>);
 
 impl Global for IgnoredWindows {}
 
-/// A window with its own keys (the mini player, the overlay): these shortcuts skip it.
 pub fn ignore_window(window: WindowId, cx: &mut App) {
     cx.default_global::<IgnoredWindows>().0.push(window);
 }
 
-/// Starts listening for the shortcuts of `Shortcuts`' main app section, and Escape.
 pub fn init(cx: &mut App) {
     cx.observe_keystrokes(on_keystroke).detach();
 }
@@ -79,7 +70,6 @@ fn command_for<'a>(
         .map(|(command, _)| *command)
 }
 
-/// A dialog is over the page: shortcuts wait.
 fn overlay_open(cx: &App) -> bool {
     let modals = Modals::global(cx).read(cx);
     modals.open.is_some()
@@ -112,7 +102,6 @@ fn on_keystroke(event: &KeystrokeEvent, window: &mut Window, cx: &mut App) {
         }
         return;
     }
-    // a key an action has already answered is not a shortcut
     if typing || event.action.is_some() || overlay_open(cx) {
         return;
     }
@@ -124,7 +113,6 @@ fn on_keystroke(event: &KeystrokeEvent, window: &mut Window, cx: &mut App) {
         return;
     };
     let (step, hold_repeats) = (shortcuts.volume_step(), shortcuts.volume_hold_repeats());
-    // only the arrow keys act again while held
     let arrow = matches!(
         event.keystroke.key.as_str(),
         "up" | "down" | "left" | "right"
@@ -139,7 +127,6 @@ fn on_keystroke(event: &KeystrokeEvent, window: &mut Window, cx: &mut App) {
     run(command, step, cx);
 }
 
-/// Closes what is on top, else goes back from a page that was drilled into.
 fn escape(typing: bool, cx: &mut App) {
     let modals = Modals::global(cx);
     let (search, drawer) = {
@@ -150,7 +137,6 @@ fn escape(typing: bool, cx: &mut App) {
         modals.update(cx, |modals, cx| modals.close_search(cx));
         return;
     }
-    // Escape in a text field belongs to the field
     if typing {
         return;
     }

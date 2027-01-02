@@ -1,6 +1,3 @@
-//! Port of `LyricsNotchControls.tsx` and `LyricsProviderIsland.tsx`. YouTube answers with one
-//! text, so there is no provider switcher: its source is shown.
-
 use gpui::{
     AnyElement, App, Context, ElementId, FocusHandle, FontWeight, Hsla, InteractiveElement,
     IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString,
@@ -23,7 +20,6 @@ use crate::{
 
 const GENIUS: &str = "M0 6.827c0 2.164.79 4.133 2.167 5.51.393.393.786.59 1.18.983h.195c.197 0 .196-.196.196-.196-.393-.787-.588-1.77-.588-2.754 0-2.164.982-4.329 2.36-5.706V1.518c0-.197-.197-.196-.197-.196h-2.95C.789 2.896 0 4.664 0 6.827zm2.559 12.59c2.36 2.164 5.31 3.343 8.851 3.343 7.082 0 12.59-5.702 12.59-12.586 0-3.344-1.378-6.492-3.542-8.656h-.196c0-.197-.196 0-.196 0 .59 1.574.983 3.147.983 4.918 0 7.278-5.902 13.373-13.377 13.373-1.77 0-3.344-.393-4.917-.983-.197 0-.196.199-.196.395zm5.9-11.998c0 .59.395 1.178.788 1.571h.392c3.54 1.18 4.722-.193 4.722-1.767V5.056c0-.196.196-.196.196-.196h.787c.197 0 .196-.196.196-.196-.196-1.18-.784-2.358-1.571-3.342h-2.363c0-.197-.196 0-.196.196v2.95c0 1.574-1.18 2.754-2.754 2.951 0-.197-.196 0-.196 0z";
 
-/// Offsets typed by hand stay within a minute.
 const OFFSET_LIMIT_MS: i64 = 60_000;
 
 fn offset_badge(ms: i64) -> String {
@@ -55,7 +51,6 @@ fn sync_label(lyrics: &crate::models::Lyrics) -> (usize, &'static str) {
     (kind, labels[kind])
 }
 
-/// Three text rows; the lit part shows what the highlight follows.
 fn sync_icon(kind: usize) -> AnyElement {
     let middle = match kind {
         0 => r#"<rect x="1" y="7" width="14" height="2" rx="1" opacity=".4"/>"#,
@@ -99,7 +94,6 @@ fn icon(path: &'static str, side: f32, color: Hsla) -> impl IntoElement {
         .text_color(color)
 }
 
-/// A 26px notch button.
 fn square(id: impl Into<ElementId>) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
@@ -117,12 +111,10 @@ fn divider() -> impl IntoElement {
     div().w(px(1.)).h(px(14.)).mx(px(1.)).bg(white(0.15))
 }
 
-/// The lyrics controls of the fullscreen top notch. Renders nothing without any.
 pub struct LyricsNotchControls {
     open: bool,
     seconds: bool,
     field: FocusHandle,
-    /// The text being typed; the offset itself is shown when `None`.
     typed: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
@@ -149,14 +141,12 @@ impl LyricsNotchControls {
         self.open
     }
 
-    /// Whether there is anything to show.
     pub fn has_controls(cx: &mut App) -> bool {
         let state = LyricsState::global(cx);
         let state = state.read(cx);
         state.lyrics().is_some() || state.track().is_some_and(|t| !t.title.is_empty())
     }
 
-    /// The offset field: digits, sign and point; arrows step, Enter leaves it.
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
         let step = if self.seconds { 100 } else { 50 };
@@ -534,7 +524,6 @@ impl Render for LyricsNotchControls {
                                 FontWeight::MEDIUM
                             })
                             .text_color(color)
-                            // while open, the popover's outside press closes it
                             .when(!self.open, |this| {
                                 this.on_click(cx.listener(|this, _, _, cx| {
                                     this.open = true;
@@ -584,7 +573,6 @@ impl Render for LyricsNotchControls {
     }
 }
 
-/// Opens the dialog with other texts, a file and recognition.
 fn search_button(track: &Track) -> AnyElement {
     let track = track.clone();
     square("lyrics-search")
@@ -597,7 +585,6 @@ fn search_button(track: &Track) -> AnyElement {
         .into_any_element()
 }
 
-/// How far recognition is, a press stops it; without a text, the button that starts it.
 fn recognition_control(track: &Track, missing: bool, cx: &mut App) -> Option<AnyElement> {
     let progress = Recognition::global(cx).read(cx).progress(&track.id);
     if progress.is_none() && !missing {
@@ -634,7 +621,6 @@ fn recognition_control(track: &Track, missing: bool, cx: &mut App) -> Option<Any
             .child(progress.label())
             .into_any_element(),
         None => button
-            // the first time the dialog says what is downloaded
             .on_click(move |_, _, cx| {
                 let ready = {
                     let recognition = Recognition::global(cx).read(cx);
@@ -653,7 +639,6 @@ fn recognition_control(track: &Track, missing: bool, cx: &mut App) -> Option<Any
     })
 }
 
-/// `encodeURIComponent`.
 fn url_encode(text: &str) -> String {
     text.bytes()
         .map(|byte| match byte {

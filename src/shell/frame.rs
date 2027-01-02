@@ -1,5 +1,3 @@
-//! `AppFrame.tsx`: where the sidebar, header, page, player and layers sit, and how they move.
-
 use std::time::{Duration, Instant};
 
 use gpui::{
@@ -39,7 +37,6 @@ struct Slide {
 }
 
 impl Slide {
-    /// The value now; asks for another frame while it moves.
     fn advance(&mut self, open: bool, window: &mut Window) -> f32 {
         if open != self.open {
             self.from = self.value();
@@ -64,7 +61,6 @@ impl Slide {
     }
 }
 
-/// The playback facts the frame's layout depends on.
 #[derive(Clone, Default, PartialEq)]
 struct Playing {
     mini_player: bool,
@@ -91,14 +87,12 @@ fn playing(cx: &gpui::App) -> Playing {
     }
 }
 
-/// The main window's content.
 pub struct AppFrame {
     sidebar: Entity<Sidebar>,
     header: Entity<Header>,
     outlet: Entity<Outlet>,
     layers: Layers,
     artwork_backdrop: Backdrop,
-    /// Takes the focus from text fields, so the shortcuts work again.
     focus: FocusHandle,
     playing: Playing,
     fullscreen: Slide,
@@ -126,7 +120,6 @@ impl AppFrame {
             cx.observe(&artwork, |_, _, cx| cx.notify()),
             cx.observe_in(&modals, window, |this, modals, window, cx| {
                 let search = modals.read(cx).search_open;
-                // the keys come back to the frame when the search field goes away
                 if this.search_was_open && !search {
                     window.focus(&this.focus, cx);
                 }
@@ -135,7 +128,6 @@ impl AppFrame {
             }),
             cx.observe(&router, |_, _, cx| cx.notify()),
             cx.observe(&layers.drawer, |_, _, cx| cx.notify()),
-            // a focused element that left the tree would swallow the shortcuts
             cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx)),
         ]);
 
@@ -156,7 +148,6 @@ impl AppFrame {
         }
     }
 
-    /// The mounted search panel.
     #[cfg(test)]
     pub(crate) fn search_panel(&self) -> gpui::AnyView {
         self.layers.overlays[0].clone()
@@ -188,8 +179,6 @@ impl AppFrame {
     }
 }
 
-/// GPUI keeps hover off after a key press, and files dragged in from outside do not end that: the
-/// drop zone would stay invisible and refuse the drop. A pointer move of our own does.
 fn wake_hover(event: &DragMoveEvent<ExternalPaths>, window: &mut Window, cx: &mut gpui::App) {
     if !window.last_input_was_keyboard() {
         return;
@@ -205,8 +194,6 @@ fn wake_hover(event: &DragMoveEvent<ExternalPaths>, window: &mut Window, cx: &mu
     });
 }
 
-/// The color outside the 14px arc of one corner of the page (GPUI clips children to rects,
-/// not rounded rects). In artwork mode, samples the exact backdrop pixel + scrim behind the corner.
 fn corner(
     right: bool,
     bottom: bool,
@@ -241,11 +228,9 @@ fn corner(
                 bounds.origin + point(px(x), px(y))
             };
             let mut path = PathBuilder::fill();
-            // Half-pixel outward bleed avoids subpixel hairline seams along the page edge.
             path.move_to(at(-0.5, -0.5));
             path.line_to(at(r, -0.5));
             path.line_to(at(r, 0.));
-            // mirrored once, the arc runs the other way
             path.arc_to(
                 point(px(r), px(r)),
                 px(0.),
@@ -270,7 +255,6 @@ fn corner(
 }
 
 impl AppFrame {
-    /// The header, page, drawer and mini player.
     fn main_column(
         &mut self,
         width: Pixels,
@@ -310,7 +294,6 @@ impl AppFrame {
             .overflow_hidden()
             .rounded(layout::PAGE_RADIUS)
             .bg(page_bg)
-            // the queue does not squeeze the page: it keeps its width and is clipped
             .child(
                 div()
                     .absolute()
@@ -326,9 +309,24 @@ impl AppFrame {
                     )
                     .child(div().relative().size_full().child(self.outlet.clone())),
             )
-            .child(corner(false, false, colors.bg_canvas, backdrop_sample.clone()))
-            .child(corner(true, false, colors.bg_canvas, backdrop_sample.clone()))
-            .child(corner(false, true, colors.bg_canvas, backdrop_sample.clone()))
+            .child(corner(
+                false,
+                false,
+                colors.bg_canvas,
+                backdrop_sample.clone(),
+            ))
+            .child(corner(
+                true,
+                false,
+                colors.bg_canvas,
+                backdrop_sample.clone(),
+            ))
+            .child(corner(
+                false,
+                true,
+                colors.bg_canvas,
+                backdrop_sample.clone(),
+            ))
             .child(corner(true, true, colors.bg_canvas, backdrop_sample))
             .when(artwork_active, |page| {
                 page.child(
@@ -366,7 +364,6 @@ impl AppFrame {
                     .flex_1()
                     .min_h_0()
                     .child(page)
-                    // the page is guarded while search is open
                     .when(search_open, |area| {
                         area.child(
                             div()
@@ -377,7 +374,6 @@ impl AppFrame {
                                 .on_mouse_down(MouseButton::Left, close_search),
                         )
                     })
-                    // it places itself at the right edge and closes itself
                     .child(self.layers.drawer.clone()),
             )
             .when(self.playing.mini_player, |column| {
@@ -398,16 +394,11 @@ impl Render for AppFrame {
         let colors = cx.colors().clone();
         let viewport = window.viewport_size();
         let edge_to_edge = window.is_maximized() || window.is_fullscreen();
-        let outer_radius = if edge_to_edge {
-            px(0.)
-        } else {
-            radius::ITEM
-        };
+        let outer_radius = if edge_to_edge { px(0.) } else { radius::ITEM };
         let login = *Router::global(cx).read(cx).current() == Route::Login;
         let is_dark = cx.theme().is_dark;
         let fullscreen = self.playing.fullscreen;
         let artwork_active = !login && has_artwork_background(cx);
-        // Dark scrim is 0.70 (2x darker than fullscreen's 0.40 scrim).
         let scrim = if is_dark {
             theme::black(0.70)
         } else {
@@ -441,8 +432,8 @@ impl Render for AppFrame {
         #[cfg(target_os = "macos")]
         {
             let overlay_top = viewport.height * (1. - slide);
-            let covered = fullscreen
-                || (slide > 0. && overlay_top < layout::MAC_TITLEBAR_CLEARANCE);
+            let covered =
+                fullscreen || (slide > 0. && overlay_top < layout::MAC_TITLEBAR_CLEARANCE);
             let hidden = !login && covered;
             if hidden != self.native_titlebar_hidden {
                 window.set_native_titlebar_visibility(!hidden);
@@ -484,7 +475,6 @@ impl Render for AppFrame {
                 .children(controls.map(|c| div().absolute().top(px(GAP)).right(px(GAP)).child(c)))
                 .children(self.layers.overlays.iter().cloned())
         } else {
-            // window minus both paddings, the sidebar and the gap after it
             let width = viewport.width - px(3. * GAP) - layout::SIDEBAR;
             let strip_top = drag_area("window-top", window, cx)
                 .absolute()
@@ -514,47 +504,43 @@ impl Render for AppFrame {
                 .child(self.main_column(width, artwork_active, backdrop_sample, cx));
             root.when_some(artwork_layer, |root, layer| {
                 root.child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .child(layer)
-                        .child(
-                            div()
-                                .absolute()
-                                .inset_0()
-                                .when(!edge_to_edge, |d| d.rounded(outer_radius))
-                                .bg(scrim),
-                        ),
+                    div().absolute().inset_0().child(layer).child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .when(!edge_to_edge, |d| d.rounded(outer_radius))
+                            .bg(scrim),
+                    ),
                 )
             })
             .child(row)
-                .child(strip_top)
-                .child(strip_logo)
-                .when(slide > 0., |root| {
-                    root.child(
-                        div()
-                            .absolute()
-                            .left_0()
-                            .right_0()
-                            .top(viewport.height * (1. - slide))
-                            .h(viewport.height)
-                            .overflow_hidden()
-                            .when(!edge_to_edge, |d| d.rounded(radius::ITEM))
-                            .bg(theme::black(1.))
-                            .occlude()
-                            .child(self.layers.fullscreen.clone()),
-                    )
-                })
-                .children(self.layers.overlays.iter().cloned())
-                .when(fullscreen && !uses_native_controls(window), |root| {
-                    root.child(
-                        div()
-                            .absolute()
-                            .top(px(GAP))
-                            .right(px(GAP))
-                            .child(window_controls_notch(window, cx)),
-                    )
-                })
+            .child(strip_top)
+            .child(strip_logo)
+            .when(slide > 0., |root| {
+                root.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .top(viewport.height * (1. - slide))
+                        .h(viewport.height)
+                        .overflow_hidden()
+                        .when(!edge_to_edge, |d| d.rounded(radius::ITEM))
+                        .bg(theme::black(1.))
+                        .occlude()
+                        .child(self.layers.fullscreen.clone()),
+                )
+            })
+            .children(self.layers.overlays.iter().cloned())
+            .when(fullscreen && !uses_native_controls(window), |root| {
+                root.child(
+                    div()
+                        .absolute()
+                        .top(px(GAP))
+                        .right(px(GAP))
+                        .child(window_controls_notch(window, cx)),
+                )
+            })
         };
 
         div().size_full().child(root).with_animation(

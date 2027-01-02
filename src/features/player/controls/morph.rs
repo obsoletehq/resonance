@@ -1,5 +1,3 @@
-//! `PlayerMorphIcon`: an icon whose outline flows into the next one on a snappy spring.
-
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
@@ -9,15 +7,12 @@ use gpui::{
 
 use super::morph_paths;
 
-/// Points per sub-path.
 const SAMPLES: usize = 72;
-/// Straight pieces per bezier when flattening.
 const STEPS: usize = 12;
 
 type Point2 = (f32, f32);
 type Polygon = Vec<Point2>;
 
-/// The icons that can turn into one another.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MorphShape {
     Play,
@@ -50,7 +45,6 @@ impl MorphShape {
     }
 }
 
-/// The path data used here: absolute `M L H V C Z`.
 fn flatten(d: &str) -> Polygon {
     let mut tokens = Vec::new();
     let mut number = String::new();
@@ -123,7 +117,6 @@ fn distance(a: Point2, b: Point2) -> f32 {
     (a.0 - b.0).hypot(a.1 - b.1)
 }
 
-/// `SAMPLES` points evenly spaced along the outline, wound the same way for every shape.
 fn resample(outline: &[Point2]) -> Polygon {
     let count = outline.len();
     if count == 0 {
@@ -168,7 +161,6 @@ fn centroid(polygon: &[Point2]) -> Point2 {
     (x / n, y / n)
 }
 
-/// `target` rotated so that its points travel the least from `source`.
 fn align(source: &[Point2], target: &mut Polygon) {
     let cost = |shift: usize| -> f32 {
         source
@@ -186,8 +178,6 @@ fn align(source: &[Point2], target: &mut Polygon) {
     target.rotate_left(best);
 }
 
-/// What each sub-path turns into. A part without a partner splits off the last one (`split`),
-/// or grows out of its own middle.
 fn pair(from: &[Polygon], to: &[Polygon], split: bool) -> Vec<(Polygon, Polygon)> {
     (0..from.len().max(to.len()))
         .map(|i| {

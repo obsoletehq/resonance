@@ -1,5 +1,3 @@
-//! Port of `youtube-auth/store/youtubeSignInStore.ts` and `youtubePreferences.ts`.
-
 use std::{sync::Arc, time::Duration};
 
 use gpui::{App, Context, EventEmitter, SharedString, Task};
@@ -46,13 +44,11 @@ impl Default for YoutubePreferences {
 pub enum YoutubeStatus {
     #[default]
     SignedOut,
-    /// The sign-in window is open.
     Window,
     Pending(DeviceCode),
     SignedIn(Arc<AccountInfo>),
 }
 
-/// Why the sign-in dialog opened.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SignInReason {
     #[default]
@@ -60,26 +56,19 @@ pub enum SignInReason {
     Manual,
 }
 
-/// For the player: retry the track it could not play.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YoutubeAuthEvent {
     Connected(SignInReason),
-    /// The dialog was dismissed during playback.
     Declined,
 }
 
-/// The YouTube account and its sign-in dialog.
 #[derive(Default)]
 pub struct YoutubeAuth {
     pub status: YoutubeStatus,
-    /// The dialog is open.
     pub open: bool,
     pub reason: SignInReason,
-    /// Waiting for a device code.
     pub requesting: bool,
-    /// Signing in with a code instead of the window.
     pub by_code: bool,
-    /// The i18n key of what went wrong.
     pub error: Option<SharedString>,
     preferences: YoutubePreferences,
     declined: bool,
@@ -119,7 +108,6 @@ impl YoutubeAuth {
         matches!(self.status, YoutubeStatus::SignedIn(_))
     }
 
-    /// Reads the account of a stored sign-in, retrying while the network is down.
     pub fn refresh_account(&mut self, cx: &mut Context<Self>) {
         self.task = Some(cx.spawn(async move |this, cx| {
             loop {
@@ -162,7 +150,6 @@ impl YoutubeAuth {
             && !self.is_signed_in()
     }
 
-    /// Opens the dialog; one the listener asked for opens the sign-in window at once.
     pub fn show(&mut self, reason: SignInReason, cx: &mut Context<Self>) {
         let suppressed = reason == SignInReason::Playback && !self.may_prompt();
         if self.open || self.is_signed_in() || suppressed {
@@ -178,7 +165,6 @@ impl YoutubeAuth {
         cx.notify();
     }
 
-    /// Starts the chosen way of signing in again.
     pub fn retry(&mut self, cx: &mut Context<Self>) {
         if self.by_code {
             self.start_sign_in(cx);
@@ -226,7 +212,6 @@ impl YoutubeAuth {
         cx.notify();
     }
 
-    /// Runs the device flow.
     pub fn start_sign_in(&mut self, cx: &mut Context<Self>) {
         self.by_code = true;
         self.requesting = true;
@@ -245,7 +230,6 @@ impl YoutubeAuth {
                     });
                     match io(async move { auth::poll(&code).await }).await {
                         Ok(_) => break,
-                        // a timed-out code is replaced by a fresh one
                         Err(innertube::Error::Unplayable(reason))
                             if reason == auth::CODE_EXPIRED => {}
                         Err(error) => return Err(error),
@@ -268,7 +252,6 @@ impl YoutubeAuth {
         }));
     }
 
-    /// Closes the dialog and cancels the flow.
     pub fn dismiss(&mut self, cx: &mut Context<Self>) {
         self.open = false;
         self.requesting = false;

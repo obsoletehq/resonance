@@ -1,5 +1,3 @@
-//! `openRelease.ts`: a release that holds one track plays; the rest open as a page.
-
 use std::{sync::Arc, time::Duration};
 
 use futures::future::{Either, select};
@@ -13,17 +11,14 @@ use crate::{
     runtime,
 };
 
-/// How long a release of unknown size may delay opening its page.
 const QUICK_LOOK: Duration = Duration::from_millis(350);
 
-/// What a list knows about a release.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ReleaseHint {
     pub release_type: Option<ReleaseType>,
     pub track_count: Option<u32>,
 }
 
-/// `None` when only the page can tell.
 pub fn is_single_release(hint: ReleaseHint) -> Option<bool> {
     if hint.release_type == Some(ReleaseType::Single) || hint.track_count == Some(1) {
         return Some(true);
@@ -34,7 +29,6 @@ pub fn is_single_release(hint: ReleaseHint) -> Option<bool> {
     None
 }
 
-/// Plays `data` from its first track that can play.
 pub fn play_release(id: &str, data: &CollectionDetails, cx: &mut App) {
     let Some(first) = data.tracks.iter().find(|track| !track.unavailable).cloned() else {
         return;
@@ -51,9 +45,9 @@ pub fn play_release(id: &str, data: &CollectionDetails, cx: &mut App) {
     });
 }
 
-/// Opens the album page of `id`, or plays it when it is a one track single.
 pub fn open_release(id: SharedString, preview: Preview, hint: ReleaseHint, cx: &mut App) {
-    let generation = router::Router::global(cx).update(cx, |router, _| router.next_release_generation());
+    let generation =
+        router::Router::global(cx).update(cx, |router, _| router.next_release_generation());
     let route = Route::Collection {
         kind: CollectionKind::Album,
         id: id.clone(),
@@ -73,7 +67,6 @@ pub fn open_release(id: SharedString, preview: Preview, hint: ReleaseHint, cx: &
             match select(lookup, timer).await {
                 Either::Left((answer, _)) => answer.ok().and_then(Result::ok),
                 Either::Right((_, lookup)) => {
-                    // the page that opens now takes the answer from the cache
                     cx.background_executor()
                         .spawn(async move { lookup.await.ok() })
                         .detach();
@@ -82,12 +75,13 @@ pub fn open_release(id: SharedString, preview: Preview, hint: ReleaseHint, cx: &
             }
         };
         cx.update(|cx| {
-            let current = router::Router::global(cx).read(cx).is_latest_release_generation(generation);
+            let current = router::Router::global(cx)
+                .read(cx)
+                .is_latest_release_generation(generation);
             if !current {
                 return;
             }
             match data {
-                // youtube calls many multi-track releases a "Single", so only one real track plays
                 Some(data) if data.tracks.len() == 1 => play_release(&id, &data, cx),
                 _ => router::navigate(route, cx),
             }

@@ -1,7 +1,3 @@
-//! The stand-in for `KawarpWrapper.tsx`: a small frame is composed from three turning, drifting
-//! and warped samples of the blurred cover and stretched over the window. It is composed only
-//! while drawn, so a hidden player costs nothing.
-
 use std::{
     collections::VecDeque,
     sync::Arc,
@@ -24,7 +20,6 @@ const SATURATION: f32 = 1.3;
 const SWITCH: Duration = Duration::from_millis(1_600);
 const FADE_IN: Duration = Duration::from_millis(500);
 
-/// The pixels of a blurred cover, in the BGRA order of `RenderImage`.
 struct Source<'a> {
     bytes: &'a [u8],
     width: usize,
@@ -60,7 +55,6 @@ impl<'a> Source<'a> {
     }
 }
 
-/// One turning and drifting copy of the source.
 struct Layer {
     sin: f32,
     cos: f32,
@@ -72,7 +66,6 @@ struct Layer {
 
 /// The layers at `t` seconds; their trigonometry is the same for every pixel of a frame.
 fn layers(t: f32) -> [Layer; 3] {
-    // (turn per second, zoom, drift, share)
     [
         (0.045_f32, 1.0_f32, 0.0_f32, 0.5_f32),
         (-0.07, 0.72, 0.23, 0.3),
@@ -113,7 +106,6 @@ fn saturate([b, g, r]: [f32; 3]) -> [u8; 4] {
     [push(b), push(g), push(r), 255]
 }
 
-/// One frame, mixing from `previous` while a new cover arrives.
 fn compose(
     source: &Source,
     previous: Option<(&Source, f32)>,
@@ -137,7 +129,6 @@ fn compose(
     Some(frame)
 }
 
-/// Snapshot of the rendered backdrop frame and scrim, for sampling corner masks.
 #[derive(Clone)]
 pub(crate) struct BackdropSample {
     frame: Option<Arc<RenderImage>>,
@@ -147,7 +138,6 @@ pub(crate) struct BackdropSample {
 }
 
 impl BackdropSample {
-    /// Returns the composited backdrop + scrim color at a window coordinate, matching the 2% bleed.
     pub(crate) fn sample_at(&self, at: Point<Pixels>, viewport: Size<Pixels>) -> Hsla {
         let base_rgb = self.base.to_rgb();
         let mut rgb = [base_rgb.r, base_rgb.g, base_rgb.b];
@@ -159,7 +149,6 @@ impl BackdropSample {
             let vh = f32::from(viewport.height).max(1.);
             let u = (f32::from(at.x) / vw + 0.02) / 1.04;
             let v = (f32::from(at.y) / vh + 0.02) / 1.04;
-            // `Source` stores BGRA bytes in 0..255.
             let [b, g, r] = source.sample(u, v);
             let sampled = [r / 255., g / 255., b / 255.];
             for (dst, src) in rgb.iter_mut().zip(sampled) {
@@ -182,8 +171,6 @@ impl BackdropSample {
     }
 }
 
-/// Bakes the currently visible mix of `current` and `previous` into one source image so a
-/// mid-transition song switch meshes smoothly from the exact colors on screen instead of jumping.
 fn blend_sources(current: &Source, previous: &Source, left: f32) -> Arc<RenderImage> {
     let mut pixels = RgbaImage::new(current.width as u32, current.height as u32);
     let max_x = (current.width.saturating_sub(1)).max(1) as f32;
@@ -201,7 +188,6 @@ fn blend_sources(current: &Source, previous: &Source, left: f32) -> Arc<RenderIm
 
 const RETIRED_RING: usize = 4;
 
-/// The animated background shared by the fullscreen player and the artwork palette shell.
 pub(crate) struct Backdrop {
     url: String,
     source: Option<Arc<RenderImage>>,
@@ -236,7 +222,6 @@ impl Backdrop {
         }
     }
 
-    /// Stops the animation and frees the frames; the next `element` starts it again.
     pub(crate) fn stop(&mut self, window: &mut Window) {
         let had_load = self.load.take().is_some();
         self.tick = None;
@@ -376,7 +361,6 @@ impl Backdrop {
         }
     }
 
-    /// The layer filling its parent; asks for the next frame of `V` while animating or fading.
     pub(crate) fn element<V: 'static>(
         &mut self,
         url: &str,
@@ -520,7 +504,6 @@ mod tests {
         let color = sample
             .sample_at(point(px(10.), px(10.)), size(px(100.), px(100.)))
             .to_rgb();
-        // `RenderImage` is BGRA, so R=100, G=200, B=0 scaled by (1 - 0.70) = 0.30.
         assert!((color.r - (100. / 255. * 0.30)).abs() < 0.01);
         assert!((color.g - (200. / 255. * 0.30)).abs() < 0.01);
         assert!(color.b.abs() < 0.01);
@@ -543,7 +526,6 @@ mod tests {
         };
         let mixed = blend_sources(&cur, &prev, 0.25);
         let bytes = mixed.as_bytes(0).unwrap();
-        // 75% cur [0, 0, 200] + 25% prev [200, 100, 0] = [50, 25, 150].
         assert_eq!(&bytes[..4], &[50, 25, 150, 255]);
     }
 }

@@ -1,6 +1,3 @@
-//! Recognition as the views show it: the block of the lyrics dialog, the notch button and the
-//! button of a playlist.
-
 use std::rc::Rc;
 
 use gpui::{
@@ -24,7 +21,6 @@ use crate::{
     ui::Button,
 };
 
-/// Starts recognition with the settings.
 pub(super) fn recognize(track: Track, cx: &mut App) {
     Recognition::global(cx).update(cx, |recognition, cx| {
         let (model, load) = (recognition.prefs().model, recognition.prefs().load);
@@ -32,7 +28,6 @@ pub(super) fn recognize(track: Track, cx: &mut App) {
     });
 }
 
-/// A thin bar; `None` while the share is unknown.
 pub fn progress_bar(percent: Option<u64>, cx: &App) -> gpui::Div {
     let colors = cx.colors();
     div()
@@ -53,7 +48,6 @@ fn size(model: Model) -> String {
     model.megabytes().to_string()
 }
 
-/// The part of the lyrics dialog that recognizes the song.
 pub(super) fn block(track: &Track, cx: &mut App) -> AnyElement {
     let colors = cx.colors().clone();
     let state = LyricsState::global(cx);
@@ -177,7 +171,6 @@ pub(super) fn block(track: &Track, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
-/// Recognizes everything in a list that has no text; while it runs, stops it.
 pub fn batch_button(tracks: Rc<Vec<Track>>, button: Button, cx: &mut App) -> Button {
     let recognition = Recognition::global(cx);
     let recognition = recognition.read(cx);

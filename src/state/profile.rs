@@ -1,17 +1,10 @@
-//! The local profile: `profile/model/profileDraft.ts` rules and the settings of
-//! `profile/api/profileModules.ts`.
-
 use std::path::{Path, PathBuf};
 
 use gpui::App;
 use serde::{Deserialize, Serialize};
 
 use super::{Notify, Services, YoutubeLibrary, field, list, local::write_atomic, stored_map};
-use crate::{
-    innertube::account::AccountInfo,
-    state::services::MusicService,
-    storage,
-};
+use crate::{innertube::account::AccountInfo, state::services::MusicService, storage};
 
 const STORAGE_KEY: &str = "resonance_profile_v1";
 pub const DISPLAY_NAME_MAX: usize = 64;
@@ -43,7 +36,6 @@ pub struct ProfileDraft {
     pub bio: String,
 }
 
-/// Whether a bio fits, for a profile whose name and handle come from a YouTube account.
 pub fn bio_fits(bio: &str) -> bool {
     bio.trim().chars().count() <= BIO_MAX
 }
@@ -70,28 +62,22 @@ pub fn validate_draft(draft: &ProfileDraft) -> Vec<ProfileDraftError> {
     errors
 }
 
-/// Which picture of the profile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProfileImage {
     Avatar,
     Banner,
 }
 
-/// `file://` address of a picture on disk.
 pub fn file_url(path: &Path) -> String {
     crate::util::cover::file_url(path)
 }
 
-/// The signed-in YouTube Music account, when that is the service the app shows. Somebody who
-/// listens on SoundCloud keeps the profile this computer has.
 pub fn account(youtube: &YoutubeLibrary, service: MusicService) -> Option<&AccountInfo> {
     (service == MusicService::Youtube)
         .then(|| youtube.profile())
         .flatten()
 }
 
-/// The person at this computer: the account's own name, handle and picture when one is shown, or
-/// the profile kept here.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Identity {
     pub name: String,
@@ -101,7 +87,6 @@ pub struct Identity {
 }
 
 impl Identity {
-    /// The account's own name, handle and picture; the stored profile when there is no account.
     pub fn resolve(account: Option<&AccountInfo>, profile: &Profile) -> Self {
         match account.filter(|account| !account.name.trim().is_empty()) {
             Some(account) => Self {
@@ -123,7 +108,6 @@ impl Identity {
         }
     }
 
-    /// Whose profile the app shows right now.
     pub fn read(cx: &App) -> Self {
         let profile = Profile::global(cx).read(cx);
         let youtube = YoutubeLibrary::global(cx).read(cx);
@@ -132,7 +116,6 @@ impl Identity {
     }
 }
 
-/// The profile of the person at this computer.
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Profile {
@@ -142,7 +125,6 @@ pub struct Profile {
     pub avatar_path: Option<PathBuf>,
     pub banner_path: Option<PathBuf>,
     pub name_font: Option<String>,
-    /// Two shown columns, then two hidden; empty until the person rearranges.
     pub layout: Vec<Vec<String>>,
     pub pinned_playlist_ids: Vec<String>,
     pub saved_album_ids: Vec<String>,
@@ -194,14 +176,11 @@ impl Profile {
         Ok(())
     }
 
-    /// The bio alone, for a profile whose name and handle belong to a YouTube account.
     pub fn set_bio(&mut self, bio: &str, cx: &mut impl Notify) {
         self.bio = bio.trim().to_owned();
         self.save(cx);
     }
 
-    /// Stores picture bytes in the data directory, or removes the picture with `None`.
-    /// Writes a file: pass already downscaled bytes.
     pub fn set_image(
         &mut self,
         which: ProfileImage,

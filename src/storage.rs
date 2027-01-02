@@ -1,5 +1,3 @@
-//! Key/value json files in the app data directory: the port of `localStorage` plus `debouncedStorage`.
-
 use std::{
     collections::HashMap,
     fs,
@@ -31,10 +29,7 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// A temp sibling path unique within this process so concurrent writes cannot collide.
 pub(crate) fn unique_temp(path: &Path) -> PathBuf {
-    let mut name = path
-        .file_name()
-        .map(ToOwned::to_owned)
-        .unwrap_or_default();
+    let mut name = path.file_name().map(ToOwned::to_owned).unwrap_or_default();
     name.push(format!(
         ".{}.{}.tmp",
         std::process::id(),
@@ -69,7 +64,8 @@ pub fn data_dir() -> PathBuf {
     let base = dirs::data_dir().unwrap_or_else(std::env::temp_dir);
     let current = base.join("resonance-gpui");
     let legacy = base.join(LEGACY_DATA_DIR);
-    if legacy.is_dir() && !current.exists()
+    if legacy.is_dir()
+        && !current.exists()
         && let Err(error) = migrate_legacy_data_dir(&legacy, &current)
     {
         log::warn!("cannot migrate the previous data directory: {error}");
@@ -178,10 +174,8 @@ fn legacy_auth_paths() -> Vec<PathBuf> {
     paths
 }
 
-/// The current session file followed by the paths the Tauri app wrote it to.
 pub fn auth_paths(current: PathBuf) -> Vec<PathBuf> {
     let mut paths = vec![current];
-    // tests must not read the listener's own Tauri session
     if !cfg!(test) {
         paths.extend(legacy_auth_paths());
     }
@@ -206,12 +200,15 @@ fn file(dir: &Path, key: &str) -> PathBuf {
 pub(crate) fn quarantine(path: &Path) {
     let bad = path.with_extension("bad");
     match fs::rename(path, &bad) {
-        Ok(()) => log::warn!("{} is unreadable; kept as {}", path.display(), bad.display()),
+        Ok(()) => log::warn!(
+            "{} is unreadable; kept as {}",
+            path.display(),
+            bad.display()
+        ),
         Err(error) => log::warn!("cannot set aside {}: {error}", path.display()),
     }
 }
 
-/// The stored value, or `None` when missing or unreadable.
 pub fn load<T: DeserializeOwned>(key: &str) -> Option<T> {
     let storage = storage();
     let pending = storage.pending.lock().get(key).cloned();
@@ -259,7 +256,6 @@ pub fn save<T: Serialize>(key: &str, value: &T) {
     }
 }
 
-/// The value of a private file, `None` when missing or unreadable.
 pub fn read_private<T: DeserializeOwned>(path: &Path) -> Option<T> {
     let raw = fs::read_to_string(path).ok()?;
     serde_json::from_str(&raw)
@@ -267,7 +263,6 @@ pub fn read_private<T: DeserializeOwned>(path: &Path) -> Option<T> {
         .ok()
 }
 
-/// Writes a session through a temporary file that only its owner can read (0600 on unix).
 pub fn write_private<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
@@ -291,7 +286,6 @@ pub fn write_private<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()
     written
 }
 
-/// Deletes a private file; a missing one is fine.
 pub fn remove_private(path: &Path) -> std::io::Result<()> {
     match fs::remove_file(path) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
@@ -317,7 +311,6 @@ pub fn remove(key: &str) {
     }
 }
 
-/// Writes everything still waiting. Call on quit.
 pub fn flush() {
     let storage = storage();
     let keys: Vec<_> = storage.pending.lock().keys().cloned().collect();
@@ -396,10 +389,8 @@ mod tests {
 
     #[test]
     fn moves_a_legacy_data_directory_once() {
-        let root = std::env::temp_dir().join(format!(
-            "resonance-storage-test-{}",
-            std::process::id()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("resonance-storage-test-{}", std::process::id()));
         let legacy = root.join("liner-gpui");
         let current = root.join("resonance-gpui");
         let _ = fs::remove_dir_all(&root);
@@ -447,9 +438,11 @@ mod tests {
         let paths = legacy_auth_paths();
         if let Some(home) = std::env::var_os("HOME") {
             let home = PathBuf::from(home);
-            assert!(paths.contains(
-                &home.join("Library/Application Support/Resonance/ytmusic-auth.json")
-            ));
+            assert!(
+                paths.contains(
+                    &home.join("Library/Application Support/Resonance/ytmusic-auth.json")
+                )
+            );
             assert!(paths.contains(&home.join(".resonance/ytmusic-auth.json")));
             assert!(paths.contains(&home.join(".config/Resonance/ytmusic-auth.json")));
         }

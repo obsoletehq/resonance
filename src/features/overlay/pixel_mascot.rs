@@ -1,5 +1,3 @@
-//! Port of `PixelMascot.tsx`: the dancing critter, drawn frame by frame.
-
 use gpui::{Bounds, IntoElement, Rgba, Styled as _, canvas, fill, point, px, rgb, size};
 
 type Frame = [&'static str; 8];
@@ -50,19 +48,15 @@ pub const TURN_STEP_MS: u64 = 90;
 const TURN_STEPS: u64 = 4;
 const BLINK_EVERY_ROUNDS: u64 = 4;
 const IDLE_BLINK_EVERY_TICKS: u64 = 24;
-/// Screen pixels per sprite pixel.
 const PIXEL: f32 = 2.;
 pub const WIDTH: f32 = 14. * PIXEL;
 pub const HEIGHT: f32 = 8. * PIXEL;
 
-/// One drawn pose.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pose {
     frame: &'static Frame,
     mirrored: bool,
-    /// Eyes shut.
     blink: bool,
-    /// Pixels above the resting place.
     pub lift: u8,
 }
 
@@ -75,10 +69,8 @@ fn pose(frame: &'static Frame) -> Pose {
     }
 }
 
-/// The pose `dance_ms` after the dance (or the standing still) began, `turn_ms` after the last hop.
 pub fn pose_at(dancing: bool, dance_ms: u64, turn_ms: Option<u64>) -> Pose {
     if let Some(turn_ms) = turn_ms.filter(|ms| *ms < TURN_STEP_MS * TURN_STEPS) {
-        // side on, back (no eyes), the other side, front; the hop moves in whole steps
         let mut turned = match turn_ms / TURN_STEP_MS {
             0 => pose(&SIDE),
             1 => Pose {
@@ -120,7 +112,6 @@ pub fn pose_at(dancing: bool, dance_ms: u64, turn_ms: Option<u64>) -> Pose {
     }
 }
 
-/// The sprite, `WIDTH` by `HEIGHT`.
 pub fn mascot(pose: Pose) -> impl IntoElement {
     canvas(
         |_, _, _| (),

@@ -1,8 +1,5 @@
-//! `getNerdStats`.
-
 use super::{player::Player, state::PlayerStatus, stream::StreamSource};
 
-/// A snapshot for "stats for nerds"; poll it while the dialog is open.
 #[derive(Clone, Debug, Default)]
 pub struct NerdStats {
     pub track_id: Option<String>,
@@ -23,9 +20,7 @@ pub struct NerdStats {
     pub recovery_attempts: u32,
     pub current_time_sec: f64,
     pub duration_sec: f64,
-    /// As `HTMLMediaElement`: 0 nothing, 4 enough to play.
     pub ready_state: u8,
-    /// As `HTMLMediaElement`: 0 empty, 1 idle, 2 loading.
     pub network_state: u8,
     pub buffered_start_sec: f64,
     pub buffered_end_sec: f64,

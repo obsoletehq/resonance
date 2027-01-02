@@ -166,7 +166,6 @@ fn reads_the_previous_sign_out_preference() {
 #[tokio::test]
 #[ignore = "network"]
 async fn the_tv_page_still_carries_an_oauth_client_live() {
-    // reads the public script only; no sign-in is started
     let client = oauth_client().await.unwrap();
     assert!(client.id.ends_with(".apps.googleusercontent.com"));
     assert!(!client.secret.is_empty());

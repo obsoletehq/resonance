@@ -1,5 +1,3 @@
-//! `AppearanceTab.tsx`.
-
 mod accent_picker;
 mod font_picker;
 mod theme_picker;
@@ -19,7 +17,6 @@ use crate::{
     window_state,
 };
 
-/// Language, theme, accent, font, motion and what the sidebar shows.
 pub struct AppearanceTab {
     accent: Entity<AccentPicker>,
     font: Entity<FontPicker>,
@@ -91,7 +88,6 @@ impl Render for AppearanceTab {
         });
         let popup_morph = MotionPrefs::global(cx).read(cx).popup_morph();
         let artwork_palette = ArtworkPalette::global(cx).read(cx).enabled();
-        // the modal, less its sidebar, card margin, page padding and row padding
         let picker_width =
             px(940.).min(window.viewport_size().width - px(32.)) - px(240. + 8. + 40. + 32.);
 
@@ -118,12 +114,9 @@ impl Render for AppearanceTab {
                     "settings.artwork_palette.description",
                 )
                 .control(
-                    ToggleSwitch::new("artwork-palette", artwork_palette).on_change(
-                        |on, _, cx| {
-                            ArtworkPalette::global(cx)
-                                .update(cx, |prefs, cx| prefs.set_enabled(on, cx))
-                        },
-                    ),
+                    ToggleSwitch::new("artwork-palette", artwork_palette).on_change(|on, _, cx| {
+                        ArtworkPalette::global(cx).update(cx, |prefs, cx| prefs.set_enabled(on, cx))
+                    }),
                 ),
             )
             .row(

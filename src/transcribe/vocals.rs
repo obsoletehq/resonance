@@ -26,7 +26,6 @@ pub struct MdxConfig {
     pub dim_f: usize,
     pub dim_t: usize,
     pub compensate: f32,
-    /// True for Instrumental models: `vocals = mix - compensate * model(mix)`.
     pub invert_stem: bool,
 }
 
@@ -61,7 +60,6 @@ impl MdxConfig {
         self.n_fft / 2
     }
 
-    /// Valid output samples kept per chunk.
     pub const fn step(self) -> usize {
         self.chunk_samples() - 2 * self.trim()
     }
@@ -89,7 +87,6 @@ pub(super) fn environment() -> Result<&'static Environment, String> {
     .map_err(Clone::clone)
 }
 
-/// Converts a pair of original mix and model output stereo samples into a mono vocal sample.
 #[inline]
 fn extract_vocal_mono(mix: [f32; 2], model_out: [f32; 2], config: MdxConfig) -> f32 {
     if config.invert_stem {
@@ -179,9 +176,6 @@ impl Separator {
             if cancel.load(Ordering::Relaxed) {
                 return Err("cancelled".into());
             }
-            // Offset by `-trim` relative to `range_start + chunk_index * step` so valid output
-            // `[trim..chunk_samples - trim]` maps directly onto this chunk's output slice while
-            // pulling real audio context from neighboring samples in `stereo_44k`.
             let origin = (range_start + chunk_index * step) as isize - trim as isize;
             for (i, dst) in chunk_in.iter_mut().enumerate() {
                 let src = origin + i as isize;
@@ -295,16 +289,15 @@ impl Stft {
                     &mut self.spectrum,
                     &mut self.scratch_fwd,
                 );
-                for f in 0..cfg.dim_f {
+                for (f, bin) in self.spectrum.iter().take(cfg.dim_f).enumerate() {
                     let idx = f * cfg.dim_t + t;
-                    out[re_base + idx] = self.spectrum[f].re;
-                    out[im_base + idx] = self.spectrum[f].im;
+                    out[re_base + idx] = bin.re;
+                    out[im_base + idx] = bin.im;
                 }
             }
         }
     }
 
-    /// Reconstructs `chunk_samples` stereo samples from `[4, dim_f, dim_t]`.
     fn inverse(&mut self, spec: &[f32], out: &mut [[f32; 2]]) {
         let cfg = self.config;
         let pad = cfg.pad();
@@ -315,7 +308,7 @@ impl Stft {
         let plane = cfg.dim_f * cfg.dim_t;
         let inv_n = 1.0 / cfg.n_fft as f32;
 
-        for ch in 0..2 {
+        for ch in [0usize, 1] {
             self.ola.fill(0.0);
             self.win_sum.fill(0.0);
             let re_base = (ch * 2) * plane;
@@ -323,9 +316,9 @@ impl Stft {
 
             for t in 0..cfg.dim_t {
                 self.spectrum.fill(Complex32::ZERO);
-                for f in 0..cfg.dim_f {
+                for (f, bin) in self.spectrum.iter_mut().take(cfg.dim_f).enumerate() {
                     let idx = f * cfg.dim_t + t;
-                    self.spectrum[f] = Complex32::new(spec[re_base + idx], spec[im_base + idx]);
+                    *bin = Complex32::new(spec[re_base + idx], spec[im_base + idx]);
                 }
                 // realfft requires purely real DC and Nyquist bins
                 self.spectrum[0].im = 0.0;
@@ -425,8 +418,7 @@ mod tests {
         let path = std::env::var_os("VOCALS_MODEL_PATH")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| crate::transcribe::models::Asset::Vocals.path());
-        let mut sep =
-            Separator::load(&path, 2, MdxConfig::DEFAULT).expect("load vocal separator");
+        let mut sep = Separator::load(&path, 2, MdxConfig::DEFAULT).expect("load vocal separator");
         let clip: Vec<[f32; 2]> = (0..VOCAL_SAMPLE_RATE as usize * 2)
             .map(|i| {
                 let s = (2.0 * PI * 440.0 * i as f32 / VOCAL_SAMPLE_RATE as f32).sin() * 0.5;

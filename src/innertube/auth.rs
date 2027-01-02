@@ -1,7 +1,3 @@
-//! Signing in to YouTube as a TV does (OAuth device flow): the port of `src/shared/youtube/auth`.
-//!
-//! The session lives in `youtube_session.json` of the data directory, readable by its owner only.
-
 use std::{
     path::PathBuf,
     sync::LazyLock,
@@ -9,7 +5,7 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use rand::Rng;
+use rand::RngExt as _;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -31,10 +27,8 @@ const SESSION_FILE: &str = "youtube_session.json";
 const PAGE_ID_KEY: &str = "resonance_youtube_page_id";
 const PREFERENCES_KEY: &str = "resonance_youtube_preferences";
 
-/// The message of [`Error::Unplayable`] when the device code ran out; ask for a new one.
 pub const CODE_EXPIRED: &str = "expired_token";
 
-/// What the user types at `verification_url` to approve the app.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeviceCode {
     pub user_code: String,
@@ -48,7 +42,6 @@ pub struct DeviceCode {
 }
 
 impl DeviceCode {
-    /// The page with the code already filled in (for a button or QR code).
     pub fn activation_url(&self) -> String {
         let code: String =
             url::form_urlencoded::byte_serialize(self.user_code.as_bytes()).collect();
@@ -68,7 +61,6 @@ pub struct Tokens {
     pub scope: Option<String>,
 }
 
-/// `youtubePreferences.ts`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Preferences {
@@ -157,12 +149,10 @@ pub fn tokens() -> Option<Tokens> {
     SESSION.lock().load().tokens.clone()
 }
 
-/// Whether there is an account, from the sign-in window or a device code.
 pub fn is_signed_in() -> bool {
     web_session::is_signed_in() || tokens().is_some()
 }
 
-/// The brand account to act as.
 pub fn page_id() -> Option<String> {
     SESSION.lock().load().page_id.clone()
 }
@@ -197,7 +187,6 @@ fn parse_oauth_client(script: &str) -> Option<OauthClient> {
     })
 }
 
-/// HTTP/1.1 only: the shared client resets the TV page's HTTP/2 stream with `PROTOCOL_ERROR`.
 static TV_PAGES: LazyLock<reqwest::Client> = LazyLock::new(|| {
     reqwest::Client::builder()
         .http1_only()
@@ -218,7 +207,6 @@ async fn fetch_tv_text(url: &str) -> Result<String> {
     Ok(response.text().await?)
 }
 
-/// The OAuth client of YouTube's own TV app, read from its script.
 async fn oauth_client() -> Result<&'static OauthClient> {
     static CLIENT: tokio::sync::OnceCell<OauthClient> = tokio::sync::OnceCell::const_new();
     CLIENT
@@ -265,7 +253,6 @@ fn parse_device_code(status: u16, body: &Value) -> Result<DeviceCode> {
     }
 }
 
-/// Step one of signing in: the code to show the user.
 pub async fn start() -> Result<DeviceCode> {
     let client = oauth_client().await?;
     let random: [u8; 16] = rand::rng().random();
@@ -283,7 +270,6 @@ pub async fn start() -> Result<DeviceCode> {
     parse_device_code(status, &body)
 }
 
-/// A token answer: tokens, or the OAuth error code.
 type TokenAnswer = std::result::Result<Tokens, String>;
 
 fn parse_token_answer(status: u16, body: &Value, previous_refresh: Option<&str>) -> TokenAnswer {
@@ -309,7 +295,6 @@ fn parse_token_answer(status: u16, body: &Value, previous_refresh: Option<&str>)
     })
 }
 
-/// Waits `interval` between requests until the user decides or `deadline` passes.
 async fn poll_until<F>(
     deadline: Instant,
     mut interval: Duration,
@@ -333,8 +318,6 @@ where
     Err(Error::Unplayable(CODE_EXPIRED.into()))
 }
 
-/// Step two: waits for the user to approve `code`, then keeps the session. Drop to cancel.
-/// Refusal is `Unplayable("access_denied")`, a timed-out code `Unplayable(CODE_EXPIRED)`.
 pub async fn poll(code: &DeviceCode) -> Result<Tokens> {
     let client = oauth_client().await?;
     let body = json!({
@@ -368,7 +351,6 @@ fn near_expiry(tokens: &Tokens, now: u64) -> bool {
     tokens.expires_at <= now + REFRESH_MARGIN_MS
 }
 
-/// Stores the outcome of a refresh unless the user signed in or out meanwhile.
 fn apply_refresh(session: &mut Session, generation: u64, answer: TokenAnswer) -> Result<Tokens> {
     if session.generation != generation {
         return session.tokens.clone().ok_or(Error::SignInRequired);
@@ -423,7 +405,6 @@ async fn refresh_shared(force: bool) -> Result<Tokens> {
         .map_err(|error| Error::Network(error.to_string()))?
 }
 
-/// The bearer token for [`TV_ACCOUNT`], refreshed when it is about to expire.
 pub async fn access_token() -> Result<String> {
     let current = tokens().ok_or(Error::SignInRequired)?;
     if !near_expiry(&current, now_ms()) {
@@ -432,7 +413,6 @@ pub async fn access_token() -> Result<String> {
     Ok(refresh_shared(false).await?.access_token)
 }
 
-/// Forgets the session at once, then asks Google to revoke it (best effort).
 pub async fn sign_out() -> Result<()> {
     web_session::sign_out().await;
     let previous = {

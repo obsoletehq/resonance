@@ -1,15 +1,13 @@
-//! `AccountCard.tsx`: picture, name, note and one action.
-
 use gpui::{
     AnyElement, App, FontWeight, IntoElement, ParentElement as _, RenderOnce, SharedString, Styled,
-    Window, div, prelude::FluentBuilder as _, px, };
+    Window, div, prelude::FluentBuilder as _, px,
+};
 
 use crate::{
     theme::{ActiveTheme as _, radius, text},
     ui::pulse,
 };
 
-/// Layout of the pill button on the right (`accountCardActionClassName`).
 pub fn account_card_action<E: Styled>(element: E) -> E {
     element
         .h(px(30.))
@@ -34,7 +32,6 @@ pub struct AccountCard {
 }
 
 impl AccountCard {
-    /// `placeholder_icon` is an asset path, drawn when there is no `media`.
     pub fn new(placeholder_icon: impl Into<SharedString>, title: impl Into<SharedString>) -> Self {
         Self {
             media: None,
@@ -47,7 +44,6 @@ impl AccountCard {
         }
     }
 
-    /// The 40px picture; round images with radius 8 yourself.
     pub fn media(mut self, media: impl IntoElement) -> Self {
         self.media = Some(media.into_any_element());
         self

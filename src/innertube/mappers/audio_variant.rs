@@ -1,5 +1,3 @@
-//! What a greyed out or video row plays (`audioVariant.ts`).
-
 use serde_json::Value;
 
 use crate::{
@@ -17,8 +15,6 @@ fn is_greyed_out(renderer: &Value) -> bool {
     str_of(renderer, "musicItemRendererDisplayPolicy") == Some(GREYED_OUT)
 }
 
-/// A greyed out row without a play endpoint or a menu: a track that is not out yet. A
-/// premium-only row keeps its menu, so it is not taken for one.
 pub fn is_unplayable_row(raw: &Value) -> bool {
     let renderer = renderer_of(raw);
     is_greyed_out(renderer)
@@ -26,7 +22,6 @@ pub fn is_unplayable_row(raw: &Value) -> bool {
         && !renderer.to_string().contains("\"watchEndpoint\"")
 }
 
-/// An unplayable row whose title opens the Premium upsell dialog.
 pub fn is_premium_upsell_row(raw: &Value) -> bool {
     let renderer = renderer_of(raw);
     is_unplayable_row(renderer)
@@ -38,7 +33,6 @@ pub fn is_premium_upsell_row(raw: &Value) -> bool {
 pub fn audio_variant_of(raw: &Value) -> Option<AudioVariant> {
     let renderer = renderer_of(raw);
     if is_greyed_out(renderer) {
-        // greyed out but playable: the album's row is premium-only, the song plays
         return (!is_unplayable_row(renderer)).then_some(AudioVariant::PremiumOnly);
     }
     renderer

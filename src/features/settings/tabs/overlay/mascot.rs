@@ -1,5 +1,3 @@
-//! `PixelMascot.tsx`: the pixel critter on the easter egg's card.
-
 use std::time::{Duration, Instant};
 
 use gpui::{Context, IntoElement, Render, Subscription, Task, Window, div, prelude::*, px, rgb};
@@ -9,7 +7,6 @@ use crate::{
     state::OverlaySettings,
 };
 
-/// Screen pixels per sprite pixel.
 pub const PIXEL: f32 = 3.;
 const COLS: usize = 14;
 const ROWS: usize = 8;
@@ -57,7 +54,6 @@ const SIDE: Frame = [
     "....X.X.X.X...",
 ];
 
-/// A frame as drawn, mirrored, or with its eyes shut.
 #[derive(Clone, Copy)]
 struct Pose {
     frame: Frame,
@@ -85,7 +81,6 @@ const DANCE: [Pose; 6] = [
     },
     pose(REST),
 ];
-/// Side on, its back, the other side, front again.
 const TURN: [Pose; 4] = [
     pose(SIDE),
     Pose {
@@ -120,7 +115,6 @@ fn dance_pose(tick: u128, dancing: bool) -> Pose {
     }
     let step = (tick % DANCE.len() as u128) as usize;
     let round = tick / DANCE.len() as u128;
-    // the sprite at rest is at steps 2 and 5
     if step % 3 == 2 && round % BLINK_EVERY_ROUNDS == BLINK_EVERY_ROUNDS - 1 {
         shut
     } else {
@@ -128,7 +122,6 @@ fn dance_pose(tick: u128, dancing: bool) -> Pose {
     }
 }
 
-/// Dances while music plays and it is switched on; hops and turns round on every switch.
 pub struct Mascot {
     on: bool,
     dancing: bool,
@@ -190,7 +183,6 @@ impl Render for Mascot {
                 self.dancing,
             )
         });
-        // up and back in four steps over the turn
         let progress = turning as f32 / (TURN_STEP_MS as f32 * TURN.len() as f32);
         let hop = if progress < 1. {
             let stepped = (progress * 4.).round() / 4.;

@@ -1,5 +1,3 @@
-//! `PlaylistPage.tsx`: the liked songs or one playlist of the library.
-
 mod edit;
 mod hero;
 mod likes;
@@ -20,34 +18,31 @@ use crate::{
     i18n::t,
     models::Track,
     player::{Player, PlayerStatus},
-    state::{AccountLikes, Library, MusicService, Modals, Profile, SavedTracks, Services, SoundCloudAuth, YoutubeAuth, YoutubeLibrary, liked_songs},
+    state::{
+        AccountLikes, Library, Modals, MusicService, Profile, SavedTracks, Services,
+        SoundCloudAuth, YoutubeAuth, YoutubeLibrary, liked_songs,
+    },
     theme::ActiveTheme as _,
     ui::{OverlayScrollbar, TextInput, TextInputEvent},
 };
 
-/// The id of the liked songs.
 const LIKES: &str = "likes";
 
 /// What the page shows, rebuilt when the library changes.
 struct View {
     title: SharedString,
     description: String,
-    /// The custom cover, else up to four track covers.
     covers: Vec<SharedString>,
     custom_cover: bool,
     tracks: Vec<Track>,
     total_ms: u64,
 }
 
-/// One playlist of the library, or the liked songs.
 pub struct PlaylistPage {
     id: SharedString,
-    /// `None` for a playlist that is gone.
     view: Option<View>,
     sort: TrackSort,
-    /// The tracks in the shown order.
     sorted: Rc<Vec<Track>>,
-    /// Indices into `sorted` the search keeps.
     visible: Vec<usize>,
     query: String,
     search: Entity<TextInput>,
@@ -59,7 +54,6 @@ pub struct PlaylistPage {
     drag: Option<Drag>,
     current: Option<String>,
     playback: (Option<SharedString>, PlayerStatus),
-    /// The playing track is brought into view once.
     reveal_current: bool,
     scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
@@ -110,7 +104,6 @@ impl PlaylistPage {
                     _ => {}
                 },
             ),
-            // ctrl/cmd+f focuses the search
             cx.observe_keystrokes(|this: &mut Self, event, window, cx| {
                 let key = &event.keystroke;
                 if key.key != "f"
@@ -178,13 +171,11 @@ impl PlaylistPage {
         self.id == LIKES
     }
 
-    /// The name of the queue started from this page.
     fn queue_context(&self) -> SharedString {
         format!("playlist:{}", self.id).into()
     }
 
     fn cover_url(&self) -> Option<SharedString> {
-        // the liked songs have artwork of their own, not a track's
         if self.is_likes() {
             return None;
         }
@@ -236,7 +227,6 @@ impl PlaylistPage {
         })
     }
 
-    /// Reads the library again, and hands the new order to a queue playing from here.
     fn refresh(&mut self, cx: &mut Context<Self>) {
         self.ensure_likes(cx);
         self.view = self.load_view(cx);
@@ -309,7 +299,10 @@ impl PlaylistPage {
 
     fn toggle_play(&mut self, cx: &mut Context<Self>) {
         let context = self.queue_context();
-        let active = Player::global(cx).read(cx).state().is_context_active(&context);
+        let active = Player::global(cx)
+            .read(cx)
+            .state()
+            .is_context_active(&context);
         if active {
             Player::global(cx).update(cx, |player, cx| player.toggle_play_pause(cx));
         } else {

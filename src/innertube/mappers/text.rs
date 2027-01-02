@@ -1,5 +1,3 @@
-//! Runs, texts and browse endpoints (`text.ts`).
-
 use serde_json::Value;
 
 use crate::{
@@ -7,7 +5,6 @@ use crate::{
     models::{AlbumRef, TrackArtist},
 };
 
-/// The objects of `value.runs`.
 pub fn runs(value: Option<&Value>) -> Vec<&Value> {
     value.map_or_else(Vec::new, |value| {
         items(value, "runs")
@@ -17,7 +14,6 @@ pub fn runs(value: Option<&Value>) -> Vec<&Value> {
     })
 }
 
-/// `simpleText`, or the runs joined; `None` when blank.
 pub fn get_text(value: Option<&Value>) -> Option<String> {
     let value = value?;
     if let Some(simple) = str_of(value, "simpleText").map(str::trim)
@@ -63,7 +59,6 @@ pub fn is_music_artist(page_type: Option<&str>) -> bool {
     page_type == Some("MUSIC_PAGE_TYPE_ARTIST")
 }
 
-/// The runs linking to a page `accept` takes.
 pub fn runs_to_artists(runs: &[&Value], accept: fn(Option<&str>) -> bool) -> Vec<TrackArtist> {
     runs.iter()
         .filter_map(|run| {
@@ -89,7 +84,6 @@ pub fn runs_to_album(runs: &[&Value]) -> Option<AlbumRef> {
     })
 }
 
-/// A run of exactly four digits.
 pub fn as_year(text: &str) -> Option<u32> {
     (text.len() == 4 && text.bytes().all(|byte| byte.is_ascii_digit()))
         .then(|| text.parse().ok())

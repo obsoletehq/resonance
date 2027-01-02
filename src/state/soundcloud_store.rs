@@ -1,5 +1,3 @@
-//! The SoundCloud account as the interface sees it.
-
 use std::sync::Arc;
 
 use gpui::{App, Context, SharedString, Task};
@@ -11,7 +9,6 @@ use crate::{
     soundcloud::session::{self, Profile, SignInError},
 };
 
-/// The title of a service's sign-in window.
 pub(super) fn window_title(service: Service) -> String {
     t_with("sign_in_window.title", &[("service", service.name())]).to_string()
 }
@@ -20,18 +17,14 @@ pub(super) fn window_title(service: Service) -> String {
 pub enum SoundCloudStatus {
     #[default]
     SignedOut,
-    /// The sign-in window is open.
     Waiting,
     SignedIn(Arc<Profile>),
 }
 
-/// The SoundCloud account and its sign-in.
 #[derive(Default)]
 pub struct SoundCloudAuth {
     pub status: SoundCloudStatus,
-    /// SoundCloud ended the session: the listener has to sign in again.
     pub expired: bool,
-    /// The i18n key of what went wrong.
     pub error: Option<SharedString>,
     task: Option<Task<()>>,
 }
@@ -82,7 +75,6 @@ impl SoundCloudAuth {
         self.expired = session::is_rejected();
     }
 
-    /// Checks the stored session, so that an ended one is renewed before a track needs it.
     fn refresh(&mut self, cx: &mut Context<Self>) {
         self.task = Some(cx.spawn(async move |this, cx| {
             let answer = runtime::io(session::refresh()).await;
@@ -95,7 +87,6 @@ impl SoundCloudAuth {
         }));
     }
 
-    /// Opens SoundCloud's sign-in window; also signs in again after the session ended.
     pub fn sign_in(&mut self, cx: &mut Context<Self>) {
         self.status = SoundCloudStatus::Waiting;
         self.error = None;
@@ -114,7 +105,6 @@ impl SoundCloudAuth {
         cx.notify();
     }
 
-    /// Closes the sign-in window.
     pub fn cancel(&mut self, cx: &mut Context<Self>) {
         if self.is_waiting() {
             self.task = None;

@@ -15,15 +15,11 @@ use std::{
 
 use gpui::{App, Asset, RenderImage};
 
-/// Total decoded pixel bytes allowed across all cached images.
 const BUDGET: usize = 160 * 1024 * 1024;
-/// Images at or below this size (~256x256 RGBA) are treated as thumbnails and evicted only after
-/// larger banners/heroes are cleared (or when thumbnails alone exceed `THUMB_BUDGET`).
 const THUMB_MAX_BYTES: usize = 256 * 1024;
 const THUMB_BUDGET: usize = 32 * 1024 * 1024;
 /// Images drawn more recently than this are kept even past `BUDGET` to prevent same-frame thrash.
 const ACTIVE_GRACE: Duration = Duration::from_secs(2);
-/// How often an already-cached image refreshes its position in its LRU queue.
 const TOUCH_INTERVAL: Duration = Duration::from_millis(250);
 
 type Evict = Box<dyn FnOnce(&mut App)>;
@@ -99,7 +95,8 @@ impl Cache {
             let tier_changed = old_thumb != is_thumb;
             entry.size = bytes;
             entry.is_thumb = is_thumb;
-            let push = tier_changed || now.saturating_duration_since(entry.last_pushed) >= TOUCH_INTERVAL;
+            let push =
+                tier_changed || now.saturating_duration_since(entry.last_pushed) >= TOUCH_INTERVAL;
             entry.last_used = now;
             let stamp = if push {
                 self.next_stamp = self.next_stamp.wrapping_add(1);
@@ -173,7 +170,6 @@ impl Cache {
         false
     }
 
-    /// Evicts oldest non-active entries from one tier while `over` holds.
     fn evict_tier(
         &mut self,
         is_thumb: bool,
@@ -198,7 +194,6 @@ impl Cache {
     fn trim_to(&mut self, limit: usize) -> Vec<Evict> {
         let mut expired = Vec::new();
         let now = Instant::now();
-        // Shed large banners/heroes first so sidebar and row thumbnails stay warm on reopen.
         self.evict_tier(false, now, false, &mut expired, |c| {
             c.total_bytes() > limit || (limit == 0 && !c.entries.is_empty())
         });
@@ -218,7 +213,9 @@ impl Cache {
         self.touch(id, bytes, now, make_evict);
         let mut expired = Vec::new();
         if self.thumb_bytes > THUMB_BUDGET {
-            self.evict_tier(true, now, true, &mut expired, |c| c.thumb_bytes > THUMB_BUDGET);
+            self.evict_tier(true, now, true, &mut expired, |c| {
+                c.thumb_bytes > THUMB_BUDGET
+            });
         }
         if self.total_bytes() > BUDGET {
             self.evict_tier(false, now, true, &mut expired, |c| c.total_bytes() > BUDGET);
@@ -244,7 +241,6 @@ fn defer_evict(expired: Vec<Evict>, cx: &mut App) {
     }
 }
 
-/// An id of an asset key, unique across the asset types.
 pub fn asset_id<A: Asset>(key: &A::Source) -> u64 {
     let mut hasher = DefaultHasher::new();
     TypeId::of::<A>().hash(&mut hasher);
@@ -252,7 +248,6 @@ pub fn asset_id<A: Asset>(key: &A::Source) -> u64 {
     hasher.finish()
 }
 
-/// Pixel bytes an image occupies in memory across all frames.
 pub fn image_bytes(image: &RenderImage) -> usize {
     (0..image.frame_count())
         .filter_map(|index| image.as_bytes(index))
@@ -262,24 +257,17 @@ pub fn image_bytes(image: &RenderImage) -> usize {
 
 /// Records a picture that is about to be drawn and evicts oldest large entries past `BUDGET`
 /// without dropping images drawn within `ACTIVE_GRACE` or evicting static visible thumbnails.
-pub fn track(
-    id: u64,
-    bytes: usize,
-    make_evict: impl FnOnce() -> Evict + 'static,
-    cx: &mut App,
-) {
+pub fn track(id: u64, bytes: usize, make_evict: impl FnOnce() -> Evict + 'static, cx: &mut App) {
     let now = Instant::now();
     let expired = CACHE.with(|cache| cache.borrow_mut().track(id, bytes, now, make_evict));
     defer_evict(expired, cx);
 }
 
-/// Evicts large images first, then thumbnails, until total cached bytes are at or below `limit`.
 pub fn trim_to(limit: usize, cx: &mut App) {
     let expired = CACHE.with(|cache| cache.borrow_mut().trim_to(limit));
     defer_evict(expired, cx);
 }
 
-/// Hints the system allocator to return freed heap pages to the OS.
 pub fn release_unused_memory() {
     #[cfg(target_os = "macos")]
     {
@@ -304,12 +292,17 @@ mod tests {
         let thumb_size = 64 * 1024;
         let large_size = 4 * 1024 * 1024;
         cache.touch(1, thumb_size, now, || Box::new(|_| {}));
-        cache.touch(2, large_size, now + Duration::from_millis(10), || Box::new(|_| {}));
+        cache.touch(2, large_size, now + Duration::from_millis(10), || {
+            Box::new(|_| {})
+        });
 
         let evicted = cache.trim_to(thumb_size);
         assert_eq!(evicted.len(), 1);
         assert!(cache.entries.contains_key(&1), "thumbnail should stay warm");
-        assert!(!cache.entries.contains_key(&2), "large image should be evicted first");
+        assert!(
+            !cache.entries.contains_key(&2),
+            "large image should be evicted first"
+        );
         assert_eq!(cache.total_bytes(), thumb_size);
 
         let evicted = cache.trim_to(0);
@@ -337,7 +330,10 @@ mod tests {
             now += ACTIVE_GRACE + Duration::from_secs(1);
             evicted.extend(cache.track(id, banner_size, now, || Box::new(|_| {})));
         }
-        assert!(!evicted.is_empty(), "old banners should evict to stay within BUDGET");
+        assert!(
+            !evicted.is_empty(),
+            "old banners should evict to stay within BUDGET"
+        );
         assert!(
             cache.entries.contains_key(&1),
             "static sidebar thumbnail must not be evicted by idle time or banner churn"

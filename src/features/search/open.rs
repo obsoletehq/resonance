@@ -1,5 +1,3 @@
-//! What a chosen result does (`handlePlayFromSearch`, `handleNavigateItem`, `openRelease.ts`).
-
 use gpui::Context;
 
 use super::{
@@ -23,7 +21,6 @@ impl SearchPanel {
         SearchHistory::global(cx).update(cx, |history, cx| history.add_item(item, cx));
     }
 
-    /// The row itself: songs play, everything else opens.
     pub(super) fn activate(&mut self, hit: Hit, cx: &mut Context<Self>) {
         if hit.kind != HitKind::Track {
             self.open_hit(hit, cx);
@@ -44,11 +41,9 @@ impl SearchPanel {
         });
     }
 
-    /// Goes to the page of an artist, album or playlist.
     pub(super) fn open_hit(&mut self, hit: Hit, cx: &mut Context<Self>) {
         close_search(cx);
         let (kind, track) = (hit.kind, &hit.track);
-        // a song's own page does not exist, and there are no profiles to open
         if matches!(kind, HitKind::Track | HitKind::Profile) {
             return;
         }

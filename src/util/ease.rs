@@ -1,6 +1,3 @@
-//! CSS timing functions for `Animation::with_easing`.
-
-/// CSS `cubic-bezier(x1, y1, x2, y2)`: maps linear progress to eased progress.
 pub fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32) -> impl Fn(f32) -> f32 + Clone {
     let (x1, x2) = (x1.clamp(0., 1.), x2.clamp(0., 1.));
     move |x: f32| {
@@ -14,12 +11,10 @@ pub fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32) -> impl Fn(f32) -> f32 +
     }
 }
 
-/// `cubic-bezier(0.22, 1, 0.36, 1)`, the easing of most of the interface.
 pub fn out_quint_ui() -> impl Fn(f32) -> f32 + Clone {
     cubic_bezier(0.22, 1., 0.36, 1.)
 }
 
-/// One axis of the bezier with end points 0 and 1.
 fn curve(t: f32, a: f32, b: f32) -> f32 {
     let u = 1. - t;
     3. * u * u * t * a + 3. * u * t * t * b + t * t * t
@@ -30,7 +25,6 @@ fn slope(t: f32, a: f32, b: f32) -> f32 {
     3. * u * u * a + 6. * u * t * (b - a) + 3. * t * t * (1. - b)
 }
 
-/// The curve parameter whose x is `x`: Newton's method, bisection when it does not converge.
 fn solve(x: f32, x1: f32, x2: f32) -> f32 {
     const EPSILON: f32 = 1e-6;
     let mut t = x;
@@ -79,7 +73,6 @@ mod tests {
 
     #[test]
     fn matches_css_reference_points() {
-        // `ease` at half time is 0.8024 in every browser
         let ease = cubic_bezier(0.25, 0.1, 0.25, 1.);
         assert!((ease(0.5) - 0.8024).abs() < 1e-3);
         let in_out = cubic_bezier(0.42, 0., 0.58, 1.);

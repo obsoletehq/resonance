@@ -1,5 +1,3 @@
-//! `LatestReleaseCard.tsx`: the newest release as a tile in the hero.
-
 use gpui::{
     App, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
     ParentElement as _, Pixels, Point, RenderOnce, SharedString, StatefulInteractiveElement as _,
@@ -80,7 +78,11 @@ impl RenderOnce for LatestReleaseCard {
         let play = {
             let (state, id) = (state.clone(), id.clone());
             move |cx: &mut App| {
-                if Player::global(cx).read(cx).state().is_context_active(&context) {
+                if Player::global(cx)
+                    .read(cx)
+                    .state()
+                    .is_context_active(&context)
+                {
                     Player::global(cx).update(cx, |player, cx| player.toggle_play_pause(cx));
                     return;
                 }
@@ -128,7 +130,6 @@ impl RenderOnce for LatestReleaseCard {
                     .bg(black(0.45))
                     .opacity(if is_playing { 1. } else { 0. })
                     .group_hover("latest-play", |overlay| overlay.opacity(1.))
-                    // the play triangle's visual centre sits left of its box
                     .child(if is_playing {
                         div()
                             .child(PauseIcon::new().size(px(16.)).color(white(1.)))

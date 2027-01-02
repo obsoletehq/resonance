@@ -1,5 +1,3 @@
-//! Inline player glyphs and the draggable bar of the fullscreen timeline and volume.
-
 use gpui::{
     Bounds, CursorStyle, DispatchPhase, HitboxBehavior, Hsla, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, SharedString, Styled as _,
@@ -9,7 +7,6 @@ use gpui::{
 use super::FullscreenPlayer;
 use crate::theme::white;
 
-/// A glyph of the player that the icon set does not carry in this weight.
 #[derive(Clone, Copy)]
 pub(super) enum Glyph {
     Play,
@@ -23,9 +20,7 @@ pub(super) enum Glyph {
 
 const PLAY: &str = "M21.4086 9.35258C23.5305 10.5065 23.5305 13.4935 21.4086 14.6474L8.59662 21.6145C6.53435 22.736 4 21.2763 4 18.9671L4 5.0329C4 2.72368 6.53435 1.26402 8.59661 2.38548L21.4086 9.35258Z";
 const PAUSE: &str = "M2 6C2 4.11438 2 3.17157 2.58579 2.58579C3.17157 2 4.11438 2 6 2C7.88562 2 8.82843 2 9.41421 2.58579C10 3.17157 10 4.11438 10 6V18C10 19.8856 10 20.8284 9.41421 21.4142C8.82843 22 7.88562 22 6 22C4.11438 22 3.17157 22 2.58579 21.4142C2 20.8284 2 19.8856 2 18V6ZM14 6C14 4.11438 14 3.17157 14.5858 2.58579C15.1716 2 16.1144 2 18 2C19.8856 2 20.8284 2 21.4142 2.58579C22 3.17157 22 4.11438 22 6V18C22 19.8856 22 20.8284 21.4142 21.4142C20.8284 22 19.8856 22 18 22C16.1144 22 15.1716 22 14.5858 21.4142C14 20.8284 14 19.8856 14 18V6Z";
-/// The play shape and bar of Solar's skip, filled.
 const SKIP: &str = "M16.6598 9.35258C18.4467 10.5065 18.4467 13.4935 16.6598 14.6474L5.87083 21.6145C4.13419 22.736 2 21.2763 2 18.9671L2 5.0329C2 2.72368 4.13419 1.26402 5.87083 2.38548L16.6598 9.35258Z";
-/// Speaker body shared by the three volume glyphs.
 const SPEAKER_LOW: &str = "M3.00312 11.7155C3.0421 9.87326 3.06159 8.95215 3.70045 8.16363C3.81705 8.0197 3.98814 7.8487 4.13153 7.73274C4.91718 7.09741 5.95444 7.09741 8.02898 7.09741C8.77015 7.09741 9.14074 7.09741 9.49401 7.00452C9.56741 6.98522 9.64004 6.96296 9.71173 6.93781C10.0567 6.81674 10.3661 6.60837 10.985 6.19161C13.4265 4.54738 14.6473 3.72527 15.672 4.08241C15.8684 4.15088 16.0586 4.24972 16.2284 4.37162C17.1142 5.00744 17.1815 6.48675 17.3161 9.44537C17.3659 10.5409 17.3999 11.4785 17.3999 12C17.3999 12.5215 17.3659 13.4591 17.3161 14.5546C17.1815 17.5132 17.1142 18.9926 16.2284 19.6284C16.0586 19.7503 15.8684 19.8491 15.672 19.9176C14.6473 20.2747 13.4265 19.4526 10.985 17.8084C10.3661 17.3916 10.0567 17.1833 9.71173 17.0622C9.64004 17.037 9.56741 17.0148 9.49401 16.9955C9.14074 16.9026 8.77016 16.9026 8.02898 16.9026C5.95444 16.9026 4.91718 16.9026 4.13153 16.2673C3.98814 16.1513 3.81705 15.9803 3.70045 15.8364C3.06159 15.0478 3.0421 14.1267 3.00312 12.2845C3.00107 12.1878 3 12.0928 3 12C3 11.9072 3.00107 11.8122 3.00312 11.7155Z";
 
 fn svg_of(glyph: Glyph) -> (&'static str, String) {
@@ -92,14 +87,12 @@ pub(super) fn glyph(glyph: Glyph, side: f32, color: Hsla) -> impl IntoElement {
     .size(px(side))
 }
 
-/// Which bar of the column.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Bar {
     Seek,
     Volume,
 }
 
-/// How a bar looks: its track height, how much it grows while active and its colors.
 pub(super) struct BarStyle {
     pub height: f32,
     pub grow: f32,
@@ -111,7 +104,6 @@ fn ratio(bounds: Bounds<Pixels>, x: Pixels) -> f32 {
     (f32::from(x - bounds.origin.x) / f32::from(bounds.size.width).max(1.)).clamp(0., 1.)
 }
 
-/// A pill track filled to `value`; pressing and dragging report the pointer to the player.
 pub(super) fn bar(
     which: Bar,
     value: f32,

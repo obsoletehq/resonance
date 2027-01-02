@@ -1,5 +1,3 @@
-//! `artistResolver.ts`: the channel of an artist known by name only.
-
 use std::{
     collections::HashMap,
     sync::{Arc, LazyLock},
@@ -21,18 +19,14 @@ fn normalized(name: &str) -> String {
     name.trim().to_lowercase()
 }
 
-/// An id YouTube can open.
 pub fn is_artist_id(id: &str) -> bool {
     !id.is_empty() && id != "unknown"
 }
 
-/// What an earlier search found: `Some(None)` when there is no such artist.
 pub fn cached_artist_id(name: &str) -> Option<Option<String>> {
     RESOLVED.lock().get(&normalized(name))?.get().cloned()
 }
 
-/// Searches for the artist, once per name; a failed search is tried again next time.
-/// Runs on the network runtime.
 pub async fn resolve_artist_id(name: String) -> Option<String> {
     let wanted = normalized(&name);
     if wanted.is_empty() {

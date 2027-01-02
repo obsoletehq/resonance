@@ -1,5 +1,3 @@
-//! `ProfileIdentity.tsx`, `ProfileActions.tsx` and `ProfileBioModal.tsx`.
-
 use gpui::{
     AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, canvas, div,
@@ -17,13 +15,10 @@ use crate::{
     ui::{CoverImage, Dialog, IconBadge, ScrollableText, UserAvatar},
 };
 
-/// Where the account behind the profile lives.
 const ACCOUNT_URL: &str = "https://music.youtube.com";
 
-/// The words beside the account badge.
 const ACCOUNT_NAME: &str = "YouTube Music";
 
-/// The name fonts a profile can use: stored key and family.
 pub(super) const NAME_FONTS: [(&str, &str); 5] = [
     ("pixelify", font::PIXELIFY),
     ("playfair", font::PLAYFAIR),
@@ -32,15 +27,16 @@ pub(super) const NAME_FONTS: [(&str, &str); 5] = [
     ("comic", font::COMIC),
 ];
 
-/// The family of a stored name font; the default for none or an unknown one.
 pub(super) fn name_family(stored: Option<&str>, cx: &App) -> SharedString {
     NAME_FONTS
         .iter()
         .find(|(key, _)| Some(*key) == stored)
-        .map_or_else(|| cx.fonts().display.clone(), |(_, family)| (*family).into())
+        .map_or_else(
+            || cx.fonts().display.clone(),
+            |(_, family)| (*family).into(),
+        )
 }
 
-/// What the header shows: the saved profile, or the editor's draft over it.
 pub(super) struct Shown {
     pub name: String,
     pub username: String,
@@ -48,7 +44,6 @@ pub(super) struct Shown {
     pub avatar: Option<SharedString>,
     pub banner: Option<SharedString>,
     pub font: SharedString,
-    /// The name, handle and picture are the signed-in YouTube Music account's.
     pub on_youtube: bool,
 }
 
@@ -62,7 +57,10 @@ impl ProfileModal {
             username: identity.username,
             bio: profile.bio.clone(),
             avatar: identity.avatar.map(Into::into),
-            banner: profile.banner_path.as_deref().map(|path| file_url(path).into()),
+            banner: profile
+                .banner_path
+                .as_deref()
+                .map(|path| file_url(path).into()),
             font: name_family(profile.name_font.as_deref(), cx),
             on_youtube: identity.on_youtube,
         };
@@ -99,7 +97,6 @@ impl ProfileModal {
             .when(self.editor.is_some(), |avatar| {
                 avatar.child(super::editor::camera_overlay("header-avatar", 22., cx))
             })
-            // the person at this computer is online while the network is
             .when(Connectivity::global(cx).read(cx).is_online(), |avatar| {
                 avatar.child(
                     div()
@@ -220,7 +217,6 @@ impl ProfileModal {
             .into_any_element()
     }
 
-    /// Two lines of the bio, with "more" when there is more.
     fn about(
         &mut self,
         bio: SharedString,
@@ -311,8 +307,6 @@ impl ProfileModal {
             .into_any_element()
     }
 
-    /// The account behind the profile and Edit; a profile that exists only here has no link to
-    /// share and no page to open.
     fn actions(&mut self, shown: &Shown, cx: &mut Context<Self>) -> AnyElement {
         let colors = cx.colors().clone();
         let action = |id: &'static str, icon: &'static str, label: SharedString| {
@@ -492,7 +486,6 @@ impl ProfileModal {
     }
 }
 
-/// The banner keeps the 4:1 of the saved picture.
 fn banner_height(card_width: f32) -> f32 {
     (card_width - 40.) / 4.
 }

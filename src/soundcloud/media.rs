@@ -1,5 +1,3 @@
-//! The audio of a track: which transcoding is played and where its bytes are.
-
 use m3u8_rs::{KeyMethod, Playlist};
 use reqwest::{StatusCode, header};
 use serde_json::Value;
@@ -12,7 +10,6 @@ const PLAYLIST_LIMIT: usize = 2 << 20;
 const PIECE_LIMIT: usize = 64 << 20;
 const FILE_LIMIT: usize = 512 << 20;
 
-/// Bytes of an HLS stream: a whole file, or the inclusive `range` of one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Piece {
     pub url: String,
@@ -27,10 +24,8 @@ pub struct Segment {
     pub duration: f64,
 }
 
-/// An HLS stream that is not encrypted.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Segments {
-    /// The mp4 header, absent for mp3.
     pub init: Option<Piece>,
     pub list: Vec<Segment>,
 }
@@ -49,13 +44,10 @@ pub enum Body {
     Hls(Segments),
 }
 
-/// A playable stream of a track.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stream {
     pub body: Body,
-    /// Without parameters, e.g. `audio/mp4`.
     pub mime_type: String,
-    /// 0 when SoundCloud does not say.
     pub bitrate: u64,
     /// Only the first 30 seconds may be played.
     pub preview: bool,
@@ -78,7 +70,6 @@ pub(super) fn is_media_url(url: &Url) -> bool {
     url.scheme() == "https" && url.host_str().is_some_and(is_media_host)
 }
 
-/// `aac_160k` is 160 kbit/s.
 fn bitrate(preset: &str) -> u64 {
     let kilobits = preset.split('_').find_map(|part| {
         let digits = part.strip_suffix('k').unwrap_or(part);
@@ -87,8 +78,6 @@ fn bitrate(preset: &str) -> u64 {
     kilobits.unwrap_or(0) * 1000
 }
 
-/// The transcodings that can be decoded here, the best first: AAC over HLS, other HLS, one
-/// file, then previews. Encrypted streams need a DRM licence and there is no Opus decoder.
 pub(super) fn choices(track: &Value) -> Vec<Choice> {
     let mut choices: Vec<Choice> = json::list(track, "/media/transcodings")
         .iter()
@@ -128,7 +117,6 @@ pub(super) fn choices(track: &Value) -> Vec<Choice> {
     choices
 }
 
-/// Whether the track has streams that need a DRM licence.
 pub(super) fn is_protected(track: &Value) -> bool {
     json::list(track, "/media/transcodings")
         .iter()
@@ -155,13 +143,11 @@ async fn send(piece: &Piece) -> Result<reqwest::Response> {
     Ok(response)
 }
 
-/// Downloads a piece of an HLS stream.
 pub async fn fetch(piece: Piece) -> Result<Vec<u8>> {
     let response = send(&piece).await?;
     let partial = response.status() == StatusCode::PARTIAL_CONTENT;
     let body = read_limited(response, PIECE_LIMIT).await?;
     match piece.range {
-        // a server that ignores ranges answers the whole file
         Some((start, end)) if !partial => body
             .get(start as usize..=end as usize)
             .map(<[u8]>::to_vec)
@@ -170,7 +156,6 @@ pub async fn fetch(piece: Piece) -> Result<Vec<u8>> {
     }
 }
 
-/// The size of a file, from the answer to a request of its first byte.
 async fn file_length(url: &str) -> Result<u64> {
     let first = Piece {
         url: url.to_owned(),
@@ -194,7 +179,6 @@ fn joined(base: &Url, uri: &str) -> Result<String> {
     Ok(url.into())
 }
 
-/// The segments of a media playlist read from `base`.
 pub(super) fn parse_segments(base: &Url, body: &[u8]) -> Result<Segments> {
     let bad = |what: &str| Error::Parse(format!("SoundCloud's HLS playlist {what}"));
     let Ok(Playlist::MediaPlaylist(playlist)) = m3u8_rs::parse_playlist_res(body) else {
@@ -202,7 +186,6 @@ pub(super) fn parse_segments(base: &Url, body: &[u8]) -> Result<Segments> {
     };
     let mut segments = Segments::default();
     let mut start = 0.0;
-    // where the previous range ended, for ranges without an offset
     let mut previous: Option<(String, u64)> = None;
     for raw in &playlist.segments {
         if raw
@@ -274,7 +257,6 @@ async fn open(choice: &Choice, authorization: Option<&str>) -> Result<Body> {
     Ok(Body::Hls(parse_segments(&url, &body)?))
 }
 
-/// The best stream of a track that opens.
 pub async fn resolve_stream(id: u64) -> Result<Stream> {
     let track = client::get(&format!("/tracks/{id}"), &[]).await?;
     let authorization = json::trimmed(&track, "track_authorization");
@@ -303,7 +285,6 @@ pub async fn resolve_stream(id: u64) -> Result<Stream> {
     }))
 }
 
-/// The whole audio of a stream as one file.
 pub async fn download(stream: Stream) -> Result<Vec<u8>> {
     match stream.body {
         Body::File { url, .. } => {

@@ -1,5 +1,3 @@
-//! Resolves the lyric text shown in Discord Rich Presence at a playback position.
-
 use super::activity::MAX_TEXT;
 use crate::{
     features::lyrics::is_instrumental_text,
@@ -56,11 +54,6 @@ fn is_vocal(line: &LyricLine) -> bool {
     !trimmed.is_empty() && !is_instrumental_text(trimmed)
 }
 
-/// Computes the active pair of lyric lines at `position_ms`.
-///
-/// Groups adjacent vocal lines separated by less than `MIN_GAP_CLEAR_MS` into pairs of two so
-/// Discord receives half as many updates without skipping lines. Clears to `None` during long
-/// silences, instrumentals, and after the last line ends.
 pub fn lyric_at(
     lyrics: &Lyrics,
     offset_ms: i64,
@@ -75,7 +68,6 @@ pub fn lyric_at(
         return None;
     }
 
-    // Scan contiguous vocal pairs up to `position_ms` without allocating.
     let mut i = 0;
     let mut active: Option<(usize, Option<usize>)> = None;
     let mut next_pair_start: Option<u64> = None;
@@ -166,7 +158,6 @@ mod tests {
     fn groups_two_lines_at_a_time_and_respects_breaks() {
         let lyrics = synced_lyrics();
         assert_eq!(lyric_at(&lyrics, 0, 500), None);
-        // Pair (0, 1) holds through both lines and the 1s gap until line 2 starts at 6s.
         assert_eq!(
             lyric_at(&lyrics, 0, 1_000),
             Some(("line one".into(), Some("line two".into())))
@@ -175,7 +166,6 @@ mod tests {
             lyric_at(&lyrics, 0, 4_200),
             Some(("line one".into(), Some("line two".into())))
         );
-        // Line 2 stands alone before the instrumental line; does not cross into line 4.
         assert_eq!(
             lyric_at(&lyrics, 0, 6_500),
             Some(("line three".into(), None))
@@ -186,7 +176,6 @@ mod tests {
             Some(("after break".into(), Some("pair partner".into())))
         );
         assert_eq!(lyric_at(&lyrics, 0, 15_000), None);
-        // Solo last line shows and then clears permanently at 22s.
         assert_eq!(
             lyric_at(&lyrics, 0, 20_500),
             Some(("solo ending".into(), None))

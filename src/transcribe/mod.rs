@@ -1,6 +1,3 @@
-//! Lyrics recognized from the song itself with whisper.cpp, for tracks no source has a text of.
-//! Port of `transcribe.rs` of the Tauri app.
-
 mod lines;
 pub mod models;
 mod preprocess;
@@ -10,7 +7,6 @@ mod worker;
 
 pub use worker::{AudioInput, Job, SamplingMode, run, unload};
 
-/// How much of the processor recognition may take.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Load {

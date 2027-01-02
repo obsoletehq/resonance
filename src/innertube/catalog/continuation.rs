@@ -1,5 +1,3 @@
-//! Continuation tokens (`continuation.ts`).
-
 use serde_json::{Value, json};
 
 use super::transport::Transport;
@@ -12,7 +10,6 @@ fn command_token(endpoint: Option<&Value>) -> Option<&str> {
     trimmed(object(endpoint?, "continuationCommand")?, "token")
 }
 
-/// The continuation token of a browse answer, wherever youtube put it this time.
 pub fn extract_continuation_token(body: &Value) -> Option<String> {
     command_token(
         find_object(body, "continuationItemRenderer")
@@ -25,7 +22,6 @@ pub fn extract_continuation_token(body: &Value) -> Option<String> {
     .map(str::to_owned)
 }
 
-/// The next page of a browse answer, the token in the body (the style of the original).
 pub async fn fetch_continuation(transport: &impl Transport, token: &str) -> Result<Value> {
     transport
         .post("browse", json!({ "continuation": token }))

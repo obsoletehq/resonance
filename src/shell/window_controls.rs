@@ -1,5 +1,3 @@
-//! `WindowControls.tsx`, `WindowControlsNotch.tsx`, `WindowControlIcons.tsx`.
-
 use gpui::{
     AnyElement, App, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, PathBuilder,
     Pixels, Point, StatefulInteractiveElement as _, Styled as _, Window, WindowControlArea, div,
@@ -12,7 +10,6 @@ use crate::{
     ui::{Notch, NotchAlign, NotchTone, stroke_glyph},
 };
 
-/// Which of the three glyphs.
 #[derive(Clone, Copy)]
 enum Glyph {
     Minimize,
@@ -23,7 +20,6 @@ enum Glyph {
 
 type Map<'a> = &'a dyn Fn(f32, f32) -> Point<Pixels>;
 
-/// A rounded rectangle in the 14px viewbox (drawn unscaled).
 fn rounded_rect(path: &mut PathBuilder, at: Map, x: f32, y: f32, side: f32, r: f32) {
     let radii = gpui::point(px(r), px(r));
     let zero = px(0.);
@@ -74,7 +70,6 @@ pub(super) fn system_handles_controls(window: &Window) -> bool {
     cfg!(target_os = "windows") && !window.is_fullscreen()
 }
 
-/// Leaves fullscreen, else maximizes or restores.
 pub(super) fn toggle_maximize(window: &mut Window) {
     if window.is_fullscreen() {
         window.toggle_fullscreen();
@@ -83,11 +78,7 @@ pub(super) fn toggle_maximize(window: &mut Window) {
     }
 }
 
-fn button(
-    id: &'static str,
-    area: WindowControlArea,
-    window: &Window,
-) -> gpui::Stateful<gpui::Div> {
+fn button(id: &'static str, area: WindowControlArea, window: &Window) -> gpui::Stateful<gpui::Div> {
     let system = system_handles_controls(window);
     div()
         .id(id)
@@ -102,7 +93,6 @@ fn button(
         .occlude()
         .map(|button| {
             if system {
-                // the system must see the press
                 return button.window_control_area(area);
             }
             // a press on a button never starts a window drag
@@ -113,7 +103,6 @@ fn button(
         })
 }
 
-/// The bare minimize, maximize and close buttons. `glass` is the dark-scope look.
 pub fn window_control_buttons(glass: bool, window: &Window, cx: &App) -> Vec<AnyElement> {
     let colors = cx.colors();
     let (ink, hover_bg) = if glass {
@@ -194,7 +183,6 @@ pub fn window_control_buttons(glass: bool, window: &Window, cx: &App) -> Vec<Any
     ]
 }
 
-/// The 32px translucent pill (`variant="glass"`), used over the login screen.
 pub fn window_controls_capsule(window: &Window, cx: &App) -> impl IntoElement + use<> {
     div()
         .flex()
@@ -209,7 +197,6 @@ pub fn window_controls_capsule(window: &Window, cx: &App) -> impl IntoElement + 
         })
 }
 
-/// The notch in the top right corner of the fullscreen player.
 pub fn window_controls_notch(window: &Window, cx: &App) -> impl IntoElement + use<> {
     Notch::new(NotchAlign::End)
         .tone(NotchTone::Glass)

@@ -1,6 +1,3 @@
-//! Port of `CanvasLyricsView.tsx`, `useLyricsCanvas.ts` and `canvas/lyricsCanvasRenderer.ts`:
-//! the lyrics that follow the track. Untimed text is the same layout, static and scrolled by hand.
-
 mod paint;
 
 use std::time::{Duration, Instant};
@@ -62,7 +59,6 @@ impl Tween {
     }
 }
 
-/// The lyrics column of the fullscreen player. It takes the size of its parent.
 pub struct LyricsView {
     model: Model,
     version: Option<u64>,
@@ -118,7 +114,6 @@ impl LyricsView {
         Player::global(cx).read(cx).position_now() as i64 + self.model.shift_ms
     }
 
-    /// Brings the model, layout and scroll up to date and returns what to paint.
     fn frame(
         &mut self,
         bounds: Bounds<Pixels>,
@@ -221,7 +216,6 @@ impl LyricsView {
         cx.notify();
     }
 
-    /// Back to the sung line.
     fn follow(&mut self, cx: &mut Context<Self>) {
         self.following = true;
         self.follower.reset();
@@ -229,7 +223,6 @@ impl LyricsView {
         cx.notify();
     }
 
-    /// The start of the line under `y`, if a click there seeks.
     fn line_start_at(&self, y: f32) -> Option<u64> {
         if !self.model.timed {
             return None;
@@ -307,7 +300,6 @@ fn listen(
     });
     window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
         if phase == DispatchPhase::Bubble && hitbox.is_hovered(window) {
-            // the cursor is chosen while painting
             view.update(cx, |_, cx| cx.notify()).ok();
         }
     });
@@ -338,7 +330,12 @@ impl Render for LyricsView {
                 let font_family = cx.fonts().display.clone();
                 window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
                     for draw in &draws {
-                        draw.paint(point(bounds.origin.x, bounds.origin.y), &font_family, window, cx);
+                        draw.paint(
+                            point(bounds.origin.x, bounds.origin.y),
+                            &font_family,
+                            window,
+                            cx,
+                        );
                     }
                 });
                 listen(view.downgrade(), bounds, hitbox, window);

@@ -1,5 +1,3 @@
-//! One recording uploaded twice (`sameRecording.ts`, `clientCatalog.withoutRepeatedRecordings`).
-
 use super::{
     rank_candidate::{RankedCandidate, rank_candidate},
     source_profile::{SourceProfile, build_source_profile},
@@ -40,7 +38,6 @@ pub fn is_same_recording(profile: &RecordingProfile, candidate: &Track) -> bool 
     is_confirmed(&rank_candidate(profile, candidate))
 }
 
-/// Drops every track that repeats an earlier one; other results stay.
 pub fn without_repeated_recordings(items: Vec<SearchResult>) -> Vec<SearchResult> {
     let mut kept: Vec<Track> = Vec::new();
     items

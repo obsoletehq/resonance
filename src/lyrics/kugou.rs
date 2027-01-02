@@ -1,5 +1,3 @@
-//! Kugou synced LRC provider (`kugou.com`).
-
 use serde_json::Value;
 use url::Url;
 
@@ -72,7 +70,8 @@ pub(super) async fn find(wanted: &Wanted) -> Result<Option<Lyrics>> {
     let krc = get_json(krc_url).await?;
     let (Some(id), Some(accesskey)) = (
         krc.pointer("/candidates/0/id").and_then(Value::as_str),
-        krc.pointer("/candidates/0/accesskey").and_then(Value::as_str),
+        krc.pointer("/candidates/0/accesskey")
+            .and_then(Value::as_str),
     ) else {
         return Ok(None);
     };

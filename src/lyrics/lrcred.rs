@@ -1,5 +1,3 @@
-//! Lrc.Red: ISRC-keyed catalogue returning word-timed eLRC or line-synced LRC.
-
 use serde::Deserialize;
 use url::Url;
 
@@ -63,8 +61,8 @@ pub(super) async fn find(wanted: &Wanted) -> Result<Option<Lyrics>> {
     let Some(isrc) = isrc else {
         return Ok(None);
     };
-    let url = Url::parse(&format!("{ROOT}/s/{isrc}.lrc"))
-        .map_err(|e| Error::Network(e.to_string()))?;
+    let url =
+        Url::parse(&format!("{ROOT}/s/{isrc}.lrc")).map_err(|e| Error::Network(e.to_string()))?;
     let response = innertube::http()
         .get(url)
         .header("User-Agent", USER_AGENT)
@@ -101,7 +99,10 @@ mod tests {
                 duration: Some(201.5),
             },
         ];
-        assert_eq!(best_hit(200_000, &hits).map(|h| h.isrc.as_str()), Some("CLOSE"));
+        assert_eq!(
+            best_hit(200_000, &hits).map(|h| h.isrc.as_str()),
+            Some("CLOSE")
+        );
         assert!(best_hit(100_000, &hits).is_none());
     }
 }

@@ -1,12 +1,9 @@
-//! Press-and-drag over an element: the pointer capture the original's sliders use.
-
 use gpui::{
     App, Bounds, DispatchPhase, ElementId, HitboxBehavior, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, RenderOnce, Styled as _, Window,
     canvas,
 };
 
-/// Where a drag is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DragPhase {
     Start,
@@ -14,14 +11,10 @@ pub enum DragPhase {
     End,
 }
 
-/// A drag step: the phase, the pointer and the bounds of the surface.
 pub type DragHandler = Box<dyn Fn(DragPhase, Point<Pixels>, Bounds<Pixels>, &mut Window, &mut App)>;
 
-/// Runs on a double click.
 type DoubleClick = Box<dyn Fn(&mut Window, &mut App)>;
 
-/// Covers its (`relative`) parent and follows the pointer from a press on it until release,
-/// wherever the pointer goes.
 #[derive(IntoElement)]
 pub struct DragSurface {
     id: ElementId,
@@ -41,7 +34,6 @@ impl DragSurface {
         }
     }
 
-    /// Runs instead of a drag on the second press of a double click.
     pub fn on_double_click(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.double_click = Some(Box::new(handler));
         self
@@ -103,7 +95,6 @@ impl RenderOnce for DragSurface {
                     if event.pressed_button == Some(MouseButton::Left) {
                         run(DragPhase::Move, event.position, bounds, window, cx);
                     } else {
-                        // released outside the window
                         state.update(cx, |dragging, cx| {
                             *dragging = false;
                             cx.notify();

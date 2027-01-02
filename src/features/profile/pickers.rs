@@ -1,6 +1,3 @@
-//! `PlaylistPickerDialog.tsx`, `AlbumPickerDialog.tsx` and `pickerParts.tsx`. Playlists of this
-//! library are not published anywhere, so there is no "make public" step.
-
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, FontWeight, InteractiveElement as _,
     IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
@@ -27,10 +24,8 @@ use crate::{
 
 const MIN_PINNED: usize = 2;
 const MIN_ALBUMS: usize = 1;
-/// A search shows once there are more rows than this.
 const SEARCH_FROM: usize = 8;
 
-/// An open picker of the pinned playlists or of the saved releases.
 pub(super) struct Picker {
     key: String,
     picked: Vec<String>,
@@ -38,7 +33,6 @@ pub(super) struct Picker {
     _changes: Subscription,
 }
 
-/// One choice of a picker.
 struct Choice {
     id: String,
     title: SharedString,
@@ -48,7 +42,6 @@ struct Choice {
     empty: bool,
 }
 
-/// Whether this many picks can be saved: 2 or 4 playlists, 1 to 4 releases.
 fn valid_count(playlists: bool, count: usize) -> bool {
     if playlists {
         count == MIN_PINNED || count == MAX_PINNED_PLAYLISTS
@@ -108,7 +101,6 @@ impl ProfileModal {
         } else {
             &profile.saved_album_ids
         };
-        // what was deleted since it was picked is dropped
         let picked = selected
             .iter()
             .filter(|id| known.iter().any(|choice| choice.id == **id))
@@ -126,7 +118,6 @@ impl ProfileModal {
         cx.notify();
     }
 
-    /// A module still waiting for its pick goes back where it was.
     fn close_picker(&mut self, cx: &mut Context<Self>) {
         self.picker = None;
         if self.awaiting.take().is_some() {

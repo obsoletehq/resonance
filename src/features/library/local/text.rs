@@ -1,10 +1,7 @@
-//! Counted texts and sizes of the library pages and dialogs.
-
 use gpui::SharedString;
 
 use crate::i18n::{locale, t};
 
-/// The CLDR plural category of a whole number.
 fn category(locale: &str, n: usize) -> &'static str {
     let (ten, hundred) = (n % 10, n % 100);
     let few = (2..=4).contains(&ten) && !(12..=14).contains(&hundred);
@@ -22,7 +19,6 @@ fn category(locale: &str, n: usize) -> &'static str {
     }
 }
 
-/// `t(key, { count })`: `key_<category>`, then `key_plural`, then `key`.
 pub(crate) fn counted(key: &str, count: usize) -> SharedString {
     let text = [
         format!("{key}_{}", category(locale(), count)),
@@ -37,7 +33,6 @@ pub(crate) fn counted(key: &str, count: usize) -> SharedString {
     text.replace("{count}", &count.to_string()).into()
 }
 
-/// `formatStorageBytes`.
 pub(crate) fn storage_bytes(bytes: u64) -> String {
     let kb = bytes as f64 / 1024.;
     let mb = kb / 1024.;

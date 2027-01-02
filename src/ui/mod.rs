@@ -1,4 +1,3 @@
-//! Shared components: `src/shared/ui`, `src/features/covers`, `src/entities`.
 #![allow(unused_imports)]
 
 mod account_card;

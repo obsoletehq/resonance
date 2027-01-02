@@ -1,5 +1,3 @@
-//! Port of `Select.tsx`: a bordered trigger with a list of options under it.
-
 use std::{f32::consts::PI, rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{
@@ -14,19 +12,15 @@ use super::{
 };
 use crate::theme::{self, ActiveTheme, radius};
 
-/// One choice of a [`Select`] or `MenuSelect`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SelectOption<T> {
     /// What `on_change` receives.
     pub value: T,
-    /// Visible text.
     pub label: SharedString,
-    /// Mark before the label.
     pub icon: Option<MenuIcon>,
 }
 
 impl<T> SelectOption<T> {
-    /// An option without icon.
     pub fn new(value: T, label: impl Into<SharedString>) -> Self {
         Self {
             value,
@@ -35,20 +29,16 @@ impl<T> SelectOption<T> {
         }
     }
 
-    /// Adds a mark before the label.
     pub fn icon(mut self, icon: MenuIcon) -> Self {
         self.icon = Some(icon);
         self
     }
 }
 
-/// Which edge of the list lines up with the trigger.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SelectAlign {
-    /// `bottom-left`.
     #[default]
     Left,
-    /// `bottom-right`.
     Right,
 }
 
@@ -60,7 +50,6 @@ struct SelectState {
 type ChangeHandler<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 type CloseHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// A dropdown choice between options. `Styled` methods restyle the trigger.
 #[derive(IntoElement)]
 pub struct Select<T: Clone + PartialEq + 'static> {
     id: ElementId,
@@ -75,7 +64,6 @@ pub struct Select<T: Clone + PartialEq + 'static> {
 }
 
 impl<T: Clone + PartialEq + 'static> Select<T> {
-    /// A select showing `value`.
     pub fn new(id: impl Into<ElementId>, value: T) -> Self {
         Self {
             id: id.into(),
@@ -90,37 +78,31 @@ impl<T: Clone + PartialEq + 'static> Select<T> {
         }
     }
 
-    /// The choices.
     pub fn options(mut self, options: impl IntoIterator<Item = SelectOption<T>>) -> Self {
         self.options = options.into_iter().collect();
         self
     }
 
-    /// Runs when an option is picked.
     pub fn on_change(mut self, handler: impl Fn(&T, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(handler));
         self
     }
 
-    /// Edge the list lines up with.
     pub fn align(mut self, align: SelectAlign) -> Self {
         self.align = align;
         self
     }
 
-    /// Shown when no option matches the value.
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.placeholder = placeholder.into();
         self
     }
 
-    /// Dims the trigger and ignores the pointer.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
-    /// `variant="transparent"`.
     pub fn transparent(mut self) -> Self {
         self.transparent = true;
         self
@@ -179,7 +161,6 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
         let label = selected.map_or(self.placeholder.clone(), |o| o.label.clone());
         let selected_icon = selected.and_then(|o| o.icon.clone());
         let (bg, hover_bg) = if self.transparent {
-            // no backdrop blur: the elevated fill is denser
             (colors.bg_elevated.opacity(0.9), colors.bg_elevated)
         } else {
             (colors.bg_primary, colors.border_alpha_14)

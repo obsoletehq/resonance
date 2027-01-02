@@ -1,8 +1,5 @@
-//! The tabs, their groups and what the sidebar search looks through (`SettingsModal.tsx`).
-
 use super::controls::matches_search;
 
-/// A page of the settings window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TabId {
     Account,
@@ -18,7 +15,6 @@ pub enum TabId {
     About,
 }
 
-/// The sidebar groups: the key under `settings.groups` and its tabs.
 pub const TAB_GROUPS: [(&str, &[TabId]); 5] = [
     ("settings.groups.account", &[TabId::Account]),
     (
@@ -40,7 +36,6 @@ pub const TAB_GROUPS: [(&str, &[TabId]); 5] = [
 ];
 
 impl TabId {
-    /// The key of the name in the sidebar and the page header.
     pub fn label_key(self) -> &'static str {
         match self {
             Self::Account => "settings.tabs.account",
@@ -57,7 +52,6 @@ impl TabId {
         }
     }
 
-    /// The key of the line under the page title.
     pub fn description_key(self) -> &'static str {
         match self {
             Self::Account => "settings.account.description",
@@ -74,7 +68,6 @@ impl TabId {
         }
     }
 
-    /// The sidebar icon.
     pub fn icon(self) -> &'static str {
         match self {
             Self::Account => "icons/mingcute/user3-fill.svg",
@@ -91,9 +84,7 @@ impl TabId {
         }
     }
 
-    /// Whether the tab or one of its settings answers the search, in any language.
     pub fn matches(self, query: &str) -> bool {
-        // the sidebar searches Appearance by the title of its theme setting
         let label = match self {
             Self::Appearance => "settings.theme.title",
             other => other.label_key(),
@@ -106,7 +97,6 @@ impl TabId {
     }
 }
 
-/// The settings of each tab the search can find: title and description keys.
 const SETTING_ITEMS: &[(TabId, &[&str])] = &[
     (TabId::Account, &["settings.account.email.title"]),
     (
@@ -411,10 +401,7 @@ const SETTING_ITEMS: &[(TabId, &[&str])] = &[
             "settings.storage.cached_in_library_desc",
         ],
     ),
-    (
-        TabId::About,
-        &["settings.about.app", "common.app.version"],
-    ),
+    (TabId::About, &["settings.about.app", "common.app.version"]),
     (TabId::About, &["settings.notifications.test_button"]),
 ];
 

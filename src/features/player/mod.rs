@@ -12,8 +12,8 @@ mod stats_modal;
 pub mod timeline;
 pub mod volume_picker;
 
-pub(crate) use fullscreen::backdrop::{Backdrop, BackdropSample};
 pub use fullscreen::FullscreenPlayer;
+pub(crate) use fullscreen::backdrop::{Backdrop, BackdropSample};
 pub use mini_player::MiniPlayer;
 #[allow(unused_imports)]
 pub use song_card::{PlaylistRef, SongCard};

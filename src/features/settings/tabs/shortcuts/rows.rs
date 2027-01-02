@@ -1,21 +1,16 @@
-//! The actions of a section: names, icons and what the search looks through.
-
 use crate::{
     i18n::t,
     state::{Shortcuts, shortcuts_store::ShortcutScope},
 };
 
-/// One bindable action as the tab lists it.
 pub struct Row {
     pub scope: ShortcutScope,
     pub action: &'static str,
     pub value: String,
 }
 
-/// The sections GPUI can serve: it registers no system-wide shortcuts, so there is no global one.
 pub const SCOPES: [ShortcutScope; 2] = [ShortcutScope::MainApp, ShortcutScope::Miniplayer];
 
-/// Every row of every section, in order.
 pub fn rows(shortcuts: &Shortcuts) -> Vec<Row> {
     SCOPES
         .into_iter()
@@ -32,7 +27,6 @@ pub fn rows(shortcuts: &Shortcuts) -> Vec<Row> {
         .collect()
 }
 
-/// The i18n key of an action: `toggleQueue` is `settings.shortcuts.toggle_queue`.
 pub fn title_key(action: &str) -> String {
     let mut key = String::from("settings.shortcuts.");
     for letter in action.chars() {
@@ -74,7 +68,6 @@ impl Row {
         t(&title_key(self.action))
     }
 
-    /// Whether the title, description, section or binding holds `query`.
     pub fn matches(&self, query: &str) -> bool {
         let query = query.to_lowercase();
         let description = t(&format!("{}_desc", title_key(self.action)));

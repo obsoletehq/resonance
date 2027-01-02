@@ -1,5 +1,3 @@
-//! Discord's local IPC: a unix socket or named pipe carrying `opcode, length, json` frames.
-
 use std::io;
 
 use serde_json::Value;
@@ -11,10 +9,8 @@ pub const CLOSE: u32 = 2;
 pub const PING: u32 = 3;
 pub const PONG: u32 = 4;
 
-/// Nothing Discord answers comes near this.
 const MAX_FRAME: usize = 1 << 20;
 
-/// Both header words are little endian.
 pub fn encode(opcode: u32, payload: &Value) -> Vec<u8> {
     let body = payload.to_string().into_bytes();
     let mut frame = Vec::with_capacity(8 + body.len());
@@ -24,7 +20,6 @@ pub fn encode(opcode: u32, payload: &Value) -> Vec<u8> {
     frame
 }
 
-/// Takes the first whole frame out of `buffer`; `None` until one has arrived.
 pub fn decode(buffer: &mut Vec<u8>) -> io::Result<Option<(u32, Value)>> {
     let Some(header) = buffer.first_chunk::<8>() else {
         return Ok(None);
@@ -52,7 +47,6 @@ pub async fn write(
     stream.flush().await
 }
 
-/// The next frame. Safe to cancel: what was read stays in `buffer`.
 pub async fn read(
     stream: &mut (impl AsyncRead + Unpin),
     buffer: &mut Vec<u8>,
@@ -72,7 +66,6 @@ pub type Stream = tokio::net::UnixStream;
 #[cfg(windows)]
 pub type Stream = tokio::net::windows::named_pipe::NamedPipeClient;
 
-/// The first of Discord's ten sockets that answers.
 #[cfg(unix)]
 pub async fn connect() -> io::Result<Stream> {
     let roots = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]
@@ -81,7 +74,6 @@ pub async fn connect() -> io::Result<Stream> {
         .map(std::path::PathBuf::from)
         .chain([std::path::PathBuf::from("/tmp")]);
     for root in roots {
-        // Flatpak and Snap keep the socket in their own directory
         for inside in ["", "app/com.discordapp.Discord", "snap.discord"] {
             for index in 0..10 {
                 let path = root.join(inside).join(format!("discord-ipc-{index}"));

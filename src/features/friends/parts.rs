@@ -1,5 +1,3 @@
-//! `FriendsModalShell.tsx`, `PersonList.tsx` and `PersonRows.tsx`.
-
 use std::rc::Rc;
 
 use chrono::{DateTime, Datelike as _, Utc};
@@ -16,7 +14,6 @@ use crate::{
     ui::{Dialog, ScrollableText, TextInput, ToastOptions, ToastVariant, UserAvatar, show_toast},
 };
 
-/// `#f5f5f7` / `#161618`, the solid surface of these dialogs.
 pub(crate) fn card_surface(cx: &App) -> gpui::Hsla {
     if cx.theme().is_dark {
         rgb(0x161618).into()
@@ -25,10 +22,8 @@ pub(crate) fn card_surface(cx: &App) -> gpui::Hsla {
     }
 }
 
-/// Runs when the shell is asked to close.
 type CloseHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// The dialog of friends, share and the like: a title, an optional count and a close button.
 #[derive(IntoElement)]
 pub struct FriendsShell {
     id: &'static str,
@@ -40,7 +35,6 @@ pub struct FriendsShell {
 }
 
 impl FriendsShell {
-    /// A 440px dialog.
     pub fn new(
         id: &'static str,
         open: bool,
@@ -57,13 +51,11 @@ impl FriendsShell {
         }
     }
 
-    /// The number after the title, hidden at zero.
     pub fn count(mut self, count: usize) -> Self {
         self.count = count;
         self
     }
 
-    /// Adds content under the title.
     pub fn child(mut self, child: impl IntoElement) -> Self {
         self.children.push(child.into_any_element());
         self
@@ -144,7 +136,6 @@ impl RenderOnce for FriendsShell {
     }
 }
 
-/// `displayName`, else `username`.
 pub(crate) fn person_name(person: &FriendPerson) -> String {
     crate::ui::user_display_name(
         person.display_name.as_deref(),
@@ -154,7 +145,6 @@ pub(crate) fn person_name(person: &FriendPerson) -> String {
     .unwrap_or_default()
 }
 
-/// `matchesQuery`.
 pub(crate) fn matches_query(person: &FriendPerson, query: &str) -> bool {
     let needle = query.trim().to_lowercase();
     needle.is_empty()
@@ -164,7 +154,6 @@ pub(crate) fn matches_query(person: &FriendPerson, query: &str) -> bool {
             .any(|value| value.to_lowercase().contains(&needle))
 }
 
-/// `formatSinceMonth`: the month, with the year when it is not this one.
 pub(crate) fn since_month(iso: &str, now: DateTime<Utc>) -> String {
     let Ok(date) = DateTime::parse_from_rfc3339(iso) else {
         return String::new();
@@ -176,7 +165,6 @@ pub(crate) fn since_month(iso: &str, now: DateTime<Utc>) -> String {
     }
 }
 
-/// How long ago a request was made.
 pub(crate) fn ago(iso: &str, now: DateTime<Utc>) -> SharedString {
     let Ok(then) = DateTime::parse_from_rfc3339(iso) else {
         return SharedString::default();
@@ -191,13 +179,11 @@ pub(crate) fn ago(iso: &str, now: DateTime<Utc>) -> SharedString {
     plural(key, count as usize)
 }
 
-/// `t(key, {count})` with the `_one`/`_other` forms.
 pub(crate) fn plural(key: &str, count: usize) -> SharedString {
     let form = if count == 1 { "one" } else { "other" };
     t_with(&format!("{key}_{form}"), &[("count", &count.to_string())])
 }
 
-/// Friendship lived on the server: the buttons of a row can only say that it did not work.
 pub(crate) fn action_failed(cx: &mut App) {
     show_toast(
         cx,
@@ -207,7 +193,6 @@ pub(crate) fn action_failed(cx: &mut App) {
     );
 }
 
-/// The avatar, name and handle of a row, with whatever comes after.
 pub(crate) fn row_frame(
     person: &FriendPerson,
     online: bool,
@@ -281,7 +266,6 @@ pub(crate) fn row_frame(
         .child(words)
 }
 
-/// A rounded 32px button of a row.
 pub(crate) fn pill(
     id: impl Into<gpui::ElementId>,
     bg: gpui::Hsla,
@@ -304,11 +288,9 @@ pub(crate) fn pill(
         .text_color(color)
 }
 
-/// A friend in the share dialog, with its Send button.
 pub struct SendRow;
 
 impl SendRow {
-    /// The row; sending needs the original app's server, so it reports a failure.
     pub fn render(entry: &FriendEntry, cx: &App) -> AnyElement {
         let colors = cx.colors();
         row_frame(&entry.user, entry.online, false, cx)
@@ -326,7 +308,6 @@ impl SendRow {
     }
 }
 
-/// The centred block of an empty list.
 pub(crate) fn empty_state(
     icon: &'static str,
     title: SharedString,
@@ -379,17 +360,14 @@ pub(crate) fn empty_state(
         .into_any_element()
 }
 
-/// The search field and the rows of friends, or the empty block.
 pub struct PersonList;
 
 impl PersonList {
-    /// A search field for [`PersonList::render`].
     pub fn search_input(cx: &mut App) -> Entity<TextInput> {
         use gpui::AppContext as _;
         cx.new(|cx| TextInput::new(cx).placeholder(t("friends.search")).bare())
     }
 
-    /// `rows` are the friends that match the search field; `total` counts all of them.
     pub fn render(
         total: usize,
         search: &Entity<TextInput>,
@@ -454,7 +432,6 @@ impl PersonList {
     }
 }
 
-/// The time and two buttons of an incoming request.
 pub(crate) fn incoming_row(entry: &RequestEntry, now: DateTime<Utc>, cx: &App) -> AnyElement {
     let colors = cx.colors();
     let id = &entry.user.id;
@@ -502,7 +479,6 @@ pub(crate) fn incoming_row(entry: &RequestEntry, now: DateTime<Utc>, cx: &App) -
         .into_any_element()
 }
 
-/// The time and Cancel button of a sent request.
 pub(crate) fn outgoing_row(entry: &RequestEntry, now: DateTime<Utc>, cx: &App) -> AnyElement {
     let colors = cx.colors();
     row_frame(&entry.user, false, false, cx)

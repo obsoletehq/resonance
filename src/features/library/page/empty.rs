@@ -1,5 +1,3 @@
-//! The empty states of `LibraryGrid.tsx`.
-
 use gpui::{
     AnyElement, App, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, div, px, relative,
@@ -12,7 +10,6 @@ use crate::{
     theme::{ActiveTheme as _, radius, text},
 };
 
-/// "Nothing found", or the invitation to add something to the tab.
 pub(super) fn empty_state(tab: Tab, searching: bool, cx: &App) -> AnyElement {
     let colors = cx.colors();
     let column = |height: f32, gap: f32| {
@@ -80,16 +77,16 @@ pub(super) fn empty_state(tab: Tab, searching: bool, cx: &App) -> AnyElement {
     let button = button
         .child(
             crate::icons::svg(if creates {
-                    "icons/mingcute/add-line.svg"
-                } else {
-                    "icons/mingcute/search3-fill.svg"
-                })
-                .size(px(if creates { 16. } else { 15. }))
-                .text_color(if creates {
-                    colors.btn_primary_text
-                } else {
-                    colors.text_primary
-                }),
+                "icons/mingcute/add-line.svg"
+            } else {
+                "icons/mingcute/search3-fill.svg"
+            })
+            .size(px(if creates { 16. } else { 15. }))
+            .text_color(if creates {
+                colors.btn_primary_text
+            } else {
+                colors.text_primary
+            }),
         )
         .child(t(if creates {
             "library.create_playlist"

@@ -14,11 +14,8 @@ use crate::{
 };
 
 const HEIGHT: f32 = 520.;
-/// Logical pixels per baked one.
 const SHRINK: f32 = 4.;
 const ZOOM: f32 = 1.06;
-/// Baked texels the picture reaches past its box: the atlas blends half a texel beyond the
-/// picture's edge, so the box's borders must fall a texel inside it or a seam shows along them.
 const RING: u32 = 1;
 const RETIRED_RING: usize = 4;
 
@@ -34,7 +31,6 @@ impl Asset for Mask {
     type Source = MaskKey;
     type Output = Option<Arc<GrayImage>>;
 
-    // the trait needs a `Send + 'static` future; an `async fn` would capture `&mut App`
     #[allow(clippy::manual_async_fn)]
     fn load(key: MaskKey, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         async move {
@@ -56,7 +52,6 @@ struct TintedState {
     retired: VecDeque<Arc<RenderImage>>,
 }
 
-/// The CSS mask of the whole block: `.95 0%, .68 38%, .2 70%, 0 100%`.
 fn fade(at: f32) -> f32 {
     const STOPS: [(f32, f32); 4] = [(0., 0.95), (0.38, 0.68), (0.7, 0.2), (1., 0.)];
     for pair in STOPS.windows(2) {
@@ -68,7 +63,6 @@ fn fade(at: f32) -> f32 {
     0.
 }
 
-/// The blurred, vertically faded alpha mask for a `key.width` x 520 box.
 fn bake_mask(shape: &RgbaImage, key: MaskKey) -> GrayImage {
     let width = key.width as f32;
     let (w, h) = (
@@ -99,14 +93,12 @@ fn bake_mask(shape: &RgbaImage, key: MaskKey) -> GrayImage {
     })
 }
 
-/// Applies `[r, g, b]` to a pre-blurred alpha mask in GPUI's BGRA byte order.
 fn tint_mask(mask: &GrayImage, [r, g, b]: [u8; 3]) -> Arc<RenderImage> {
     let (w, h) = mask.dimensions();
     let pixels = RgbaImage::from_fn(w, h, |x, y| Rgba([b, g, r, mask.get_pixel(x, y)[0]]));
     Arc::new(RenderImage::new(vec![Frame::new(pixels)]))
 }
 
-/// The 520px high backdrop; size its width and position like a `div`.
 pub fn wave_backdrop(cx: &App) -> impl IntoElement {
     let colors = cx.colors();
     let dark = cx.theme().is_dark;
@@ -118,7 +110,6 @@ pub fn wave_backdrop(cx: &App) -> impl IntoElement {
     let color = [accent.r, accent.g, accent.b].map(|c| (c * 255.).round() as u8);
     canvas(
         move |bounds, window: &mut Window, cx: &mut App| {
-            // steps of 32px keep a resize from baking a picture per frame
             let width = (f32::from(bounds.size.width) / 32.).ceil() as u32 * 32;
             let mask_key = MaskKey { width, dark };
             let state =
@@ -197,7 +188,6 @@ mod tests {
                 (HEIGHT / SHRINK) as u32 + 2 * RING,
             )
         );
-        // the margin carries the shape's edge, so the box's borders fall inside the picture
         let (w, h) = mask.dimensions();
         let middle = mask.get_pixel(w / 2, h / 2)[0];
         assert!(middle > 0);
@@ -207,6 +197,9 @@ mod tests {
         let tinted = tint_mask(&mask, [10, 20, 30]);
         let bytes = tinted.as_bytes(0).unwrap();
         let center_offset = ((h / 2) * w + (w / 2)) as usize * 4;
-        assert_eq!(&bytes[center_offset..center_offset + 4], &[30, 20, 10, middle]);
+        assert_eq!(
+            &bytes[center_offset..center_offset + 4],
+            &[30, 20, 10, middle]
+        );
     }
 }

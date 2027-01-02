@@ -1,6 +1,3 @@
-//! Port of `connectivity/store/{connectivityStore,connectionStatusStore}.ts`: whether YouTube
-//! is reachable, from a probe.
-
 use std::time::{Duration, Instant};
 
 use gpui::{App, Context, Task};
@@ -14,14 +11,12 @@ const PROBE_EVERY: Duration = Duration::from_secs(30);
 pub const TRIP_COUNT: usize = 2;
 pub const TRIP_WINDOW: Duration = Duration::from_secs(60);
 
-/// What is wrong; there is no backend server, so only these two can happen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConnectionIssue {
     Offline,
     YoutubeBlocked,
 }
 
-/// The state of the connection.
 #[derive(Default)]
 pub struct Connectivity {
     pub active_issue: Option<ConnectionIssue>,
@@ -78,7 +73,6 @@ impl Connectivity {
         self.active_issue.is_none()
     }
 
-    /// Probes now, unless a probe is running.
     pub fn check(&mut self, cx: &mut Context<Self>) {
         if self.checking {
             return;
@@ -98,7 +92,6 @@ impl Connectivity {
         }));
     }
 
-    /// The dialog opens by itself once per kind of issue.
     fn present(&mut self, issue: Option<ConnectionIssue>) {
         self.active_issue = issue;
         match issue {
@@ -114,7 +107,6 @@ impl Connectivity {
         }
     }
 
-    /// A request failed on the network: two within a minute trigger a probe.
     pub fn record_failure(&mut self, cx: &mut Context<Self>) {
         let now = Instant::now();
         self.failures.retain(|at| now - *at <= TRIP_WINDOW);

@@ -1,5 +1,3 @@
-//! Albums, playlists and their further pages (`collections.ts`).
-
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -30,7 +28,6 @@ const ALBUM_PLAYLIST_PREFIX: &str = "OLAK5uy_";
 static ALBUM_BROWSE_ID: LazyLock<Option<Regex>> =
     LazyLock::new(|| pattern(r"MPREb_[A-Za-z0-9_-]+"));
 
-/// True for an album's `OLAK5uy_` playlist id.
 pub fn is_album_playlist_id(id: &str) -> bool {
     id.starts_with(ALBUM_PLAYLIST_PREFIX)
 }
@@ -60,12 +57,10 @@ pub async fn album_with(transport: &impl Transport, album_id: &str) -> Result<Co
     map_album_details(&browse_id, &body).ok_or(Error::NotFound)
 }
 
-/// An album by its `MPREb_…` browse id or its `OLAK5uy_…` playlist id.
 pub async fn album(album_id: &str) -> Result<CollectionDetails> {
     album_with(&Live, album_id).await
 }
 
-/// The token after a track list's rows: a trailing item, or the shelf's `continuations`.
 fn shelf_token(shelf: &Value, rows: &[Value]) -> Option<String> {
     let trailing = rows
         .iter()
@@ -81,8 +76,6 @@ fn shelf_token(shelf: &Value, rows: &[Value]) -> Option<String> {
     trailing.or_else(listed).map(str::to_owned)
 }
 
-/// Where the track list of a playlist page goes on. The section list's own continuation
-/// (suggestions) is not part of the playlist.
 fn playlist_token(body: &Value) -> Option<String> {
     let mut has_shelf = false;
     for key in ["musicPlaylistShelfRenderer", "musicShelfRenderer"] {
@@ -133,12 +126,10 @@ pub async fn playlist_with_occurrences(
     playlist_page(transport, playlist_id, true).await
 }
 
-/// A public playlist page: its first tracks and the token of the rest.
 pub async fn playlist(playlist_id: &str) -> Result<CollectionDetails> {
     playlist_with(&Live, playlist_id).await
 }
 
-/// A browse id that lists tracks without a playlist header, such as FEmusic_liked_videos.
 pub async fn browse_tracks_with(
     transport: &impl Transport,
     browse_id: &str,
@@ -151,18 +142,15 @@ pub async fn browse_tracks(browse_id: &str) -> Result<(Vec<Track>, Option<String
     browse_tracks_with(&Live, browse_id).await
 }
 
-/// The tracks and next token of a continuation answer, in either shape youtube uses.
 fn continuation_page_with(
     body: &Value,
     preserve_occurrences: bool,
 ) -> Option<(Vec<Track>, Option<String>)> {
-    // new: `onResponseReceivedActions[].appendContinuationItemsAction`
     let appended = items(body, "onResponseReceivedActions")
         .iter()
         .find_map(|action| {
             object(action, "appendContinuationItemsAction")?.get("continuationItems")
         });
-    // old: `continuationContents.<shelf>Continuation`
     let (shelf, rows) = match appended {
         Some(rows) => (rows, rows.as_array()?.as_slice()),
         None => {
@@ -194,7 +182,6 @@ async fn more_tracks_page(
     let body = fetch_continuation(transport, continuation).await?;
     let page = match continuation_page_with(&body, preserve_occurrences) {
         Some(page) => Some(page),
-        // an old style token is only understood in the url
         None => {
             let query = format!("&ctoken={continuation}&continuation={continuation}");
             let body = json!({ "continuation": continuation });
@@ -224,7 +211,6 @@ pub async fn more_tracks_with_occurrences(
     more_tracks_page(transport, continuation, true).await
 }
 
-/// The next page of a collection's tracks and the token after it.
 pub async fn more_tracks(continuation: &str) -> Result<(Vec<Track>, Option<String>)> {
     more_tracks_with(&Live, continuation).await
 }

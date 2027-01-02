@@ -1,9 +1,6 @@
-//! TTML and Apple Music AAML XML lyrics parser (ported from limusic).
-
 use super::lrc::with_ends;
 use crate::models::{LyricLine, LyricWord, Lyrics};
 
-/// Parses TTML / AAML XML into timed or plain lyrics.
 pub fn read(xml: &str) -> Option<Lyrics> {
     let lines = parse(xml);
     if lines.is_empty() {
@@ -19,14 +16,12 @@ pub fn read(xml: &str) -> Option<Lyrics> {
     })
 }
 
-/// Parses `<p begin="..." end="...">` elements and their timed `<span>` word elements.
 pub fn parse(xml: &str) -> Vec<LyricLine> {
     let mut lines = Vec::new();
     let mut has_times = false;
     let mut pos = 0;
     while let Some(p_start) = xml[pos..].find("<p") {
         let abs_start = pos + p_start;
-        // Skip tags like `<param>` that merely start with `<p`.
         let after_p = xml.as_bytes().get(abs_start + 2).copied();
         if !matches!(after_p, Some(b' ' | b'>' | b'\t' | b'\n' | b'\r')) {
             pos = abs_start + 2;
@@ -68,11 +63,7 @@ pub fn parse(xml: &str) -> Vec<LyricLine> {
             words,
         });
     }
-    if has_times {
-        with_ends(lines)
-    } else {
-        lines
-    }
+    if has_times { with_ends(lines) } else { lines }
 }
 
 fn parse_spans(
@@ -156,14 +147,17 @@ fn parse_spans(
     (plain.trim().to_owned(), words)
 }
 
-/// Parses TTML timestamps: `hh:mm:ss.fff`, `mm:ss.fff`, `ss.fff`, `12.3s`, `1230ms`.
 pub(super) fn parse_time(raw: &str) -> Option<u64> {
     let raw = raw.trim();
     if raw.is_empty() {
         return None;
     }
     if let Some(ms) = raw.strip_suffix("ms") {
-        return ms.trim().parse::<f64>().ok().map(|v| v.max(0.).round() as u64);
+        return ms
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .map(|v| v.max(0.).round() as u64);
     }
     if let Some(secs) = raw.strip_suffix('s') {
         return secs
@@ -200,7 +194,6 @@ fn parse_xml_attr(tag: &str, attr: &str) -> Option<String> {
         while let Some(rel) = tag[search_from..].find(&needle) {
             let pos = search_from + rel;
             let before = tag.as_bytes()[..pos].last().copied();
-            // Match either ` attr="..."` or `ns:attr="..."`.
             if matches!(before, None | Some(b' ' | b'\t' | b'\n' | b'\r' | b':')) {
                 let value_start = pos + needle.len();
                 let value_end = tag[value_start..].find(quote)? + value_start;
@@ -286,7 +279,10 @@ mod tests {
         assert_eq!(lyrics.lines[0].words.len(), 2);
         assert_eq!(lyrics.lines[0].words[0].text, "Don't ");
         assert_eq!(
-            (lyrics.lines[0].words[0].start_ms, lyrics.lines[0].words[0].end_ms),
+            (
+                lyrics.lines[0].words[0].start_ms,
+                lyrics.lines[0].words[0].end_ms
+            ),
             (1000, 1800)
         );
         assert_eq!(lyrics.lines[0].words[1].text, "stop");
@@ -311,7 +307,11 @@ mod tests {
         let lyrics = read(xml).unwrap();
         assert_eq!(lyrics.lines.len(), 1);
         assert_eq!(lyrics.lines[0].start_ms, 1000);
-        let texts: Vec<&str> = lyrics.lines[0].words.iter().map(|w| w.text.as_str()).collect();
+        let texts: Vec<&str> = lyrics.lines[0]
+            .words
+            .iter()
+            .map(|w| w.text.as_str())
+            .collect();
         assert_eq!(texts, vec!["Hey ", "(oh ", "yeah)"]);
     }
 }

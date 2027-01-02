@@ -1,5 +1,3 @@
-//! Port of `home/store/wavePrefsStore.ts`.
-
 use serde::{Deserialize, Serialize};
 
 use super::{Notify, field, stored_map};
@@ -16,7 +14,6 @@ pub enum WaveDiscovery {
     Fresh,
 }
 
-/// The settings of My Wave.
 #[derive(Default)]
 pub struct WavePrefs {
     style_id: Option<String>,

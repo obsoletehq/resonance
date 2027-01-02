@@ -1,6 +1,3 @@
-//! Port of `player/store/hiddenStore.ts`: what recommendations must not play, kept locally as
-//! part of the library.
-
 use serde::{Deserialize, Serialize};
 
 use super::{Notify, library::Library};
@@ -14,7 +11,6 @@ pub enum HiddenKind {
     Artist,
 }
 
-/// A hidden song or artist.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct HiddenItem {
@@ -28,7 +24,6 @@ pub struct HiddenItem {
     pub hidden_at: String,
 }
 
-/// Words that start a version suffix: "song - slowed reverb" is the same song.
 const VERSION_TAGS: [&str; 13] = [
     "slowed",
     "reverb",
@@ -58,7 +53,6 @@ fn artist_key(name: &str) -> String {
         .join(" ")
 }
 
-/// Artists named before the dash of "A x B - Song".
 fn credited_in_title(title: &str) -> Vec<String> {
     let Some((head, _)) = [" - ", " – ", " — "]
         .iter()
@@ -122,7 +116,6 @@ fn first_artist(track: &Track) -> &str {
         .map_or("", |artist| artist.name.trim())
 }
 
-/// Whether the track is hidden, by id, by artist, or as another upload of a hidden song.
 pub fn is_hidden_track(track: &Track, items: &[HiddenItem]) -> bool {
     if items.is_empty() {
         return false;
@@ -150,7 +143,6 @@ pub fn is_hidden_track(track: &Track, items: &[HiddenItem]) -> bool {
 }
 
 impl Library {
-    /// Newest first.
     pub fn hidden(&self) -> &[HiddenItem] {
         &self.data.hidden
     }
@@ -186,7 +178,6 @@ impl Library {
         );
     }
 
-    /// Hides a song, or its first artist.
     pub fn hide_track(
         &mut self,
         kind: HiddenKind,

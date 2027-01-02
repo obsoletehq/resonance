@@ -1,6 +1,3 @@
-//! `StickyHeader.tsx`. GPUI has no `position: sticky`: place it over the scroll container as
-//! its sibling inside a `relative` box.
-
 use std::time::Duration;
 
 use gpui::{
@@ -19,7 +16,6 @@ use crate::{
 
 type OnBack = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// A 56px strip at the top of a page: back, and the page's name once scrolled.
 #[derive(IntoElement)]
 pub struct StickyHeader {
     id: ElementId,
@@ -46,7 +42,6 @@ impl StickyHeader {
         }
     }
 
-    /// Whether the name pill is shown.
     pub fn scrolled(mut self, scrolled: bool) -> Self {
         self.scrolled = scrolled;
         self
@@ -67,7 +62,6 @@ impl StickyHeader {
         self
     }
 
-    /// Replaces the default of going back in history.
     pub fn on_back(
         mut self,
         on_back: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -81,7 +75,6 @@ impl StickyHeader {
         self
     }
 
-    /// Where back goes when there is no history.
     pub fn fallback_route(mut self, route: Route) -> Self {
         self.fallback = route;
         self

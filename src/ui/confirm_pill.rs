@@ -1,5 +1,3 @@
-//! Port of `ConfirmPill.tsx`: a two-step destructive action in one pill.
-
 use std::{rc::Rc, time::Duration, time::Instant};
 
 use gpui::{
@@ -39,7 +37,6 @@ struct PillState {
 
 type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// Disarms once the pointer is really outside; a press does not count as leaving.
 fn pointer_leave(state: Entity<PillState>) -> impl IntoElement {
     canvas(
         |_, _, _| (),
@@ -78,7 +75,6 @@ fn disarm(state: &Entity<PillState>, cx: &mut App) {
     });
 }
 
-/// Hover names the action, the first click arms it, the second confirms.
 #[derive(IntoElement)]
 pub struct ConfirmPill {
     id: ElementId,
@@ -91,7 +87,6 @@ pub struct ConfirmPill {
 }
 
 impl ConfirmPill {
-    /// `label` at rest, `action_label` on hover, `confirm_label` once armed.
     pub fn new(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,
@@ -109,13 +104,11 @@ impl ConfirmPill {
         }
     }
 
-    /// Shows the label only and ignores the pointer.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
-    /// Runs on the second click.
     pub fn on_confirm(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_confirm = Some(Rc::new(handler));
         self
@@ -169,7 +162,6 @@ impl RenderOnce for ConfirmPill {
             Mode::Armed => (red, theme::white(1.)),
         };
 
-        // every label takes its width, none of its height
         let mut sizers = vec![self.label.clone(), self.action_label.clone()];
         if armed {
             sizers.push(self.confirm_label.clone());
@@ -211,7 +203,6 @@ impl RenderOnce for ConfirmPill {
                 ("confirm-out", swaps),
                 Animation::new(SWAP),
                 move |this, t| {
-                    // gone after 120 of the 280ms
                     this.top(relative(-ease(t)))
                         .opacity((1. - t * 280. / 120.).max(0.))
                 },

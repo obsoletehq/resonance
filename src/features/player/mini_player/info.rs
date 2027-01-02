@@ -1,5 +1,3 @@
-//! The left third of the bottom player: cover, title, artists, like and the track's menu.
-
 use std::time::Duration;
 
 use gpui::{
@@ -30,17 +28,14 @@ fn open_fullscreen(cx: &mut App) {
     Player::global(cx).update(cx, |player, cx| player.set_fullscreen(true, cx));
 }
 
-/// Cover, title and artists of the playing track.
 pub(super) struct InfoPane {
     track: Option<Track>,
     liked: bool,
-    /// The track that just left, for its way out, and how many swaps happened.
     left: Option<Track>,
     swaps: usize,
     pub(super) menu: Option<Point<Pixels>>,
     lyrics: bool,
     lyrics_task: Option<Task<()>>,
-    /// The background behind the pane.
     pub(super) surface: gpui::Hsla,
     _subscriptions: [Subscription; 4],
 }
@@ -60,8 +55,12 @@ impl InfoPane {
         let _subscriptions = [
             cx.observe(&player, |this, _, cx| this.refresh(cx)),
             cx.observe(&library, |this, _, cx| this.refresh(cx)),
-            cx.observe(&crate::state::AccountLikes::global(cx), |this, _, cx| this.refresh(cx)),
-            cx.observe(&crate::state::YoutubeLibrary::global(cx), |this, _, cx| this.refresh(cx)),
+            cx.observe(&crate::state::AccountLikes::global(cx), |this, _, cx| {
+                this.refresh(cx)
+            }),
+            cx.observe(&crate::state::YoutubeLibrary::global(cx), |this, _, cx| {
+                this.refresh(cx)
+            }),
         ];
         let (track, liked) = current(cx);
         Self {
@@ -94,7 +93,6 @@ impl InfoPane {
         cx.notify();
     }
 
-    /// Opens the track's menu at `at`.
     pub(super) fn open_menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         let Some(id) = self.track.as_ref().map(|t| t.id.clone()) else {
             return;
@@ -114,7 +112,6 @@ impl InfoPane {
         cx.notify();
     }
 
-    /// The track's menu without like (the heart is beside it), with "Stats for nerds".
     fn menu_items(&self, track: &Track, cx: &mut App) -> Vec<MenuItem> {
         let extras = MenuExtras {
             lyrics_stored: self.lyrics,
@@ -135,7 +132,6 @@ impl InfoPane {
         items
     }
 
-    /// Title over artists. `live` is the one that reacts; the leaving one is only drawn.
     fn text(&self, track: Option<&Track>, live: bool, cx: &App) -> AnyElement {
         let colors = cx.colors();
         let title: SharedString = match track {
@@ -247,7 +243,6 @@ impl Render for InfoPane {
         let texts = if swaps == 0 {
             texts.child(incoming)
         } else {
-            // the old one leaves upwards while the new one comes in from below
             let leaving = self.text(self.left.as_ref(), false, cx);
             texts
                 .child(

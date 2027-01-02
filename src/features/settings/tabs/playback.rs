@@ -1,5 +1,3 @@
-//! `PlaybackTab.tsx`.
-
 use gpui::{App, Context, IntoElement, Render, SharedString, Subscription, Window, prelude::*, px};
 
 use crate::{
@@ -9,7 +7,6 @@ use crate::{
     ui::{MenuSelect, SelectOption, ToggleSwitch},
 };
 
-/// Autoplay, clicks, startup and the audio output.
 pub struct PlaybackTab {
     _player: Subscription,
 }
@@ -43,7 +40,6 @@ impl Render for PlaybackTab {
             None => system_default,
         };
         let devices = player_ref.output_devices();
-        // a device that is gone shows as the system default
         let selected = if devices
             .iter()
             .any(|device| device.id == state.output_device)

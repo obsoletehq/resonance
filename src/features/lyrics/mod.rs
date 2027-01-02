@@ -1,5 +1,3 @@
-//! Port of `src/features/lyrics`.
-
 mod canvas_view;
 mod model;
 mod notch_controls;

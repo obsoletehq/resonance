@@ -1,5 +1,3 @@
-//! Port of `engine/trackAudioOverrides.ts`: speed, pitch, reverb and EQ remembered per track.
-
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
@@ -52,11 +50,9 @@ pub struct TrackAudioOverride {
     pub speed_pitch: Option<SpeedPitch>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eq: Option<EqSetting>,
-    /// Unix milliseconds.
     pub updated_at: u64,
 }
 
-/// Keyed by track id.
 pub type TrackAudioOverrides = HashMap<String, TrackAudioOverride>;
 
 pub const MAX_TRACK_AUDIO_OVERRIDES: usize = 1000;
@@ -72,7 +68,6 @@ fn flag(value: &Value, key: &str, fallback: bool) -> bool {
     value.get(key).and_then(Value::as_bool).unwrap_or(fallback)
 }
 
-/// `None` when the value is not an object; broken fields take their defaults.
 pub fn normalize_speed_pitch(raw: &Value) -> Option<SpeedPitch> {
     raw.is_object().then(|| SpeedPitch {
         playback_rate: number(raw, "playbackRate", 1.0, 0.5, 2.0),

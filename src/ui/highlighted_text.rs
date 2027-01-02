@@ -1,5 +1,3 @@
-//! `HighlightedText.tsx` with `findHighlightRanges` of `shared/utils/trackSearch.ts`.
-
 use std::ops::Range;
 
 use gpui::{App, HighlightStyle, IntoElement, RenderOnce, SharedString, StyledText, Window};
@@ -7,7 +5,6 @@ use unicode_normalization::{UnicodeNormalization as _, char::is_combining_mark};
 
 use crate::theme::ActiveTheme as _;
 
-/// Case and accents folded, typographic apostrophes and dashes made plain.
 fn fold_char(ch: char) -> impl Iterator<Item = char> {
     std::iter::once(ch)
         .nfkd()
@@ -25,14 +22,12 @@ fn tokenize(query: &str) -> Vec<String> {
     folded.split_whitespace().map(str::to_owned).collect()
 }
 
-/// Byte ranges of `text` covered by the words of `query`, merged and in order.
 pub fn find_highlight_ranges(text: &str, query: &str) -> Vec<Range<usize>> {
     let tokens = tokenize(query);
     if text.is_empty() || tokens.is_empty() {
         return Vec::new();
     }
     let mut folded = String::new();
-    // for every folded byte, the original character it came from
     let mut origin = Vec::new();
     for (at, ch) in text.char_indices() {
         for c in fold_char(ch) {
@@ -59,7 +54,6 @@ pub fn find_highlight_ranges(text: &str, query: &str) -> Vec<Range<usize>> {
     merged
 }
 
-/// Text with the parts matching the query softly marked. Inherits the surrounding text style.
 #[derive(IntoElement)]
 pub struct HighlightedText {
     text: SharedString,

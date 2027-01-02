@@ -1,6 +1,3 @@
-//! `VolumePicker.tsx` and the bottom player's `HorizontalVolumeControl`: a mute button and a
-//! level bar that can be dragged and scrolled.
-
 use std::rc::Rc;
 
 use gpui::{
@@ -20,17 +17,13 @@ use crate::{
     ui::TooltipExt as _,
 };
 
-/// One wheel notch on the slider.
 const WHEEL_STEP: f32 = 0.04;
 
 type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// Sizes and colors of a [`VolumeControl`].
 #[derive(Clone, Copy, Debug)]
 pub struct VolumeLook {
-    /// Morphing solid icons, else the outlined ones.
     pub morph: bool,
-    /// Below this level the icon shows one wave.
     pub low_below: f32,
     pub icon_size: Pixels,
     pub button_width: Pixels,
@@ -40,10 +33,8 @@ pub struct VolumeLook {
     pub icon_hover_color: Hsla,
     pub button_hover_bg: Option<Hsla>,
     pub icon_opacity: f32,
-    /// `None` takes the room that is left.
     pub track_width: Option<Pixels>,
     pub track_height: f32,
-    /// How much the bar thickens under the pointer.
     pub active_scale: f32,
     pub track: Hsla,
     pub track_active: Hsla,
@@ -52,7 +43,6 @@ pub struct VolumeLook {
 }
 
 impl VolumeLook {
-    /// The bottom player's 80px bar.
     pub fn mini(cx: &App) -> Self {
         let colors = cx.colors();
         let dark = cx.theme().is_dark;
@@ -93,7 +83,6 @@ impl VolumeLook {
         }
     }
 
-    /// The `sm` picker of the fullscreen player: white, 22px icon.
     pub fn fullscreen() -> Self {
         Self {
             morph: true,
@@ -117,7 +106,6 @@ impl VolumeLook {
     }
 }
 
-/// The volume of the player.
 #[derive(IntoElement)]
 pub struct VolumeControl {
     id: ElementId,
@@ -134,7 +122,6 @@ impl VolumeControl {
         }
     }
 
-    /// Runs when the button or the bar is pressed (the bottom player closes its popups).
     pub fn on_interact(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_interact = Some(Rc::new(handler));
         self
@@ -147,7 +134,6 @@ fn set_level(level: f32, cx: &mut App) {
     });
 }
 
-/// The wheel moved up: a step louder, down: a step quieter.
 fn wheel(event: &ScrollEvent, cx: &mut App) {
     let y = match event.delta {
         ScrollDelta::Lines(delta) => delta.y,

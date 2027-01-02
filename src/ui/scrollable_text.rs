@@ -1,5 +1,3 @@
-//! `ScrollableText.tsx`: a line that scrolls to its end while hovered, if it does not fit.
-
 use std::time::{Duration, Instant};
 
 use gpui::{
@@ -66,7 +64,6 @@ impl Marquee {
     }
 }
 
-/// One line of text. Text styles given to it apply to the line.
 #[derive(IntoElement)]
 pub struct ScrollableText {
     id: ElementId,
@@ -89,19 +86,16 @@ impl ScrollableText {
         }
     }
 
-    /// Scrolls while the surrounding row is hovered too.
     pub fn parent_hovered(mut self, hovered: bool) -> Self {
         self.parent_hovered = hovered;
         self
     }
 
-    /// The background the edges fade into; `bg_primary` when unset.
     pub fn fade_color(mut self, color: Hsla) -> Self {
         self.fade = Some(color);
         self
     }
 
-    /// For text over a gradient or picture: an ellipsis at rest instead of the edge fade.
     pub fn no_fade(mut self) -> Self {
         self.no_fade = true;
         self
@@ -147,7 +141,6 @@ impl RenderOnce for ScrollableText {
                     ("marquee", generation),
                     Animation::new(duration.max(Duration::from_millis(1))),
                     move |line, delta| {
-                        // forward is linear, the way back eases out
                         let t = if to == 0. {
                             1. - (1. - delta).powi(2)
                         } else {
@@ -159,7 +152,6 @@ impl RenderOnce for ScrollableText {
                 .into_any_element()
         };
 
-        // an unshrunk invisible copy gives the natural width
         let probe = div()
             .absolute()
             .top_0()

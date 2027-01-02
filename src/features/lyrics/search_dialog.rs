@@ -1,6 +1,3 @@
-//! Another text for a track: found by hand, from a file or recognized. Port of the picker of
-//! `Lyrics.tsx`.
-
 use std::{path::PathBuf, time::Duration};
 
 use gpui::{
@@ -27,7 +24,6 @@ use crate::{
 };
 
 const TYPING_PAUSE: Duration = Duration::from_millis(280);
-/// A text of this length or closer is probably of this very recording.
 const SAME_LENGTH_MS: u64 = 4_000;
 const LARGEST_FILE: u64 = 1 << 20;
 
@@ -54,7 +50,6 @@ enum Results {
     Failed,
 }
 
-/// Shows while `Modals.open` is `Modal::LyricsSearch`.
 pub struct LyricsSearchDialog {
     track: Option<Track>,
     initial_query: String,
@@ -382,15 +377,11 @@ impl LyricsSearchDialog {
                     .children(rows)
                     .when(loading_more, |this| {
                         this.child(
-                            div()
-                                .flex()
-                                .justify_center()
-                                .py(px(8.))
-                                .child(
-                                    Spinner::new()
-                                        .size(px(14.))
-                                        .color(cx.colors().text_tertiary),
-                                ),
+                            div().flex().justify_center().py(px(8.)).child(
+                                Spinner::new()
+                                    .size(px(14.))
+                                    .color(cx.colors().text_tertiary),
+                            ),
                         )
                     })
                     .into_any_element()

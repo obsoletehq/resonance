@@ -1,5 +1,3 @@
-//! Cover addresses at the wanted size, and the local playlist cover (`playlistCover.ts`).
-
 use std::{
     borrow::Cow,
     path::{Path, PathBuf},
@@ -8,9 +6,7 @@ use std::{
 
 use regex::Regex;
 
-/// Side of a saved playlist cover, at most.
 pub const COVER_OUTPUT_SIDE: u32 = 1024;
-/// Largest file the picker accepts.
 pub const COVER_MAX_PICK_BYTES: u64 = 40 * 1024 * 1024;
 
 static BOX_SIZE: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"=w(\d+)-h(\d+)").ok());
@@ -18,10 +14,10 @@ static SQUARE_SIZE: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"=s(\
 
 /// Percent-encoded `file://` URL for a local path (safe for `#`, `?`, `%`, and Windows drives).
 pub fn file_url(path: &Path) -> String {
-    url::Url::from_file_path(path).map_or_else(|()| format!("file://{}", path.display()), Into::into)
+    url::Url::from_file_path(path)
+        .map_or_else(|()| format!("file://{}", path.display()), Into::into)
 }
 
-/// Decodes a `file://` URL (or raw path) back to a local filesystem path.
 pub fn file_path(raw: &str) -> Option<PathBuf> {
     if raw.starts_with("file://") {
         url::Url::parse(raw)
@@ -61,8 +57,6 @@ pub fn sized(url: &str, px: u32) -> String {
     }
 }
 
-/// Strips volatile YouTube signing query params (`sqp`, `rs`) on `i.ytimg.com` URLs so
-/// memory and disk caches reuse the same image when YouTube rotates tokens between requests.
 pub fn canonical_cache_url(url: &str) -> Cow<'_, str> {
     if !url.contains("i.ytimg.com/") {
         return Cow::Borrowed(url);
@@ -89,7 +83,6 @@ pub fn canonical_cache_url(url: &str) -> Cow<'_, str> {
     }
 }
 
-/// The square cut out of a picked image.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CoverCrop {
     pub x: u32,
@@ -97,7 +90,6 @@ pub struct CoverCrop {
     pub side: u32,
 }
 
-/// The centred square of a `width` by `height` image.
 pub fn center_crop_of(width: u32, height: u32) -> CoverCrop {
     let side = width.min(height);
     CoverCrop {
@@ -107,12 +99,10 @@ pub fn center_crop_of(width: u32, height: u32) -> CoverCrop {
     }
 }
 
-/// Side of the saved cover for a crop: between 200 and [`COVER_OUTPUT_SIDE`].
 pub fn output_side_of(crop: CoverCrop) -> u32 {
     crop.side.clamp(200, COVER_OUTPUT_SIDE)
 }
 
-/// Why a picked file is refused, as the i18n key under `playlist.cover.errors`.
 pub fn check_picked_file(path: &Path) -> Result<(), &'static str> {
     let extension = path
         .extension()
@@ -130,16 +120,13 @@ pub fn check_picked_file(path: &Path) -> Result<(), &'static str> {
     }
 }
 
-/// Largest picture the cover picker decodes; a small compressed file can hide a huge bitmap.
 const MAX_COVER_PIXELS: u64 = 64_000_000;
 const MAX_COVER_SIDE: u32 = 8192;
 
-/// Crops `source` to its centred square and writes it as png to `target`. Blocking.
 pub fn render_cover(source: &Path, target: &Path) -> Result<PathBuf, &'static str> {
     let (width, height) =
         image::image_dimensions(source).map_err(|_| "playlist.cover.errors.image_type")?;
-    if u64::from(width) * u64::from(height) > MAX_COVER_PIXELS
-        || width.max(height) > MAX_COVER_SIDE
+    if u64::from(width) * u64::from(height) > MAX_COVER_PIXELS || width.max(height) > MAX_COVER_SIDE
     {
         return Err("playlist.cover.errors.image_too_big");
     }
@@ -153,7 +140,6 @@ pub fn render_cover(source: &Path, target: &Path) -> Result<PathBuf, &'static st
     let cropped = image
         .crop_imm(crop.x, crop.y, crop.side, crop.side)
         .resize_exact(side, side, image::imageops::FilterType::Lanczos3);
-    // the full picture is not needed while the cover is encoded
     drop(image);
     cropped
         .save_with_format(target, image::ImageFormat::Png)

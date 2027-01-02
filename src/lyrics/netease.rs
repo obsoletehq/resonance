@@ -1,9 +1,3 @@
-//! Word-timed lyrics of NetEase Cloud Music, whose catalogue covers a lot of western music too.
-//! Port of `lyrics_words.rs`.
-//!
-//! A YRC line is `[lineStart,lineLength](wordStart,wordLength,0)Word (…)next …`. Title, artist
-//! and length all have to agree: wrong word timing is worse than none.
-
 use std::time::Duration;
 
 use serde_json::Value;
@@ -31,7 +25,6 @@ fn has_cjk(text: &str) -> bool {
         .any(|c| matches!(c, '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}'))
 }
 
-/// "作词 : Name" or "Composer : Name" at the top of a text.
 fn is_credit(line: &str) -> bool {
     let Some((label, _)) = line.split_once([':', '：']) else {
         return false;
@@ -58,7 +51,6 @@ fn is_credit(line: &str) -> bool {
 fn parse_yrc(source: &str) -> Vec<LyricLine> {
     let mut lines = Vec::new();
     for row in source.lines().map(str::trim) {
-        // the other rows are JSON
         let Some((head, mut rest)) = row.strip_prefix('[').and_then(|row| row.split_once(']'))
         else {
             continue;
@@ -102,7 +94,6 @@ fn parse_yrc(source: &str) -> Vec<LyricLine> {
     with_ends(lines)
 }
 
-/// Lower case words without what stands in brackets: "(Remastered 2009)", "[Live]".
 fn plain_name(value: &str) -> String {
     let mut depth = 0_u32;
     let mut out = String::new();
@@ -117,14 +108,12 @@ fn plain_name(value: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The share of the words of `want` that are in `have`.
 fn share(want: &str, have: &str) -> f64 {
     let have: Vec<&str> = have.split(' ').collect();
     let want: Vec<&str> = want.split(' ').collect();
     want.iter().filter(|word| have.contains(word)).count() as f64 / want.len().max(1) as f64
 }
 
-/// `(id, time scale)` of the best song of an answer.
 fn pick(
     songs: &[Value],
     title: &str,
@@ -169,7 +158,6 @@ fn pick(
         if score < 0.62 {
             continue;
         }
-        // of equal scores the closer length wins, then NetEase's own order
         let apart = if duration_ms > 0 && length > 0 && scale == 1. {
             duration_ms.abs_diff(length) as f64 * 1e-7
         } else {
@@ -199,7 +187,6 @@ async fn get(url: &str, query: &[(&str, &str)]) -> Result<Value> {
     )?)
 }
 
-/// Words when the song has them, else its lines; `None` without a trustworthy match.
 pub(super) async fn find(wanted: &Wanted) -> Result<Option<Lyrics>> {
     let clean = strip_noise(&wanted.title);
     let title = if clean.is_empty() {

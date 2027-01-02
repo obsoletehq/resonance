@@ -1,5 +1,3 @@
-//! A `musicResponsiveListItemRenderer` row as a [`Track`] (`track.ts`).
-
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -41,7 +39,6 @@ pub fn has_explicit_badge(value: &Value) -> bool {
     }
 }
 
-/// "3:05" or "1:02:03"; `None` for anything else and for zero.
 pub fn parse_duration_ms(value: &str) -> Option<u64> {
     let parts: Vec<&str> = value.trim().split(':').collect();
     let numeric = |part: &&str| {
@@ -63,7 +60,6 @@ pub fn parse_duration_ms(value: &str) -> Option<u64> {
     (total > 0).then_some(total * 1000)
 }
 
-/// The first duration among the runs, 0 when there is none.
 pub fn duration_from_runs(runs: &[&Value]) -> u64 {
     runs.iter()
         .find_map(|run| str_of(run, "text").and_then(parse_duration_ms))
@@ -161,7 +157,6 @@ fn segment_text(segment: &[&Value]) -> String {
     joined.trim().to_owned()
 }
 
-/// The artists of a subtitle whose names link nowhere ("Song • A, B • 2:07").
 pub fn fallback_artists_from_runs(runs: &[&Value]) -> Vec<TrackArtist> {
     let mut segments: Vec<Vec<&Value>> = vec![Vec::new()];
     for &run in runs {
@@ -226,7 +221,6 @@ pub fn fallback_artists_from_runs(runs: &[&Value]) -> Vec<TrackArtist> {
     }
 }
 
-/// A list row (wrapped in `musicResponsiveListItemRenderer` or not) that plays a video.
 pub fn map_innertube_track(raw: &Value, fallback_artists: &[TrackArtist]) -> Option<Track> {
     let renderer = object(raw, "musicResponsiveListItemRenderer")
         .or_else(|| Some(raw).filter(|raw| raw.is_object()))?;

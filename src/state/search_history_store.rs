@@ -1,5 +1,3 @@
-//! Port of `search/store/searchHistoryStore.ts`.
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -21,7 +19,6 @@ pub enum SearchHistoryKind {
     Query,
 }
 
-/// One remembered search or opened result.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SearchHistoryItem {
@@ -39,7 +36,6 @@ pub struct SearchHistoryItem {
     pub timestamp: i64,
 }
 
-/// Recent searches, newest first.
 #[derive(Default)]
 pub struct SearchHistory {
     items: Vec<SearchHistoryItem>,
@@ -58,7 +54,6 @@ impl SearchHistory {
         &self.items
     }
 
-    /// Moves the item to the front; queries are the same by their trimmed, lowercased text.
     pub fn add_item(&mut self, mut item: SearchHistoryItem, cx: &mut impl Notify) {
         let text = item.title.trim().to_lowercase();
         self.items.retain(|other| {

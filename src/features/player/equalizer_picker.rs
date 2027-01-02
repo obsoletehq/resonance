@@ -1,5 +1,3 @@
-//! `EqualizerPicker.tsx`: the ten band equalizer with its presets.
-
 use gpui::{
     AnimationExt as _, AnyElement, App, AppContext as _, Context, ElementId, Entity, FontWeight,
     IntoElement, Render, ScrollDelta, SharedString, SpringAnimation, SpringConfig, Subscription,
@@ -52,7 +50,6 @@ impl Tab {
     }
 }
 
-/// What the picker shows of the player.
 #[derive(Clone, PartialEq, Default)]
 struct Shown {
     enabled: bool,
@@ -73,7 +70,6 @@ fn shown(cx: &App) -> Shown {
     }
 }
 
-/// Touching a band or a preset means "I want the EQ": it is switched on.
 fn apply_gains(gains: Vec<f32>, cx: &mut App) {
     Player::global(cx).update(cx, |player, cx| {
         player.set_eq_gains(gains, cx);
@@ -103,7 +99,6 @@ fn format_db(db: f32) -> String {
     }
 }
 
-/// The equalizer: on/off, presets by tab, the bands and "save for this song".
 pub struct EqualizerPicker {
     tab: Tab,
     naming: Option<(Entity<TextInput>, Subscription)>,
@@ -123,7 +118,6 @@ impl EqualizerPicker {
             }
         });
         let shown = shown(cx);
-        // open on the tab that holds the curve in use
         let tab = match find_eq_preset(&shown.gains) {
             Some(preset) => Tab::Preset(preset.category),
             None if find_eq_custom_preset(&shown.presets, &shown.gains).is_some() => Tab::Custom,
@@ -496,7 +490,6 @@ impl EqualizerPicker {
         let layer = if dragging {
             level(layer, ratio).into_any_element()
         } else {
-            // about the original's 320ms glide
             layer
                 .with_spring(
                     ("eq-level", index),

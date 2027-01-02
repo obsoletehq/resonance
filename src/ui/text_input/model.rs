@@ -1,5 +1,3 @@
-//! Pure editing logic: undo history, grapheme and word boundaries, offsets and masking.
-
 use std::{
     ops::Range,
     time::{Duration, Instant},
@@ -22,7 +20,6 @@ pub(super) enum EditKind {
     Other,
 }
 
-/// Undo and redo snapshots; a run of typing or erasing is one step.
 #[derive(Default)]
 pub(super) struct History {
     undo: Vec<Snapshot>,
@@ -46,7 +43,6 @@ impl History {
         self.last = Some((kind, now));
     }
 
-    /// Ends the current run, so that the next edit is a step of its own.
     pub(super) fn seal(&mut self) {
         self.last = None;
     }
@@ -103,7 +99,6 @@ pub(super) fn next_word(text: &str, offset: usize) -> usize {
         .unwrap_or(text.len())
 }
 
-/// The word, or run of spaces, around `offset`.
 pub(super) fn word_at(text: &str, offset: usize) -> Range<usize> {
     text.split_word_bound_indices()
         .map(|(ix, word)| ix..ix + word.len())
@@ -135,7 +130,6 @@ pub(super) fn utf16_offset(text: &str, utf8: usize) -> usize {
     units
 }
 
-/// The part of `insert` that keeps the text within `max` UTF-16 units (`maxLength`).
 pub(super) fn fit<'a>(
     text: &str,
     replaced: &Range<usize>,
@@ -157,7 +151,6 @@ pub(super) fn fit<'a>(
     &insert[..end]
 }
 
-/// Offset in the masked text of an offset in the real text.
 pub(super) fn to_mask(text: &str, offset: usize) -> usize {
     text[..offset].graphemes(true).count() * MASK.len()
 }

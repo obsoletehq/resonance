@@ -1,5 +1,3 @@
-//! `AccentPicker.tsx`: preset swatches, a color wheel for a custom one, and a gliding ring.
-
 use std::{f32::consts::TAU, rc::Rc};
 
 use gpui::{
@@ -25,7 +23,6 @@ const RING_WIDTH: f32 = 2.;
 const HEIGHT: f32 = SIZE + RING_PAD * 2.;
 const FIRST_CUSTOM: &str = "#FF7A59";
 const POPOVER_WIDTH: f32 = 216.;
-/// Above the settings dialog.
 const POPOVER_PRIORITY: usize = 8000;
 const WHEEL_STOPS: [[f32; 3]; 7] = [
     [255., 95., 95.],
@@ -63,7 +60,6 @@ fn wheel() -> impl IntoElement {
                 let mut path = PathBuilder::fill();
                 path.move_to(center);
                 path.line_to(at(turn(slice as f32)));
-                // overlaps the next slice, so that no seam shows between them
                 path.line_to(at(turn(slice as f32 + 1.3)));
                 path.close();
                 if let Ok(path) = path.build() {
@@ -75,7 +71,6 @@ fn wheel() -> impl IntoElement {
     .size_full()
 }
 
-/// The accent swatches. Picking applies at once.
 pub struct AccentPicker {
     open: bool,
     last_custom: SharedString,
@@ -125,7 +120,6 @@ impl AccentPicker {
             .bg(cx.colors().bg_panel)
             .shadow(theme::shadow(12., 32., 0.35))
             .on_mouse_down_out(move |event, _, cx| {
-                // the swatches handle their own clicks
                 if !row.contains(&event.position) {
                     outside.update(cx, |this, cx| this.close(cx));
                 }

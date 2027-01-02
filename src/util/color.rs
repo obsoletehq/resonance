@@ -1,5 +1,3 @@
-//! Color maths of `src/shared/lib`: `color.ts`, `hsvColor.ts`, `imageTone.ts`, and the colors of a cover.
-
 use std::{f32::consts::TAU, sync::LazyLock};
 
 use gpui::{Hsla, Rgba};
@@ -8,7 +6,6 @@ use parking_lot::Mutex;
 
 use super::blur::{Lru, blocking, load_image};
 
-/// `rgb()` with an alpha, as a GPUI color.
 pub fn rgb_alpha(rgb: [u8; 3], alpha: f32) -> Hsla {
     Rgba {
         r: f32::from(rgb[0]) / 255.,
@@ -48,7 +45,6 @@ pub fn rgb_to_hsl(r: u8, g: u8, b: u8) -> (f32, f32, f32) {
     (h / 6., s, l)
 }
 
-/// The inverse of [`rgb_to_hsl`].
 pub fn hsl_to_rgb(h: f32, s: f32, l: f32) -> [u8; 3] {
     let byte = |v: f32| (v * 255.).round().clamp(0., 255.) as u8;
     if s == 0. {
@@ -88,7 +84,6 @@ pub struct Hsv {
     pub v: f32,
 }
 
-/// `#rrggbb` as bytes.
 pub fn parse_hex(hex: &str) -> Option<[u8; 3]> {
     let digits = hex.strip_prefix('#')?;
     if digits.len() != 6 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -98,7 +93,6 @@ pub fn parse_hex(hex: &str) -> Option<[u8; 3]> {
     Some([(value >> 16) as u8, (value >> 8) as u8, value as u8])
 }
 
-/// `#RRGGBB`.
 pub fn hsv_to_hex(Hsv { h, s, v }: Hsv) -> String {
     let hue = h.rem_euclid(360.);
     let channel = |n: f32| {
@@ -109,7 +103,6 @@ pub fn hsv_to_hex(Hsv { h, s, v }: Hsv) -> String {
     format!("#{:02X}{:02X}{:02X}", channel(5.), channel(3.), channel(1.))
 }
 
-/// HSV of `#rrggbb`; black for anything else.
 pub fn hex_to_hsv(hex: &str) -> Hsv {
     let [r, g, b] = parse_hex(hex)
         .unwrap_or_default()
@@ -142,8 +135,6 @@ fn square(image: &DynamicImage, side: u32) -> RgbaImage {
 
 const HUE_BUCKETS: usize = 24;
 
-/// The hue that covers most of the image as a deep fill for a page header; `None` for a
-/// fully transparent image (`extractBannerRgb`).
 pub fn extract_banner_rgb(image: &DynamicImage) -> Option<[u8; 3]> {
     let pixels = square(image, 48);
     let mut weight = [0.0f32; HUE_BUCKETS];
@@ -166,7 +157,6 @@ pub fn extract_banner_rgb(image: &DynamicImage) -> Option<[u8; 3]> {
         let bucket = ((h * HUE_BUCKETS as f32) as usize).min(HUE_BUCKETS - 1);
         weight[bucket] += w;
         sat[bucket] += s * w;
-        // hue is circular, so it is averaged as an angle
         hue_x[bucket] += (h * TAU).cos() * w;
         hue_y[bucket] += (h * TAU).sin() * w;
     }
@@ -200,8 +190,6 @@ pub fn extract_banner_rgb(image: &DynamicImage) -> Option<[u8; 3]> {
     Some(hsl_to_rgb(hue, (average * 1.2).clamp(0.5, 0.8), 0.27))
 }
 
-/// Extracts the hue of the largest, brightest colorful region as `#RRGGBB` for dark-mode accents;
-/// returns `None` for transparent or nearly monochrome images.
 pub fn extract_artwork_accent_hex(image: &DynamicImage) -> Option<String> {
     let pixels = square(image, 48);
     let mut weight = [0.0f32; HUE_BUCKETS];
@@ -263,13 +251,11 @@ pub fn extract_artwork_accent_hex(image: &DynamicImage) -> Option<String> {
     Some(format!("#{r:02X}{g:02X}{b:02X}"))
 }
 
-/// The same hue as a pale tint for the light theme.
 pub fn light_banner_rgb(deep: [u8; 3]) -> [u8; 3] {
     let (h, s, _) = rgb_to_hsl(deep[0], deep[1], deep[2]);
     hsl_to_rgb(h, s.min(0.6) * 0.85, 0.84)
 }
 
-/// Brightness and colorfulness of a picture (`ImageTone`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ImageTone {
     pub luminance: f32,
@@ -277,7 +263,6 @@ pub struct ImageTone {
     pub hue: Option<f32>,
 }
 
-/// `toneFromPixels` over RGBA bytes.
 pub fn tone_from_pixels(data: &[u8]) -> ImageTone {
     let (mut luma, mut sat, mut hue_x, mut hue_y) = (0., 0., 0.0f32, 0.0f32);
     let (mut pixels, mut saturated) = (0u32, 0u32);
@@ -309,7 +294,6 @@ pub fn tone_from_pixels(data: &[u8]) -> ImageTone {
     }
 }
 
-/// A header fill in both themes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BannerColors {
     pub dark: [u8; 3],
@@ -321,12 +305,10 @@ static BANNER: LazyLock<Mutex<Lru<String, BannerColors>>> =
 static ARTWORK_ACCENT: LazyLock<Mutex<Lru<String, Option<String>>>> =
     LazyLock::new(|| Mutex::new(Lru::new(64)));
 
-/// Banner colors already read for `url`.
 pub fn cached_banner(url: &str) -> Option<BannerColors> {
     BANNER.lock().get(&url.to_owned())
 }
 
-/// The banner colors of the image at `url`, cached (`useBannerColor`).
 pub async fn banner(url: String) -> anyhow::Result<BannerColors> {
     if let Some(found) = cached_banner(&url) {
         return Ok(found);
@@ -343,7 +325,6 @@ pub async fn banner(url: String) -> anyhow::Result<BannerColors> {
     Ok(colors)
 }
 
-/// Bright dominant artwork accent hex for `url`, cached (`None` for monochrome/transparent art).
 pub async fn artwork_accent(url: String) -> anyhow::Result<Option<String>> {
     if let Some(found) = ARTWORK_ACCENT.lock().get(&url) {
         return Ok(found);
@@ -395,7 +376,7 @@ mod tests {
     #[test]
     fn artwork_accent_prefers_large_bright_region_over_dark_background() {
         let image = RgbaImage::from_fn(48, 48, |x, y| {
-            if x >= 12 && x < 36 && y >= 12 && y < 36 {
+            if (12..36).contains(&x) && (12..36).contains(&y) {
                 image::Rgba([255, 140, 20, 255])
             } else {
                 image::Rgba([20, 35, 95, 255])
@@ -405,7 +386,10 @@ mod tests {
         let [r, g, b] = parse_hex(&hex).unwrap();
         let (h, s, l) = rgb_to_hsl(r, g, b);
         assert!(h < 0.16 || h > 0.94, "expected warm orange hue, got {h}");
-        assert!(s >= 0.45 && (0.615..=0.785).contains(&l), "got s={s}, l={l}");
+        assert!(
+            s >= 0.45 && (0.615..=0.785).contains(&l),
+            "got s={s}, l={l}"
+        );
     }
 
     #[test]
@@ -420,7 +404,10 @@ mod tests {
         let hex = extract_artwork_accent_hex(&DynamicImage::ImageRgba8(image)).unwrap();
         let [r, g, b] = parse_hex(&hex).unwrap();
         let (h, _, l) = rgb_to_hsl(r, g, b);
-        assert!((0.48..=0.62).contains(&h), "expected cyan/blue hue, got {h}");
+        assert!(
+            (0.48..=0.62).contains(&h),
+            "expected cyan/blue hue, got {h}"
+        );
         assert!(
             (0.615..=0.785).contains(&l),
             "expected readable lightness, got {l}"

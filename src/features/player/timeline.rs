@@ -1,6 +1,3 @@
-//! `TimelineSlider.tsx`: the seek bar. It keeps its own clock, so that playback redraws the bar
-//! and not the player around it.
-
 use std::time::Duration;
 
 use gpui::{
@@ -16,7 +13,6 @@ use crate::{
     util::{ease, format},
 };
 
-/// The height presets of the original.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TimelineSize {
     Xs,
@@ -27,7 +23,6 @@ pub enum TimelineSize {
 }
 
 impl TimelineSize {
-    /// Container height, bar height and how much the bar thickens under the pointer.
     fn metrics(self) -> (f32, f32, f32) {
         match self {
             Self::Xs => (16., 4., 1.5),
@@ -38,21 +33,17 @@ impl TimelineSize {
     }
 }
 
-/// Sizes and colors of a [`Timeline`].
 #[derive(Clone, Copy, Debug)]
 pub struct TimelineStyle {
     pub size: TimelineSize,
-    /// Overrides the preset's container height.
     pub height: Option<Pixels>,
     pub track: Hsla,
     pub track_active: Hsla,
     pub fill: Hsla,
-    /// The elapsed and total times beside the bar, in this color.
     pub time_color: Option<Hsla>,
 }
 
 impl TimelineStyle {
-    /// The bottom player's thin bar with its times.
     pub fn mini(cx: &App) -> Self {
         let colors = cx.colors();
         let dark = cx.theme().is_dark;
@@ -78,7 +69,6 @@ impl TimelineStyle {
         }
     }
 
-    /// The fullscreen player's white bar; its times are drawn by the player itself.
     pub fn fullscreen(_: &App) -> Self {
         Self {
             size: TimelineSize::Md,
@@ -91,11 +81,9 @@ impl TimelineStyle {
     }
 }
 
-/// The pointer moved over the bar while pressed (`None` once released).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TimelineScrub(pub Option<u64>);
 
-/// What the bar draws from: track, length, whole second shown and whether it runs.
 #[derive(Clone, PartialEq, Eq, Default)]
 struct Shown {
     track: Option<String>,
@@ -119,11 +107,9 @@ fn shown(cx: &App) -> Shown {
     }
 }
 
-/// The seek bar of the current track.
 pub struct Timeline {
     style: fn(&App) -> TimelineStyle,
     shown: Shown,
-    /// The fill's last step: from, to, and which step it is.
     step: (f32, f32, usize),
     scrub: Option<u64>,
     hovered: bool,
@@ -150,7 +136,6 @@ impl Timeline {
         this
     }
 
-    /// The position under the pointer while the bar is dragged.
     pub fn scrub_position(&self) -> Option<u64> {
         self.scrub
     }
@@ -172,7 +157,6 @@ impl Timeline {
         self.shown = now;
         let next = self.fraction();
         if next != self.step.1 {
-            // a new track starts where it is, without sweeping back
             let from = if same_track { self.step.1 } else { next };
             self.step = (from, next, self.step.2 + 1);
         }
@@ -184,7 +168,6 @@ impl Timeline {
         cx.notify();
     }
 
-    /// Wakes at each new second of the track while it plays.
     fn tick(&self, cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
             loop {
@@ -209,7 +192,6 @@ impl Timeline {
         if phase == DragPhase::End {
             self.scrub = None;
             Player::global(cx).update(cx, |player, cx| player.seek(position, cx));
-            // the bar is already there
             self.shown.second = position / 1000;
             let to = self.fraction();
             self.step = (to, to, self.step.2 + 1);

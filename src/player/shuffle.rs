@@ -1,5 +1,3 @@
-//! Port of `engine/playlistShuffle.ts`: a playlist is shuffled lazily, a window at a time.
-
 use std::{collections::HashSet, sync::Arc};
 
 use crate::models::Track;
@@ -13,7 +11,6 @@ pub fn is_playlist_context(context: Option<&str>) -> bool {
     context.is_some_and(|c| c.starts_with(PLAYLIST_CONTEXT_PREFIX))
 }
 
-/// A Fisher-Yates shuffle of `0..size` that only does the work of what is drawn.
 #[derive(Debug)]
 pub struct LazyShuffle {
     pool: Vec<u32>,
@@ -21,7 +18,6 @@ pub struct LazyShuffle {
 }
 
 impl LazyShuffle {
-    /// `first` counts as already drawn.
     pub fn new(size: usize, first: Option<usize>) -> Self {
         let mut pool: Vec<u32> = (0..size as u32).collect();
         let mut drawn = 0;
@@ -48,18 +44,15 @@ impl LazyShuffle {
             .collect()
     }
 
-    /// Adds indices to the undrawn part.
     pub fn grow(&mut self, extra: usize) {
         let size = self.pool.len() as u32;
         self.pool.extend(size..size + extra as u32);
     }
 }
 
-/// The playlist a queue was started from.
 #[derive(Debug)]
 pub struct PlaylistSource {
     pub context: String,
-    /// Shared with the player's master queue instead of being copied.
     pub tracks: Arc<Vec<Track>>,
     pub shuffle: Option<LazyShuffle>,
     pub removed: HashSet<String>,
@@ -100,7 +93,6 @@ impl PlaylistSource {
         drawn
     }
 
-    /// Appends the tracks the source did not have yet and returns them.
     pub fn merge(&mut self, loaded: &[Track]) -> Vec<Track> {
         let known: HashSet<&str> = self.tracks.iter().map(|t| t.id.as_str()).collect();
         let added: Vec<Track> = loaded

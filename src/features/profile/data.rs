@@ -1,5 +1,3 @@
-//! The contents of the module cards, read from the local stores (`api/profileModules.ts`).
-
 use chrono::Utc;
 use gpui::{App, SharedString};
 
@@ -21,20 +19,16 @@ pub const PINNED: &str = "pinned_playlists";
 pub const RECENT: &str = "recent_tracks";
 pub const SAVED: &str = "saved";
 
-/// Every module, in the order a new profile deals them into its two columns.
 pub const MODULES: [&str; 6] = [NOW_PLAYING, TOP_ARTISTS, TOP_TRACKS, PINNED, RECENT, SAVED];
 
-/// Modules the person fills by hand in a picker.
 pub fn is_configurable(key: &str) -> bool {
     key == PINNED || key == SAVED
 }
 
-/// Modules with a time range.
 pub fn is_ranged(key: &str) -> bool {
     key == TOP_TRACKS || key == TOP_ARTISTS
 }
 
-/// The card title of a module, as an i18n key.
 pub fn title_key(key: &str) -> &'static str {
     match key {
         TOP_TRACKS => "profile.top_tracks",
@@ -46,7 +40,6 @@ pub fn title_key(key: &str) -> &'static str {
     }
 }
 
-/// A playlist of the pinned card or of its picker.
 #[derive(Clone, Debug)]
 pub struct PlaylistTile {
     pub id: String,
@@ -75,7 +68,6 @@ impl PlaylistTile {
     }
 }
 
-/// The playlists of an account, without the ones YouTube keeps for every listener.
 pub fn account_playlists(playlists: &[Release]) -> usize {
     playlists
         .iter()
@@ -83,7 +75,6 @@ pub fn account_playlists(playlists: &[Release]) -> usize {
         .count()
 }
 
-/// What the cards show now.
 #[derive(Clone, Default)]
 pub struct Data {
     pub range: ProfileRange,
@@ -94,7 +85,6 @@ pub struct Data {
     pub recent: Vec<HistoryItem>,
     pub pinned: Vec<PlaylistTile>,
     pub albums: Vec<SavedItem>,
-    /// Liked songs and playlists of the account, or of the library kept here.
     pub liked: usize,
     pub playlists: usize,
     pub saved_albums: usize,
@@ -147,7 +137,6 @@ impl Data {
         }
     }
 
-    /// A card with nothing to show.
     pub fn is_empty(&self, key: &str) -> bool {
         match key {
             TOP_TRACKS => self.top_tracks.is_empty(),

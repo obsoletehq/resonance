@@ -1,6 +1,3 @@
-//! Port of `LoginPage.tsx`. The original app's own accounts are gone: the page offers the YouTube sign-in
-//! or going on without an account.
-
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
@@ -23,7 +20,6 @@ use crate::{
 
 const TERMS_URL: &str = "https://github.com/obsoletehq/resonance/blob/main/LICENSE";
 const PRIVACY_URL: &str = "https://github.com/obsoletehq/resonance";
-/// Below Tailwind's `md` the brand panel is hidden.
 const BRAND_PANEL_FROM: f32 = 768.;
 
 pub struct LoginPage {
@@ -32,7 +28,6 @@ pub struct LoginPage {
     _connected: Subscription,
 }
 
-/// Leaves for Home, replacing the login entry in the history.
 fn leave(cx: &mut App) {
     Router::global(cx).update(cx, |router, cx| {
         if *router.current() == Route::Login {
@@ -44,7 +39,6 @@ fn leave(cx: &mut App) {
 impl LoginPage {
     pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
         let youtube = YoutubeAuth::global(cx);
-        // a signed-in user has nothing to do here
         if youtube.read(cx).is_signed_in() {
             cx.defer(leave);
         }
@@ -177,7 +171,6 @@ impl Render for LoginPage {
             .px(px(28.))
             .py(px(28.))
             .child(
-                // `my-auto`: centred, and scrollable from the top when too tall
                 div().flex_1().flex().flex_col().justify_center().child(
                     div()
                         .w_full()
@@ -208,7 +201,6 @@ impl Render for LoginPage {
                 })
             })
             .when(brand, |page| {
-                // grid-cols-[1.05fr_1fr]
                 page.child(
                     div()
                         .flex_grow(1.05)

@@ -1,4 +1,3 @@
-//! The settings window (`features/settings`).
 pub mod controls;
 mod fade;
 mod modal;

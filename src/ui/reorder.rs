@@ -1,5 +1,3 @@
-//! `GrabberIcon.tsx`, `ReorderDropPlaceholder.tsx`, `FloatingDragCard.tsx`.
-
 use gpui::{
     AnyElement, App, Bounds, Hsla, IntoElement, ParentElement, Pixels, Point, RenderOnce,
     Styled as _, Window, anchored, canvas, deferred, div, fill, point, px, size,
@@ -7,7 +5,6 @@ use gpui::{
 
 use crate::theme::{ActiveTheme as _, radius};
 
-/// Three round-capped lines: the reorder handle.
 #[derive(IntoElement)]
 pub struct GrabberIcon {
     size: Pixels,
@@ -27,7 +24,6 @@ impl GrabberIcon {
         self
     }
 
-    /// Defaults to `text_primary`.
     pub fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
@@ -46,7 +42,6 @@ impl RenderOnce for GrabberIcon {
         canvas(
             |_, _, _| (),
             move |bounds, (), window, _| {
-                // the 20×20 view box of the original
                 let unit = f32::from(bounds.size.width) / 20.;
                 for y in [5.5, 10., 14.5] {
                     let line = Bounds::new(
@@ -62,7 +57,6 @@ impl RenderOnce for GrabberIcon {
     }
 }
 
-/// The empty slot where a dragged row will land.
 #[derive(IntoElement, Default)]
 pub struct ReorderDropPlaceholder;
 
@@ -81,7 +75,6 @@ impl RenderOnce for ReorderDropPlaceholder {
     }
 }
 
-/// The row under the pointer while it is dragged, above everything.
 #[derive(IntoElement)]
 pub struct FloatingDragCard {
     position: Point<Pixels>,
@@ -91,7 +84,6 @@ pub struct FloatingDragCard {
 }
 
 impl FloatingDragCard {
-    /// `position` is the pointer in window coordinates, `grab` where the row was taken hold of.
     pub fn new(position: Point<Pixels>, grab: Point<Pixels>, width: Pixels) -> Self {
         Self {
             position,

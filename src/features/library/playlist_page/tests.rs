@@ -96,7 +96,6 @@ fn snapshot_playlist_empty() {
     }
 }
 
-/// The liked songs follow the service chosen for the whole app.
 #[test]
 #[ignore = "draws pictures"]
 fn walk_likes_of_accounts() {
@@ -112,7 +111,6 @@ fn walk_likes_of_accounts() {
         });
         LIKES.to_owned()
     });
-    // the stored sign-ins are read first, or they would undo the ones made here
     shot.settle(Duration::from_millis(1500));
     let track = |id: &str, title: &str| Track {
         id: id.into(),
@@ -121,7 +119,13 @@ fn walk_likes_of_accounts() {
         ..Default::default()
     };
     let shown = |shot: &mut Snapshot| -> Vec<String> {
-        shot.update(|_, cx| page.read(cx).sorted.iter().map(|t| t.title.to_string()).collect())
+        shot.update(|_, cx| {
+            page.read(cx)
+                .sorted
+                .iter()
+                .map(|t| t.title.to_string())
+                .collect()
+        })
     };
     shot.update(|_, cx| {
         Library::global(cx).update(cx, |library, cx| {
@@ -129,7 +133,11 @@ fn walk_likes_of_accounts() {
             library.set_liked(track("sc:3", "Own cloud"), true, cx);
         });
     });
-    assert_eq!(shown(&mut shot), ["Own cloud", "Own tube"], "nobody is signed in");
+    assert_eq!(
+        shown(&mut shot),
+        ["Own cloud", "Own tube"],
+        "nobody is signed in"
+    );
 
     shot.update(|_, cx| {
         SoundCloudAuth::global(cx).update(cx, |auth, cx| {
@@ -139,11 +147,18 @@ fn walk_likes_of_accounts() {
     });
     shot.update(|_, cx| {
         AccountLikes::global(cx).update(cx, |likes, cx| {
-            likes.show(MusicService::SoundCloud, vec![track("sc:1", "Cloud"), track("sc:3", "Own cloud")], cx);
+            likes.show(
+                MusicService::SoundCloud,
+                vec![track("sc:1", "Cloud"), track("sc:3", "Own cloud")],
+                cx,
+            );
         });
     });
-    assert_eq!(shown(&mut shot), ["Own cloud", "Own tube", "Cloud"], "nothing is out of reach");
-    // the heart is filled by the account, and pressing it neither removes nor copies that like
+    assert_eq!(
+        shown(&mut shot),
+        ["Own cloud", "Own tube", "Cloud"],
+        "nothing is out of reach"
+    );
     shot.update(|_, cx| {
         assert!(crate::state::is_liked("sc:1", cx) && !crate::state::is_liked("sc:2", cx));
         crate::features::player::controls::press_like(track("sc:1", "Cloud"), cx);
@@ -162,7 +177,11 @@ fn walk_likes_of_accounts() {
     });
     shot.update(|_, cx| {
         AccountLikes::global(cx).update(cx, |likes, cx| {
-            likes.show(MusicService::Youtube, vec![track("AAAAAAAAAAA", "Tube")], cx);
+            likes.show(
+                MusicService::Youtube,
+                vec![track("AAAAAAAAAAA", "Tube")],
+                cx,
+            );
         });
     });
     assert_eq!(shown(&mut shot), ["Own tube", "Tube"]);
@@ -182,7 +201,11 @@ fn walk_likes_of_accounts() {
             cx.notify();
         });
     });
-    assert_eq!(shown(&mut shot), ["Own cloud", "Own tube", "Tube"], "signed out: not shown");
+    assert_eq!(
+        shown(&mut shot),
+        ["Own cloud", "Own tube", "Tube"],
+        "signed out: not shown"
+    );
     shot.update(|_, cx| assert!(!crate::state::is_liked("sc:1", cx)));
     choose(&mut shot, MusicService::Youtube);
 }

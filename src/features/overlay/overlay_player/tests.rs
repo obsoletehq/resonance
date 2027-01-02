@@ -25,7 +25,6 @@ fn track(title: &str) -> Track {
     }
 }
 
-/// The content alone: no overlay window is opened and nothing plays.
 #[test]
 #[ignore = "draws pictures"]
 fn snapshot_overlay() {
@@ -67,7 +66,6 @@ fn snapshot_overlay() {
             };
             view.update(cx, |this, cx| {
                 let track = track(title);
-                // already "fetched": nothing is asked of YouTube
                 this.lyrics = line.map(|text| {
                     let lines = vec![LyricLine {
                         start_ms: position_ms - 2_000,

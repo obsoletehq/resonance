@@ -1,6 +1,3 @@
-//! The local library: what `shared/api/endpoints/{library,playlists}.ts` kept on the original
-//! app's server, with the rules of `library/hooks/*`.
-
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
@@ -13,10 +10,8 @@ use super::{Notify, hidden_store::HiddenItem, list, now_rfc3339, stored_map, uui
 use crate::{models::Track, storage};
 
 const STORAGE_KEY: &str = "resonance_library_v1";
-/// The longest title and description the importer sends.
 pub const TITLE_MAX: usize = 200;
 pub const DESCRIPTION_MAX: usize = 2000;
-/// Entries a playlist holds.
 pub const PLAYLIST_ITEM_LIMIT: usize = 10_000;
 const COVER_SIDE: u32 = 1024;
 const COVER_MAX_BYTES: u64 = 40 * 1024 * 1024;
@@ -29,9 +24,7 @@ pub struct UserPlaylist {
     pub description: Option<String>,
     pub cover_path: Option<PathBuf>,
     pub tracks: Vec<Track>,
-    /// RFC 3339.
     pub created_at: String,
-    /// RFC 3339.
     pub updated_at: String,
 }
 
@@ -40,7 +33,6 @@ impl UserPlaylist {
         self.tracks.iter().map(|track| track.duration_ms).sum()
     }
 
-    /// Up to four different track covers, for the collage.
     pub fn cover_urls(&self) -> Vec<&str> {
         let mut urls = Vec::new();
         for url in self.tracks.iter().map(Track::cover_url) {
@@ -64,7 +56,6 @@ pub enum SavedKind {
     Playlist,
 }
 
-/// A saved album, artist or catalog playlist.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SavedItem {
@@ -77,7 +68,6 @@ pub struct SavedItem {
     pub added_at: String,
 }
 
-/// What an append did.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AddResult {
     pub added: usize,
@@ -86,7 +76,6 @@ pub struct AddResult {
     pub over_limit: usize,
 }
 
-/// Why a picked playlist cover was refused; `key` is the i18n key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoverError {
     Animated,
@@ -106,8 +95,6 @@ impl CoverError {
     }
 }
 
-/// Answers to `set_playlist_cover`.
-// the `Cover*` prefix names the event source; renaming the public variants is not worth it
 #[allow(clippy::enum_variant_names)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum LibraryEvent {
@@ -133,7 +120,6 @@ pub(super) struct LibraryData {
     pub(super) hidden: Vec<HiddenItem>,
 }
 
-/// Likes, playlists, saved releases and hidden items.
 #[derive(Default)]
 pub struct Library {
     pub(super) data: LibraryData,
@@ -226,7 +212,6 @@ impl Library {
             .find(|playlist| playlist.id == id)
     }
 
-    /// Newest first.
     pub fn liked(&self) -> &[Track] {
         &self.data.liked
     }
@@ -258,7 +243,6 @@ impl Library {
         self.save(cx);
     }
 
-    /// Returns the new playlist's id.
     pub fn create_playlist(
         &mut self,
         title: &str,
@@ -303,7 +287,6 @@ impl Library {
         }
     }
 
-    /// An empty title keeps the old one.
     pub fn update_playlist(
         &mut self,
         id: &str,
@@ -321,7 +304,6 @@ impl Library {
         });
     }
 
-    /// Crops the picked image to a square off the UI thread; answers with a `LibraryEvent`.
     pub fn set_playlist_cover(
         &mut self,
         id: &str,
@@ -362,7 +344,6 @@ impl Library {
         }
     }
 
-    /// Appends in order, skipping songs already there, device files and what exceeds the limit.
     pub fn add_tracks(&mut self, id: &str, tracks: Vec<Track>, cx: &mut impl Notify) -> AddResult {
         let mut result = AddResult::default();
         self.change(id, cx, |playlist| {
@@ -392,7 +373,6 @@ impl Library {
         result
     }
 
-    /// `add_tracks`, answering how many were added.
     pub fn add_to_playlist(&mut self, id: &str, tracks: Vec<Track>, cx: &mut impl Notify) -> usize {
         self.add_tracks(id, tracks, cx).added
     }
@@ -407,7 +387,6 @@ impl Library {
         });
     }
 
-    /// Moves the entry at `from` so that it ends up at `to`.
     pub fn move_playlist_item(&mut self, id: &str, from: usize, to: usize, cx: &mut impl Notify) {
         self.change(id, cx, |playlist| {
             if from >= playlist.tracks.len() || to >= playlist.tracks.len() || from == to {
@@ -427,7 +406,6 @@ impl Library {
         }
     }
 
-    /// Newest first.
     pub fn saved(&self, kind: SavedKind) -> &[SavedItem] {
         match kind {
             SavedKind::Album => &self.data.albums,
@@ -440,7 +418,6 @@ impl Library {
         self.saved(kind).iter().any(|item| item.id == id)
     }
 
-    /// Saves or removes; returns whether the item is saved now.
     pub fn toggle_saved(&mut self, mut item: SavedItem, cx: &mut impl Notify) -> bool {
         let kind = item.kind;
         if self.is_saved(kind, &item.id) {

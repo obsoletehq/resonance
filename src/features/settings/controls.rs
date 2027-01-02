@@ -1,9 +1,3 @@
-//! Rows and sections of the settings tabs (`settings/ui/controls.tsx`).
-//!
-//! A tab is a column (`gap 28px`) of [`SettingSection`]s holding [`SettingRow`]s and
-//! [`SettingBlock`]s. Give every row the search query: rows that do not match disappear, and
-//! a section left without rows disappears with them.
-
 use std::{
     cell::RefCell,
     sync::LazyLock,
@@ -12,7 +6,8 @@ use std::{
 
 use gpui::{
     Animation, AnimationExt, AnyElement, App, ElementId, FontWeight, IntoElement, RenderOnce,
-    SharedString, Window, div, prelude::*, px, relative, };
+    SharedString, Window, div, prelude::*, px, relative,
+};
 use serde_json::Value;
 
 use crate::{
@@ -37,7 +32,6 @@ static DICTIONARIES: LazyLock<Vec<Value>> = LazyLock::new(|| {
         .collect()
 });
 
-/// The text of `key` in every locale that has it (`getTranslationsForAllLocales`).
 pub fn translations(key: &str) -> Vec<&'static str> {
     DICTIONARIES
         .iter()
@@ -49,7 +43,6 @@ pub fn translations(key: &str) -> Vec<&'static str> {
         .collect()
 }
 
-/// Whether a setting answers the search: its shown texts, or `keys` in any language.
 pub fn matches_search(query: &str, texts: &[&str], keys: &[&str]) -> bool {
     let query = query.trim().to_lowercase();
     if query.is_empty() {
@@ -66,17 +59,14 @@ thread_local! {
     static QUERY: RefCell<SharedString> = RefCell::default();
 }
 
-/// Set by the modal while it renders: the query of every row that was not given one.
 pub fn set_search_query(query: impl Into<SharedString>) {
     QUERY.set(query.into());
 }
 
-/// The query typed in the settings sidebar.
 pub fn search_query() -> SharedString {
     QUERY.with_borrow(Clone::clone)
 }
 
-/// Title, description and what the search looks through.
 struct RowText {
     title: SharedString,
     description: Option<SharedString>,
@@ -188,48 +178,40 @@ fn change_version(
 
 macro_rules! text_builders {
     () => {
-        /// A row titled by free text.
         pub fn new(title: impl Into<SharedString>) -> Self {
             Self::from_text(RowText::new(title.into()))
         }
 
-        /// Title and description from locale keys, both searchable in every language.
         pub fn keyed(title_key: &'static str, desc_key: &'static str) -> Self {
             Self::from_text(RowText::keyed(title_key, desc_key))
         }
 
-        /// Sets or replaces the description under the title.
         pub fn description(mut self, description: impl Into<SharedString>) -> Self {
             self.text.description = Some(description.into());
             self
         }
 
-        /// The key whose translations the search also looks through for the title.
         pub fn title_key(mut self, key: &'static str) -> Self {
             self.text.title_key = Some(key);
             self
         }
 
-        /// The key whose translations the search also looks through for the description.
         pub fn desc_key(mut self, key: &'static str) -> Self {
             self.text.desc_key = Some(key);
             self
         }
 
-        /// The settings search query; without one the modal's own query applies.
         pub fn search(mut self, query: impl Into<SharedString>) -> Self {
             self.text.query = query.into();
             self
         }
 
-        /// Whether the search lets this setting through.
         pub fn visible(&self) -> bool {
             self.text.visible()
         }
     };
 }
 
-/// `SettingRow`: text on the left, a control on the right.
 #[derive(IntoElement)]
 pub struct SettingRow {
     text: RowText,
@@ -248,13 +230,11 @@ impl SettingRow {
         }
     }
 
-    /// The switch, select or button at the right end.
     pub fn control(mut self, control: impl IntoElement) -> Self {
         self.control = Some(control.into_any_element());
         self
     }
 
-    /// An 18px icon at the left, level with the title; an `assets/` path.
     pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
         self.icon = Some(path.into());
         self
@@ -293,7 +273,6 @@ impl RenderOnce for SettingRow {
     }
 }
 
-/// `SettingBlock`: text on top, wide content under it.
 #[derive(IntoElement)]
 pub struct SettingBlock {
     text: RowText,
@@ -334,7 +313,6 @@ impl RenderOnce for SettingBlock {
     }
 }
 
-/// `SettingSection`: an optional heading (with an action) over a filled card of rows.
 #[derive(IntoElement, Default)]
 pub struct SettingSection {
     label: Option<SharedString>,
@@ -343,24 +321,20 @@ pub struct SettingSection {
 }
 
 impl SettingSection {
-    /// A section with no heading and no rows yet.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// The heading above the card.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
-    /// An element at the right end of the heading; shown only with a label.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.action = Some(action.into_any_element());
         self
     }
 
-    /// Adds a row, unless the search hides it.
     pub fn row(mut self, row: SettingRow) -> Self {
         if row.visible() {
             self.children.push(row.into_any_element());
@@ -368,7 +342,6 @@ impl SettingSection {
         self
     }
 
-    /// Adds a block, unless the search hides it.
     pub fn block(mut self, block: SettingBlock) -> Self {
         if block.visible() {
             self.children.push(block.into_any_element());
@@ -376,13 +349,11 @@ impl SettingSection {
         self
     }
 
-    /// Whether nothing was let into the card: the section then takes no space.
     pub fn is_empty(&self) -> bool {
         self.children.is_empty()
     }
 }
 
-/// Arbitrary card content; the caller applies the search to it.
 impl ParentElement for SettingSection {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
         self.children.extend(elements);

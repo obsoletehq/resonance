@@ -1,5 +1,3 @@
-//! "Artist - Title" uploads (`shared/media/matching/artistTitle.ts`).
-
 use std::sync::LazyLock;
 
 use regex::Regex;

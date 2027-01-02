@@ -1,5 +1,3 @@
-//! `.skeleton-shimmer` of `globals.css` (breathe and sweep) and Tailwind's `animate-pulse`.
-
 use std::{panic::Location, time::Duration};
 
 use gpui::{
@@ -12,10 +10,8 @@ use crate::{theme::ActiveTheme as _, util::ease::cubic_bezier};
 
 const BREATHE: f32 = 2.4;
 const SWEEP: f32 = 2.2;
-/// Both periods fit a whole number of times.
 const CYCLE: f32 = 26.4;
 
-/// Tailwind `animate-pulse`: opacity 1 → 0.5 → 1 every two seconds.
 pub fn pulse<E: IntoElement + Styled + 'static>(
     id: impl Into<ElementId>,
     element: E,
@@ -35,7 +31,6 @@ pub fn pulse<E: IntoElement + Styled + 'static>(
     )
 }
 
-/// A breathing placeholder block. Size and round it like a `div`.
 #[derive(IntoElement)]
 pub struct Skeleton {
     id: ElementId,
@@ -51,7 +46,6 @@ impl Skeleton {
         }
     }
 
-    /// Needed only when siblings are built at one source line and may differ in start time.
     pub fn id(mut self, id: impl Into<ElementId>) -> Self {
         self.id = id.into();
         self
@@ -80,7 +74,6 @@ fn sweep_alpha(t: f32, soft: f32, bright: f32) -> f32 {
     0.
 }
 
-/// Paints the highlight, keeping it inside the rounded corners (content masks are square).
 fn paint_sweep(
     bounds: Bounds<Pixels>,
     radius: Pixels,

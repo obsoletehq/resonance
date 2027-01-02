@@ -23,13 +23,11 @@ fn release(tag: &str, files: &[&str]) -> Release {
     }
 }
 
-/// A complete release of this player.
 fn resonance(version: &str) -> Release {
     let file = windows_file_name(version);
     release(&format!("resonance-v{version}"), &[&file])
 }
 
-/// A complete release published before the rename.
 fn legacy(version: &str) -> Release {
     let file = legacy_windows_file_name(version);
     release(&format!("liner-v{version}"), &[&file])
@@ -72,9 +70,17 @@ fn parses_sha256sums_and_rejects_untrusted_hosts() {
 
 #[test]
 fn takes_the_newest_release_of_this_player() {
-    let update = find(vec![resonance("2.3.0"), resonance("2.10.0"), resonance("2.9.1")]).unwrap();
+    let update = find(vec![
+        resonance("2.3.0"),
+        resonance("2.10.0"),
+        resonance("2.9.1"),
+    ])
+    .unwrap();
     assert_eq!(update.version, "2.10.0");
-    assert_eq!(update.url, "https://example.com/resonance-v2.10.0/Resonance_2.10.0_x64.exe");
+    assert_eq!(
+        update.url,
+        "https://example.com/resonance-v2.10.0/Resonance_2.10.0_x64.exe"
+    );
 }
 
 #[test]
@@ -181,9 +187,11 @@ fn offers_the_file_of_this_system_and_no_other() {
     .collect();
     let assets: Vec<&str> = assets.iter().map(String::as_str).collect();
 
-    let update =
-        newest_for_this_system(vec![release("resonance-v2.1.0", &assets)], &Version::new(2, 0, 0))
-            .expect("a newer release of this system");
+    let update = newest_for_this_system(
+        vec![release("resonance-v2.1.0", &assets)],
+        &Version::new(2, 0, 0),
+    )
+    .expect("a newer release of this system");
 
     let own = file_name("2.1.0").expect("this system has a release file");
     assert_eq!(update.file, own);
@@ -194,22 +202,16 @@ fn offers_the_file_of_this_system_and_no_other() {
 fn a_newer_preview_is_offered_and_the_same_one_is_not() {
     let current = Version::parse("2.0.0-preview.3").unwrap();
     let newest_release = || vec![resonance("2.0.0-preview.4"), resonance("2.0.0-preview.3")];
-    let found = newest(
-        newest_release(),
-        &current,
-        windows_file_name,
-        |v| Some(legacy_windows_file_name(v)),
-    )
+    let found = newest(newest_release(), &current, windows_file_name, |v| {
+        Some(legacy_windows_file_name(v))
+    })
     .expect("a newer preview");
     assert_eq!(found.version, "2.0.0-preview.4");
     let same = Version::parse("2.0.0-preview.4").unwrap();
     assert_eq!(
-        newest(
-            newest_release(),
-            &same,
-            windows_file_name,
-            |v| Some(legacy_windows_file_name(v))
-        ),
+        newest(newest_release(), &same, windows_file_name, |v| Some(
+            legacy_windows_file_name(v)
+        )),
         None
     );
 }
@@ -288,7 +290,6 @@ fn unpacks_the_app_out_of_the_image_and_swaps_it_in() {
         fs::read_to_string(current.join("Contents/Info.plist")).unwrap(),
         "next plist"
     );
-    // the app it replaced waits for the next start
     assert_eq!(
         fs::read_to_string(beside(&current, "old").join("Contents/MacOS/resonance")).unwrap(),
         "current"
@@ -344,7 +345,11 @@ fn cleans_up_stale_updates_and_preserves_newer_and_unrelated_files() {
     assert!(!updates_dir.join("Resonance_2.0.0_macos-arm64.dmg").exists());
     assert!(!updates_dir.join("Resonance_2.1.0_macos-arm64.dmg").exists());
     assert!(updates_dir.join("Resonance_2.2.0_macos-arm64.dmg").exists());
-    assert!(!updates_dir.join("Resonance_2.2.0_macos-arm64.dmg.part").exists());
+    assert!(
+        !updates_dir
+            .join("Resonance_2.2.0_macos-arm64.dmg.part")
+            .exists()
+    );
     assert!(updates_dir.join("notes.txt").exists());
 
     let win_dir = dir.join("win");
@@ -406,3 +411,8 @@ fn corrupt_image_is_removed_when_install_app_fails() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+#[test]
+fn build_version_is_valid_semver() {
+    assert!(Version::parse(VERSION).is_ok(), "VERSION={VERSION}");
+    assert_eq!(VERSION, env!("RESONANCE_VERSION"));
+}

@@ -1,5 +1,3 @@
-//! `SearchHistoryList.tsx`: the recent queries and opened results.
-
 use gpui::{
     AnyElement, App, Context, ElementId, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
@@ -23,7 +21,6 @@ fn forget(id: String, cx: &mut App) {
     SearchHistory::global(cx).update(cx, |history, cx| history.remove_item(&id, cx));
 }
 
-/// The cross at the end of a remembered row.
 fn remove_button(row: usize, id: String, cx: &App) -> impl IntoElement + use<> {
     let colors = cx.colors();
     let (ink, strong) = (colors.text_tertiary, colors.text_primary);
@@ -60,7 +57,6 @@ impl SearchPanel {
         }
     }
 
-    /// A magnifier and a text: a recent query or a suggestion.
     pub(super) fn query_row(
         &self,
         id: impl Into<ElementId>,
@@ -159,7 +155,6 @@ impl SearchPanel {
             .justify_between()
             .px(px(6.))
             .pt(px(4.))
-            // the list's gap makes up the rest of the 10px
             .pb(px(4.))
             .child(
                 div()

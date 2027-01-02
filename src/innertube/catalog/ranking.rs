@@ -1,5 +1,3 @@
-//! Which search hits answer the query (`ranking.ts`).
-
 const STOP_WORDS: &[&str] = &[
     "the",
     "a",
@@ -133,7 +131,6 @@ pub fn query_tokens(query: &str) -> Vec<String> {
         .collect()
 }
 
-/// A reaction, lesson or slowed upload the query did not ask for.
 pub fn is_junk_video(title: &str, query: &str) -> bool {
     let title = normalize_search_text(title);
     let query = normalize_search_text(query);

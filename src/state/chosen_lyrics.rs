@@ -1,6 +1,3 @@
-//! Lyrics somebody picked, loaded from a file or had recognized for a track; they come before
-//! everything the sources answer. These are blocking calls; run them off the UI thread.
-
 use std::{
     fs, io,
     path::{Path, PathBuf},
@@ -11,7 +8,6 @@ use serde::{Deserialize, Serialize};
 use super::local::{file_key, write_atomic};
 use crate::{models::Lyrics, storage};
 
-/// Where a chosen text comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Origin {

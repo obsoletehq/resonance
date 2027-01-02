@@ -1,5 +1,3 @@
-//! `widgets/header`: history arrows on the left, the window controls on the right.
-
 use gpui::{
     Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
@@ -17,7 +15,6 @@ use crate::{
     ui::{TOOLTIP_DELAY, tooltip},
 };
 
-/// The 28px strip above the page.
 pub struct Header {
     _router: Subscription,
 }
@@ -31,7 +28,6 @@ impl Header {
     }
 }
 
-/// One history arrow.
 fn arrow(
     id: &'static str,
     icon: &'static str,

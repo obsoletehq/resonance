@@ -1,6 +1,3 @@
-//! Port of `OverlayLyricsTray.tsx`: the black tray under the card with the line being sung.
-//! Supports per-word sweep animation when the active line carries word timings.
-
 use std::{sync::LazyLock, time::Duration};
 
 use gpui::{
@@ -21,22 +18,16 @@ use crate::{
     util::{blur::Lru, ease::cubic_bezier},
 };
 
-/// The part of the tray tucked under the card.
 const TUCK: f32 = 16.;
 const CARD_HEIGHT: f32 = 48.;
 const PADDING: f32 = 4.;
-/// The text's inset from the tray's sides.
 const SIDE: f32 = 14.;
 const SCROLL_HOLD_MS: i64 = 700;
-/// A line with no next one is taken to last this long.
 pub const LAST_LINE_MS: i64 = 5_000;
 const TEXT_SIZE: f32 = 13.;
 
-/// What the tray shows.
 pub struct Tray {
-    /// Out, or on its way back under the card.
     pub open: bool,
-    /// Counts openings and closings, to restart the slide.
     pub slide: usize,
     /// Counts line changes, to restart the swap.
     pub swap: usize,
@@ -49,7 +40,6 @@ pub struct Tray {
     pub mascot: Option<Pose>,
 }
 
-/// Fraction of a word lit at `position_ms` (0 before it starts, 1 after it ends).
 pub fn word_progress(word: &LyricWord, position_ms: i64) -> f32 {
     let start = word.start_ms as i64;
     if position_ms < start {
@@ -78,8 +68,8 @@ fn shaped_word(
     lit: bool,
     window: &Window,
 ) -> ShapedLine {
-    static SHAPED: LazyLock<Mutex<Lru<(SharedString, SharedString, bool), ShapedLine>>> =
-        LazyLock::new(|| Mutex::new(Lru::new(256)));
+    type ShapedCache = Mutex<Lru<(SharedString, SharedString, bool), ShapedLine>>;
+    static SHAPED: LazyLock<ShapedCache> = LazyLock::new(|| Mutex::new(Lru::new(256)));
     let key = (font_family.clone(), text.clone(), lit);
     if let Some(line) = SHAPED.lock().get(&key) {
         return line;
@@ -110,7 +100,6 @@ fn overflow(text: &SharedString, font_family: &SharedString, window: &Window) ->
     (f32::from(line.width()) - room).max(0.)
 }
 
-/// Three dots breathing in turn.
 fn breathing_dots() -> impl IntoElement {
     div()
         .flex()
@@ -153,14 +142,12 @@ fn line_box(
         .text_color(theme::white(1.))
         .child(text.clone());
     if long > 0. {
-        // the line on its way out stays at its end
         layer.child(words.ml(px(SIDE + offset.unwrap_or(-long))))
     } else {
         layer.justify_center().child(words)
     }
 }
 
-/// `(word_x, clip_x, clip_w)` for one word at cumulative `offset` within a line of `total_width`.
 fn word_placement(
     start_x: f32,
     total_width: f32,
@@ -220,10 +207,8 @@ fn word_line_box(
                 let at = point(px(word_x), px(y));
                 let _ = dim.paint(at, px(16.), TextAlign::Left, None, window, cx);
                 if progress > 0. {
-                    let mask = Bounds::new(
-                        point(px(clip_x), px(y - 2.)),
-                        size(px(clip_w), px(20.)),
-                    );
+                    let mask =
+                        Bounds::new(point(px(clip_x), px(y - 2.)), size(px(clip_w), px(20.)));
                     window.with_content_mask(Some(ContentMask { bounds: mask }), |window| {
                         let _ = lit.paint(at, px(16.), TextAlign::Left, None, window, cx);
                     });
@@ -236,7 +221,6 @@ fn word_line_box(
     div().absolute().inset_0().child(draw)
 }
 
-/// The tray, placed in the window under the card.
 pub fn lyrics_tray(tray: Tray, font_family: SharedString, window: &Window) -> impl IntoElement {
     let ease = cubic_bezier(0.22, 1., 0.36, 1.);
     let offset = scroll_offset(
@@ -298,7 +282,6 @@ pub fn lyrics_tray(tray: Tray, font_family: SharedString, window: &Window) -> im
                 .child(edge(270.).right_0()),
         )
         .when_some(tray.mascot, |this, pose| {
-            // half off the tray's bottom left corner, in the window's margin
             this.child(
                 div()
                     .absolute()
@@ -348,9 +331,13 @@ mod tests {
 
     #[test]
     fn word_placement_mirrors_layout_and_sweep_for_rtl() {
-        // LTR: first word at x=10, sweeps left-to-right from 10..30
-        assert_eq!(word_placement(10., 100., 0., 40., 0.5, false), (10., 10., 20.));
-        // RTL: first word at right edge (10 + 100 - 40 = 70), sweeps right-to-left (90..110)
-        assert_eq!(word_placement(10., 100., 0., 40., 0.5, true), (70., 90., 20.));
+        assert_eq!(
+            word_placement(10., 100., 0., 40., 0.5, false),
+            (10., 10., 20.)
+        );
+        assert_eq!(
+            word_placement(10., 100., 0., 40., 0.5, true),
+            (70., 90., 20.)
+        );
     }
 }

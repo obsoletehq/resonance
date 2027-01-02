@@ -1,5 +1,3 @@
-//! Port of `library/local/**`, and the track page shared with cached and downloaded songs.
-
 mod drop_zone;
 mod page;
 mod search;

@@ -1,5 +1,3 @@
-//! `CircleDitherCanvas.tsx`: a picture redrawn as a grid of dots in its own colors.
-
 use std::sync::Arc;
 
 use gpui::{
@@ -10,10 +8,8 @@ use image::{RgbaImage, imageops};
 
 use crate::util::blur;
 
-/// Longest side of the kept copy of the source; a dot samples one pixel.
 const SAMPLE_SIDE: u32 = 2048;
 
-/// The dot grid of the original.
 #[derive(Clone, Copy, Debug)]
 struct Grid {
     dot: f32,
@@ -28,7 +24,6 @@ impl Grid {
         ((self.dot.max(2.) - self.gap.max(0.)) / 2.).max(0.4)
     }
 
-    /// Centres of the dots on a `width`×`height` surface.
     fn dots(&self, width: f32, height: f32) -> Vec<(f32, f32)> {
         let step = self.dot.max(2.);
         let radius = self.radius();
@@ -53,7 +48,6 @@ impl Grid {
             };
             for col in 0..cols as usize {
                 let x = pad_x + radius + col as f32 * step + shift;
-                // skip the dots a rounded corner would slice
                 if corner > 0. {
                     let cx = if x < corner {
                         Some(corner)
@@ -85,7 +79,6 @@ impl Grid {
     }
 }
 
-/// The source pixel under surface point `(x, y)` with `object-fit` cover or contain.
 fn sample(
     source: &RgbaImage,
     width: f32,
@@ -117,7 +110,6 @@ impl Source {
             let loaded = async {
                 let image = blur::load_image(url.to_string()).await?;
                 blur::blocking(move || {
-                    // average over about a dot, as the canvas resampling does
                     let side = (SAMPLE_SIDE as f32 / (dot.max(2.) / 2.)) as u32;
                     let image = if image.width().max(image.height()) > side {
                         image.resize(side, side, imageops::FilterType::Triangle)
@@ -142,8 +134,6 @@ impl Source {
     }
 }
 
-/// Fills its parent. The grid is laid over a surface at least as large as the screen and centred,
-/// so resizing the window does not reshuffle the dots.
 #[derive(IntoElement)]
 pub struct CircleDither {
     id: ElementId,
@@ -234,7 +224,6 @@ impl RenderOnce for CircleDither {
                 let radius = grid.radius();
                 for (x, y) in grid.dots(w, h) {
                     let (at_x, at_y) = (x + left, y + top);
-                    // only what the container shows
                     if at_x < radius
                         || at_y < radius
                         || at_x > width - radius

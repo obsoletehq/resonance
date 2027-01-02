@@ -11,7 +11,6 @@ use gpui::App;
 
 use crate::player::PlayerStatus;
 
-/// A jump of the playback position beyond this is treated as a seek.
 const SEEK_DRIFT_MS: u64 = 1_500;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,7 +104,7 @@ mod imp {
 
             let commands = cx.spawn(async move |_this, cx| {
                 while let Some(command) = rx.next().await {
-                    let _ = cx.update(|cx| {
+                    cx.update(|cx| {
                         let player = Player::global(cx);
                         player.update(cx, |player, cx| match command {
                             MediaCommand::Play => player.resume(cx),
@@ -212,10 +211,11 @@ mod imp {
 
             self.artwork_task = Some(cx.spawn(async move |this, cx| {
                 let url_for_fetch = target_url.clone();
-                let bytes = runtime::io(async move { fetch_artwork(&client, &url_for_fetch).await })
-                    .await
-                    .ok()
-                    .flatten();
+                let bytes =
+                    runtime::io(async move { fetch_artwork(&client, &url_for_fetch).await })
+                        .await
+                        .ok()
+                        .flatten();
                 let _ = this.update(cx, |this, cx| {
                     if this.loading_cover.as_deref() != Some(target_url.as_str()) {
                         return;
@@ -359,20 +359,16 @@ mod tests {
             at: start,
         };
 
-        // Normal 1x progression after 2s is within SEEK_DRIFT_MS.
         let later = start + Duration::from_secs(2);
         let progressed = sample(PlayerStatus::Playing, 12_100);
         assert!(!needs_update(&sent, Some(&progressed), later));
 
-        // Seek forward beyond drift triggers an update.
         let jumped_forward = sample(PlayerStatus::Playing, 15_000);
         assert!(needs_update(&sent, Some(&jumped_forward), later));
 
-        // Seek backward beyond drift triggers an update.
         let jumped_back = sample(PlayerStatus::Playing, 8_000);
         assert!(needs_update(&sent, Some(&jumped_back), later));
 
-        // Non-1.0 playback rate is accounted for when predicting elapsed position.
         let mut fast = sample(PlayerStatus::Playing, 10_000);
         fast.playback_rate = 2.0;
         let fast_sent = Sent {
@@ -395,7 +391,6 @@ mod tests {
         backend.update(Some(&paused), None);
         backend.update(None, None);
         backend.clear();
-        // Calling clear again must be a safe no-op.
         backend.clear();
     }
 }

@@ -1,6 +1,3 @@
-//! SoundCloud re-uploads: Deezer names the song, then LRCLIB is asked for that name. Port of
-//! `backend/lyrics.rs` of the Tauri app with its thresholds, which were tuned on real re-uploads.
-
 use std::{collections::HashSet, sync::LazyLock};
 
 use regex::Regex;
@@ -16,7 +13,6 @@ use crate::{
     models::Lyrics,
 };
 
-/// A title and artist of the same words make a useless search.
 const SAME_WORDS: f64 = 0.75;
 const VERSION_WORDS: [&str; 23] = [
     "slowed",
@@ -114,7 +110,6 @@ fn add(values: &mut Vec<String>, value: &str) {
     }
 }
 
-/// The title and its parts around dashes, or the artist and the parts.
 fn variants(first: &str, title: &str) -> Vec<String> {
     let mut values = Vec::new();
     add(&mut values, first);
@@ -124,7 +119,6 @@ fn variants(first: &str, title: &str) -> Vec<String> {
     values
 }
 
-/// A song as a catalogue names it.
 #[derive(Clone, Debug, PartialEq)]
 struct Song {
     title: String,
@@ -133,7 +127,6 @@ struct Song {
     duration: f64,
 }
 
-/// `(rank, artist score)` of a candidate; `strict` refuses another length.
 fn rank(wanted: &Song, candidate: &Song, strict: bool) -> Option<(f64, f64)> {
     let by_title = overlap(&wanted.title, &candidate.title);
     if by_title < 0.72 {
@@ -153,7 +146,6 @@ fn rank(wanted: &Song, candidate: &Song, strict: bool) -> Option<(f64, f64)> {
         _ if apart / (wanted.duration + candidate.duration) > 0.35 => 0.,
         _ => 0.2,
     };
-    // another artist is believed only for a telling title of the same length
     let telling = telling_words(&wanted.title) >= 3 && by_title >= 0.98;
     if by_artist < 0.5 && !(telling && known && apart <= 1.5) {
         return None;
@@ -180,7 +172,6 @@ struct Search<'a> {
     artists: Vec<String>,
     /// The playing length in whole seconds.
     duration: f64,
-    /// Versions have a length of their own.
     strict: bool,
 }
 
@@ -213,7 +204,6 @@ impl<'a> Search<'a> {
         })
     }
 
-    /// The song as Deezer names it.
     async fn on_deezer(&self) -> Result<Option<Song>> {
         let mut queries = self.titles.clone();
         for song in self.songs() {
@@ -266,7 +256,6 @@ impl<'a> Search<'a> {
             .max_by(|a, b| a.1.total_cmp(&b.1))
     }
 
-    /// The lyrics of a song Deezer named.
     async fn of_song(&self, song: &Song) -> Result<Option<Lyrics>> {
         let seconds = song.duration.round().to_string();
         let mut query = vec![
@@ -287,7 +276,6 @@ impl<'a> Search<'a> {
             Err(error) => return Err(error),
         }
         let records = lrclib::search(&query[..2]).await?;
-        // the copy that plays, not the original, has to fit
         let mut playing = song.clone();
         if self.duration > 0. {
             playing.duration = self.duration;
@@ -296,7 +284,6 @@ impl<'a> Search<'a> {
         Ok(best.and_then(|(record, _)| self.lyrics(record)))
     }
 
-    /// The names the title may hold, one after the other.
     async fn by_variants(&self) -> Result<Option<Lyrics>> {
         let mut songs: Vec<Song> = self.songs().take(7).collect();
         if let Some(title) = self.titles.first() {
@@ -348,7 +335,6 @@ async fn deezer(query: &str) -> Result<Vec<Song>> {
         duration: f64,
         artist: Artist,
     }
-    // an error comes as an answer without `data`
     #[derive(Deserialize)]
     struct Answer {
         #[serde(default)]

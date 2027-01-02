@@ -1,5 +1,3 @@
-//! Unison: Better Lyrics' crowdsourced lyrics database (`unison.betterlyrics.org`).
-
 use serde::Deserialize;
 use url::Url;
 

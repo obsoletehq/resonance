@@ -1,5 +1,3 @@
-//! Port of `Button.tsx`, plus the square icon button and the small paint helpers the controls share.
-
 use std::{f32::consts::TAU, rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{
@@ -11,10 +9,8 @@ use gpui::{
 
 use crate::theme::{self, ActiveTheme, radius};
 
-/// Handler of a click on a button.
 pub type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// The focus handle of the control with this id, kept between frames and reachable with Tab.
 pub(crate) fn control_focus(id: &ElementId, window: &mut Window, cx: &mut App) -> FocusHandle {
     let key = ElementId::NamedChild(Arc::new(id.clone()), "focus".into());
     window
@@ -25,8 +21,6 @@ pub(crate) fn control_focus(id: &ElementId, window: &mut Window, cx: &mut App) -
         .tab_stop(true)
 }
 
-/// `focus-visible:ring-2 ring-offset-1`: an outline around a keyboard-focused control.
-/// Add it as a child of a `relative` element that does not clip.
 pub(crate) fn focus_ring(
     handle: &FocusHandle,
     window: &Window,
@@ -46,8 +40,6 @@ pub(crate) fn focus_ring(
     })
 }
 
-/// A stroked icon drawn from its svg coordinates: `viewbox` units scaled into `size`.
-/// `draw` gets a function that maps viewbox coordinates to window points.
 pub(crate) fn stroke_glyph(
     size: Pixels,
     viewbox: f32,
@@ -79,7 +71,6 @@ pub(crate) fn stroke_glyph(
     .flex_shrink_0()
 }
 
-/// Adds an arc of a circle, angles in turns clockwise from twelve o'clock.
 pub(crate) fn arc(
     builder: &mut PathBuilder,
     map: &dyn Fn(f32, f32) -> Point<Pixels>,
@@ -100,7 +91,6 @@ pub(crate) fn arc(
     }
 }
 
-/// `rounded-full border-[2px] border-current border-t-transparent animate-spin`.
 pub(crate) fn ring_spinner(
     id: impl Into<ElementId>,
     size: Pixels,
@@ -124,37 +114,24 @@ pub(crate) fn ring_spinner(
     )
 }
 
-/// The look of a [`Button`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ButtonVariant {
-    /// Filled with the accent.
     #[default]
     Primary,
-    /// Transparent until hovered.
     Ghost,
-    /// Filled with a quiet tint.
     Secondary,
-    /// Bordered.
     Outline,
-    /// Dark glass over artwork.
     Glass,
-    /// White glass pill.
     GlassPrimary,
-    /// Dark glass action.
     GlassAction,
 }
 
-/// The height preset of a [`Button`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ButtonSize {
-    /// 44px.
     #[default]
     Default,
-    /// 36px.
     Sm,
-    /// 52px.
     Lg,
-    /// 44px square.
     Icon,
 }
 
@@ -205,7 +182,6 @@ impl ButtonVariant {
                 hover_bg: Some(colors.border_alpha_14),
                 ..base
             },
-            // no backdrop blur: the same gradient a little denser
             Self::Glass | Self::GlassAction => Look {
                 text: theme::white(1.),
                 hover_text: theme::white(1.),
@@ -232,7 +208,6 @@ fn glass(alpha: (f32, f32)) -> gpui::Background {
     )
 }
 
-/// A push button. `Styled` methods override the variant (height, padding, radius, width, colors).
 #[derive(IntoElement)]
 pub struct Button {
     id: ElementId,
@@ -252,7 +227,6 @@ pub struct Button {
 }
 
 impl Button {
-    /// A primary button of the default size.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
@@ -272,104 +246,86 @@ impl Button {
         }
     }
 
-    /// Replaces the element id.
     pub fn id(mut self, id: impl Into<ElementId>) -> Self {
         self.id = id.into();
         self
     }
 
-    /// Sets the look.
     pub fn variant(mut self, variant: ButtonVariant) -> Self {
         self.variant = variant;
         self
     }
 
-    /// `variant="ghost"`.
     pub fn ghost(self) -> Self {
         self.variant(ButtonVariant::Ghost)
     }
 
-    /// `variant="secondary"`.
     pub fn secondary(self) -> Self {
         self.variant(ButtonVariant::Secondary)
     }
 
-    /// `variant="outline"`.
     pub fn outline(self) -> Self {
         self.variant(ButtonVariant::Outline)
     }
 
-    /// Sets the height preset.
     pub fn button_size(mut self, size: ButtonSize) -> Self {
         self.size = size;
         self
     }
 
-    /// `size="sm"`.
     pub fn sm(self) -> Self {
         self.button_size(ButtonSize::Sm)
     }
 
-    /// `size="lg"`.
     pub fn lg(self) -> Self {
         self.button_size(ButtonSize::Lg)
     }
 
-    /// Adds a text child.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.children.push(label.into().into_any_element());
         self
     }
 
-    /// A monochrome icon before the children, following the text color.
     pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
         self.icon = Some(path.into());
         self
     }
 
-    /// A monochrome icon after the children.
     pub fn trailing_icon(mut self, path: impl Into<SharedString>) -> Self {
         self.trailing_icon = Some(path.into());
         self
     }
 
-    /// Size of both icon slots, 16px by default.
     pub fn icon_size(mut self, size: Pixels) -> Self {
         self.icon_size = size;
         self
     }
 
-    /// Gives the icons their own color.
     pub fn icon_color(mut self, color: Hsla) -> Self {
         self.icon_color = Some(color);
         self
     }
 
-    /// Replaces the hover background.
     pub fn hover_bg(mut self, color: Hsla) -> Self {
         self.hover_bg = Some(color);
         self
     }
 
-    /// Replaces the hover text and icon color.
     pub fn hover_text_color(mut self, color: Hsla) -> Self {
         self.hover_text = Some(color);
         self
     }
 
-    /// Dims the button and ignores the pointer.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
-    /// Shows a tooltip on hover.
     pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
         self.tooltip = Some(text.into());
         self
     }
 
-    /// Runs on click, Enter or Space.
     pub fn on_click(
         mut self,
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -492,7 +448,6 @@ impl RenderOnce for Button {
     }
 }
 
-/// A square button holding one icon. `Styled` sets the resting background and the radius.
 #[derive(IntoElement)]
 pub struct IconButton {
     id: ElementId,
@@ -509,7 +464,6 @@ pub struct IconButton {
 }
 
 impl IconButton {
-    /// A 32px button with a 16px icon in the secondary text color.
     pub fn new(id: impl Into<ElementId>, icon: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -526,55 +480,46 @@ impl IconButton {
         }
     }
 
-    /// Replaces the element id.
     pub fn id(mut self, id: impl Into<ElementId>) -> Self {
         self.id = id.into();
         self
     }
 
-    /// Side of the square.
     pub fn box_size(mut self, size: Pixels) -> Self {
         self.box_size = size;
         self
     }
 
-    /// Side of the icon.
     pub fn icon_size(mut self, size: Pixels) -> Self {
         self.icon_size = size;
         self
     }
 
-    /// Resting icon color.
     pub fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
     }
 
-    /// Icon color under the pointer.
     pub fn hover_color(mut self, color: Hsla) -> Self {
         self.hover_color = Some(color);
         self
     }
 
-    /// Background under the pointer.
     pub fn hover_bg(mut self, color: Hsla) -> Self {
         self.hover_bg = Some(color);
         self
     }
 
-    /// Dims the button and ignores the pointer.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
-    /// Shows a tooltip on hover.
     pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
         self.tooltip = Some(text.into());
         self
     }
 
-    /// Runs on click, Enter or Space.
     pub fn on_click(
         mut self,
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,

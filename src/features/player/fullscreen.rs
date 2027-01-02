@@ -1,6 +1,3 @@
-//! Port of `FullscreenPlayer.tsx` and the way `AppFrame.tsx` mounts it: it slides over the window
-//! while `PlayerState::fullscreen` is set. The window itself does not change.
-
 pub(crate) mod backdrop;
 mod column;
 mod controls;
@@ -29,15 +26,12 @@ use crate::{
     util::ease::cubic_bezier,
 };
 
-/// Runs when Escape is pressed over the player.
 type EscapeHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 const SLIDE: Duration = Duration::from_millis(280);
-/// The close and lyrics notches leave after this long without the pointer moving.
 const IDLE: Duration = Duration::from_secs(3);
 const CHROME_FADE: Duration = Duration::from_millis(300);
 
-/// A value on its way somewhere.
 struct Ease {
     from: f32,
     to: f32,
@@ -82,14 +76,12 @@ struct Shown {
     track: Option<String>,
     status: PlayerStatus,
     duration_ms: u64,
-    /// The position shown by the timeline, to the second.
     position_s: u64,
     volume: u32,
     shuffle: bool,
     repeat: Repeat,
 }
 
-/// The fullscreen player. Renders nothing while it is closed.
 pub struct FullscreenPlayer {
     open: bool,
     shown: Shown,
@@ -97,7 +89,6 @@ pub struct FullscreenPlayer {
     backdrop: Backdrop,
     lyrics: Entity<LyricsView>,
     notch: Entity<LyricsNotchControls>,
-    /// Lyrics are absent for good: the column is laid out sideways.
     compact: bool,
     /// The pointer position being dragged on the timeline, 0..1.
     scrub: Option<f32>,
@@ -119,8 +110,12 @@ impl FullscreenPlayer {
             cx.observe(&player, |this: &mut Self, _, cx| this.sync(cx)),
             cx.observe(&lyrics_state, |_, _, cx| cx.notify()),
             cx.observe(&Library::global(cx), |_, _, cx| cx.notify()),
-            cx.observe(&crate::state::AccountLikes::global(cx), |_, _, cx| cx.notify()),
-            cx.observe(&crate::state::YoutubeLibrary::global(cx), |_, _, cx| cx.notify()),
+            cx.observe(&crate::state::AccountLikes::global(cx), |_, _, cx| {
+                cx.notify()
+            }),
+            cx.observe(&crate::state::YoutubeLibrary::global(cx), |_, _, cx| {
+                cx.notify()
+            }),
             cx.observe(&notch, |_, _, cx| cx.notify()),
         ];
         let mut this = Self {
@@ -190,7 +185,6 @@ impl FullscreenPlayer {
         }
     }
 
-    /// Shows the notches and starts the countdown to hide them.
     fn wake(&mut self, cx: &mut Context<Self>) {
         if !self.chrome {
             self.chrome = true;
@@ -240,7 +234,6 @@ impl FullscreenPlayer {
         cx.notify();
     }
 
-    /// The notch shape wrapper that keeps the chrome up while hovered and fades it.
     fn chrome_layer(
         &self,
         id: &'static str,
@@ -382,8 +375,6 @@ fn close(cx: &mut App) {
     Player::global(cx).update(cx, |player, cx| player.set_fullscreen(false, cx));
 }
 
-/// One inner corner of the frame glass: the wedge between the 6px band and
-/// the content's 12px corner arc.
 fn paint_glass_corner(
     bounds: Bounds<Pixels>,
     mirrored: bool,
@@ -412,8 +403,6 @@ fn paint_glass_corner(
     }
 }
 
-/// `FullscreenFrameGlass`: a dim 6px frame whose corners curve inward. The top
-/// right corner is left to the controls notch while it is on screen.
 fn frame_glass(round_top_right: bool) -> impl IntoElement {
     canvas(
         |_, _, _| (),
@@ -497,9 +486,14 @@ impl Render for FullscreenPlayer {
             .current_track()
             .map(|track| track.cover_url().to_owned())
             .unwrap_or_default();
-        let backdrop =
-            self.backdrop
-                .element(&cover_url, true, px(0.), |this| &mut this.backdrop, window, cx);
+        let backdrop = self.backdrop.element(
+            &cover_url,
+            true,
+            px(0.),
+            |this| &mut this.backdrop,
+            window,
+            cx,
+        );
         let column = self.column(compact, window, cx);
         let lyrics = matches!(phase, Phase::Ready(_)).then(|| {
             let track = LyricsState::global(cx)

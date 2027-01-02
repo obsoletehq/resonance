@@ -1,7 +1,3 @@
-//! Finding the lyrics of a track across providers in default priority order.
-//!
-//! Everything runs inside [`crate::runtime::io`].
-
 mod canonical;
 mod kugou;
 pub mod language;
@@ -35,7 +31,7 @@ use matching::{Speed, Wanted};
 const STAGGER: Duration = Duration::from_millis(300);
 /// Per-provider time budget so one slow API never blocks lower-priority providers.
 const PROVIDER_BUDGET: Duration = Duration::from_secs(10);
-pub(super) const USER_AGENT: &str = concat!("Resonance/", env!("CARGO_PKG_VERSION"), " (lyrics)");
+pub(super) const USER_AGENT: &str = concat!("Resonance/", env!("RESONANCE_VERSION"), " (lyrics)");
 pub(super) const MAX_BODY: usize = 4 << 20;
 pub(super) const HTTP_TIMEOUT: Duration = Duration::from_secs(8);
 
@@ -67,7 +63,6 @@ impl Provider {
         }
     }
 
-    /// Top-tier providers that primarily serve word-by-word lyrics.
     const fn is_word_tier(self) -> bool {
         matches!(
             self,
@@ -76,7 +71,6 @@ impl Provider {
     }
 }
 
-/// Default provider priority order (matching Limusic's default list).
 pub const DEFAULT_PROVIDERS: [Provider; 9] = [
     Provider::Limusic,
     Provider::Unison,
@@ -97,8 +91,6 @@ async fn within(limit: Duration, search: impl Future<Output = Found>) -> Found {
         .unwrap_or_else(|_| Err(Error::Network("the lyrics search took too long".into())))
 }
 
-/// Incremental selector that reads provider answers in priority order and stops as soon as
-/// no remaining provider can improve on what was already found.
 #[derive(Default)]
 struct Picker {
     synced: Option<Lyrics>,
@@ -107,7 +99,6 @@ struct Picker {
 }
 
 impl Picker {
-    /// Records one provider's answer in priority order. Returns `Some(lyrics)` when settled.
     fn push(&mut self, provider: Provider, found: Found) -> Option<Lyrics> {
         let lyrics = match found {
             Ok(Some(lyrics)) => Some(lrc::unsync_flat(lyrics)),
@@ -130,7 +121,6 @@ impl Picker {
                 self.plain = Some(lyrics);
             }
         }
-        // Once past the word-by-word tier, the first line-synced hit settles immediately.
         if !provider.is_word_tier()
             && let Some(synced) = self.synced.take()
         {
@@ -148,8 +138,6 @@ impl Picker {
     }
 }
 
-/// Stagger slots for `DEFAULT_PROVIDERS`: Limusic shares slot 0 with Unison so a Limusic miss
-/// adds no delay to Unison.
 fn start_slots() -> [(Provider, u32); DEFAULT_PROVIDERS.len()] {
     let mut slot = 0u32;
     DEFAULT_PROVIDERS.map(|provider| {
@@ -178,7 +166,6 @@ async fn ask(provider: Provider, track: &Track, wanted: &Wanted) -> Found {
     }
 }
 
-/// One lyrics choice shown in the manual lyrics picker dialog.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SearchCandidate {
     pub provider: String,
@@ -189,13 +176,9 @@ pub struct SearchCandidate {
     pub lyrics: Lyrics,
 }
 
-/// Timeout for each provider in manual search (matches `PROVIDER_BUDGET` so multi-hop
-/// providers like NetEase/QQ/Kugou do not silently time out while faster ones stream in).
 const SEARCH_TIMEOUT: Duration = PROVIDER_BUDGET;
-/// Maximum allowed difference between a candidate's length and the playing track's length.
 const MAX_LENGTH_DIFF_MS: u64 = 10_000;
 
-/// Whether `candidate` matches the playing track's duration within ±10s.
 pub fn within_length(candidate: &SearchCandidate, playing_ms: u64) -> bool {
     if playing_ms == 0 {
         return true;
@@ -217,8 +200,6 @@ pub fn within_length(candidate: &SearchCandidate, playing_ms: u64) -> bool {
     true
 }
 
-/// Picks the single best LRCLIB manual search candidate within ±10s:
-/// word-synced > line-synced > plain, then closest duration to `playing_ms`, then response order.
 pub(super) fn best_lrclib_candidate(
     candidates: Vec<SearchCandidate>,
     playing_ms: u64,
@@ -245,7 +226,6 @@ pub(super) fn best_lrclib_candidate(
         .map(|(_, c)| c)
 }
 
-/// Keeps provider tasks alive while results stream in; dropping it aborts remaining requests.
 pub struct SearchStream {
     rx: tokio::sync::mpsc::UnboundedReceiver<Result<Vec<SearchCandidate>>>,
     _tasks: Vec<runtime::Io<()>>,
@@ -257,13 +237,7 @@ impl SearchStream {
     }
 }
 
-/// Streams lyrics candidates from all providers in parallel as each finishes, filtered to
-/// within ±10s of the playing track's duration.
-pub fn search_stream(
-    track: Option<Track>,
-    query: String,
-    use_track_meta: bool,
-) -> SearchStream {
+pub fn search_stream(track: Option<Track>, query: String, use_track_meta: bool) -> SearchStream {
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let query = query.trim().to_owned();
     if query.is_empty() {
@@ -364,7 +338,6 @@ pub fn search_stream(
     SearchStream { rx, _tasks: tasks }
 }
 
-/// The best lyrics of `track`, or `NotFound` when every source answered that it has none.
 pub async fn find(track: &Track) -> Result<Lyrics> {
     if track.title.trim().is_empty() {
         return Err(Error::NotFound);
@@ -403,7 +376,6 @@ pub async fn find(track: &Track) -> Result<Lyrics> {
 
 async fn from_lrclib(track: &Track) -> Found {
     let wanted = Wanted::of(track);
-    // re-uploads are named freely, so a catalogue names the song first
     if track.is_soundcloud()
         && let Some(lyrics) = canonical::find(&wanted).await?
     {
@@ -425,8 +397,6 @@ async fn of_video(id: &str) -> Found {
     }
 }
 
-/// YouTube's own lyrics: of the video itself, else of the same song in the YouTube Music
-/// catalogue, stretched when the track is a slowed or sped-up copy.
 async fn from_youtube(track: &Track) -> Found {
     let wanted = Wanted::of(track);
     let own = (!track.is_soundcloud() && !track.is_local()).then_some(track.id.as_str());

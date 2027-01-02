@@ -1,5 +1,3 @@
-//! Playback-driven artwork background and bright dominant accent extraction.
-
 use std::time::{Duration, Instant};
 
 use gpui::{App, Task};
@@ -16,7 +14,6 @@ use crate::{
 };
 
 const STORAGE_KEY: &str = "resonance_artwork_palette_v1";
-/// Matches `Backdrop`'s requested cover size so both share one image cache entry.
 const COVER_SIZE_PX: u32 = 226;
 const ACCENT_SWITCH: Duration = Duration::from_millis(1_400);
 const ACCENT_STEP: Duration = Duration::from_millis(25);
@@ -46,7 +43,6 @@ pub enum ExtractedAccent {
     Mono,
 }
 
-/// Resolves the active accent from the artwork palette preference, extracted color, and manual pick.
 pub(crate) fn resolve_accent<'a>(
     enabled: bool,
     extracted: Option<&'a ExtractedAccent>,
@@ -59,7 +55,7 @@ pub(crate) fn resolve_accent<'a>(
     }
 }
 
-/// Setting and runtime extraction state for artwork palette background and accents.
+#[derive(Default)]
 pub struct ArtworkPalette {
     enabled: bool,
     cover_url: String,
@@ -71,20 +67,6 @@ pub struct ArtworkPalette {
 }
 
 global_store!(ArtworkPalette);
-
-impl Default for ArtworkPalette {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            cover_url: String::new(),
-            extracted: None,
-            last: None,
-            transition: None,
-            transition_task: None,
-            load: None,
-        }
-    }
-}
 
 impl ArtworkPalette {
     pub(super) fn load() -> Self {
@@ -104,7 +86,12 @@ impl ArtworkPalette {
 
     /// Returns the currently displayed tones, starting or advancing a smooth transition when
     /// `target` changes within the same light/dark mode. Returns `(tones, animating)`.
-    pub(super) fn advance_tones(&mut self, target: Tones, is_dark: bool, now: Instant) -> (Tones, bool) {
+    pub(super) fn advance_tones(
+        &mut self,
+        target: Tones,
+        is_dark: bool,
+        now: Instant,
+    ) -> (Tones, bool) {
         let Some((last_tones, last_is_dark)) = self.last else {
             self.last = Some((target, is_dark));
             self.transition = None;
@@ -179,7 +166,6 @@ impl ArtworkPalette {
     }
 }
 
-/// Starts tracking the current track cover to keep the artwork accent up to date.
 pub fn init(cx: &mut App) {
     let store = ArtworkPalette::global(cx);
     let player = Player::global(cx);
@@ -263,7 +249,6 @@ fn sync_cover(cx: &mut App) {
     });
 }
 
-/// Schedules the next accent blend tick while a color transition is active.
 pub(super) fn schedule_transition_tick(cx: &mut App) {
     let store = ArtworkPalette::global(cx);
     if !store.read(cx).has_transition() {
@@ -282,7 +267,6 @@ pub(super) fn schedule_transition_tick(cx: &mut App) {
     store.update(cx, |state, _| state.set_transition_task(Some(task)));
 }
 
-/// True when the full-window artwork background should replace the flat canvas and page backdrop.
 pub fn has_artwork_background(cx: &App) -> bool {
     let enabled = ArtworkPalette::global(cx).read(cx).enabled();
     enabled
@@ -353,7 +337,6 @@ mod tests {
         assert_ne!(mid, a);
         assert_ne!(mid, b);
 
-        // Retargeting mid-flight starts from `mid`, not from `a` or `b`.
         let (retargeted, going) = store.advance_tones(c, true, now + Duration::from_millis(700));
         assert!(going);
         assert_eq!(retargeted, mid);
@@ -362,11 +345,16 @@ mod tests {
         assert!(!going);
         assert_eq!(done, c);
 
-        // Theme polarity flip snaps immediately instead of blending white into black.
-        assert_eq!(store.advance_tones(a, false, now + Duration::from_millis(2_600)), (a, false));
+        assert_eq!(
+            store.advance_tones(a, false, now + Duration::from_millis(2_600)),
+            (a, false)
+        );
 
         // Manual accent changes when disabled snap immediately and clear any in-flight transition.
-        assert_eq!(store.advance_tones(b, false, now + Duration::from_millis(2_700)), (a, true));
+        assert_eq!(
+            store.advance_tones(b, false, now + Duration::from_millis(2_700)),
+            (a, true)
+        );
         assert!(store.has_transition());
         assert_eq!(store.snap_tones(c, false), (c, false));
         assert!(!store.has_transition());

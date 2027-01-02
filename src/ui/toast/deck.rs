@@ -1,5 +1,3 @@
-//! Lifetime bookkeeping of the toast deck.
-
 use std::time::{Duration, Instant};
 
 use gpui::SharedString;
@@ -33,7 +31,6 @@ pub(super) struct Plan {
     pub(super) key: TimerKey,
 }
 
-/// The deck shares the newest toast's lifetime between all timed ones, and stops under the pointer.
 #[derive(Default)]
 pub(super) struct Clock {
     top: Option<SharedString>,
@@ -43,7 +40,6 @@ pub(super) struct Clock {
 }
 
 impl Clock {
-    /// `toasts` is newest first as `(id, lifetime if it runs out, revision)`.
     pub(super) fn plan(
         &mut self,
         toasts: &[(SharedString, Option<Duration>, u64)],

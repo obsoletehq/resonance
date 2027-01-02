@@ -1,5 +1,3 @@
-//! Watch queue rows: radio, track details and `music/get_queue` (`queue.ts`).
-
 use serde_json::Value;
 
 use super::{
@@ -31,7 +29,6 @@ fn is_user_channel(page_type: Option<&str>) -> bool {
     page_type == Some("MUSIC_PAGE_TYPE_USER_CHANNEL")
 }
 
-/// The rows of a `next` answer's queue.
 pub fn get_queue_items(response: &Value) -> &[Value] {
     let single = record(
         response,
@@ -79,7 +76,6 @@ pub fn get_queue_items(response: &Value) -> &[Value] {
     .map_or(&[][..], |playlist| items(playlist, "contents"))
 }
 
-/// One row per asked id of `music/get_queue`; a song with a video comes wrapped.
 pub fn get_queue_data_items(response: &Value) -> Vec<&Value> {
     items(response, "queueDatas")
         .iter()
@@ -96,7 +92,6 @@ pub fn get_queue_data_items(response: &Value) -> Vec<&Value> {
         .collect()
 }
 
-/// The selected row, else the row of `video_id`.
 pub fn get_track_item<'a>(response: &'a Value, video_id: &str) -> Option<&'a Value> {
     let rows = get_queue_items(response);
     rows.iter()
@@ -126,7 +121,6 @@ fn plain_artist(runs: &[&Value], byline: Option<&Value>) -> TrackArtist {
     TrackArtist { id: None, name }
 }
 
-/// Id, title and the fields every queue row shows.
 fn base_track(renderer: &Value) -> Option<Track> {
     let id = str_of(renderer, "videoId")?;
     let title = get_text(renderer.get("title"))?;
@@ -137,13 +131,11 @@ fn base_track(renderer: &Value) -> Option<Track> {
         album: runs_to_album(&byline),
         cover: cover_from_thumbnail(renderer.get("thumbnail"), false),
         explicit: has_explicit_badge(renderer),
-        // the byline of a video row carries its views: "The Weeknd • 1B views • 2020"
         plays: plays_from_runs(&byline),
         ..Track::default()
     })
 }
 
-/// A radio or `music/get_queue` row, wrapped in `playlistPanelVideoRenderer` or not.
 pub fn map_radio_track(raw: &Value) -> Option<Track> {
     let renderer = panel_renderer(raw).or_else(|| Some(raw).filter(|raw| raw.is_object()))?;
     let mut track = base_track(renderer)?;
@@ -170,7 +162,6 @@ pub fn map_radio_track(raw: &Value) -> Option<Track> {
     Some(track)
 }
 
-/// The row of a track page, with its release year.
 pub fn map_track_details(raw: &Value) -> Option<Track> {
     let renderer = panel_renderer(raw)?;
     let mut track = base_track(renderer)?;

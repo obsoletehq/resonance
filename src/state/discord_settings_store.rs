@@ -1,5 +1,3 @@
-//! Port of `discord/store/discordSettingsStore.ts`.
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -19,7 +17,6 @@ pub enum StatusDisplayType {
     App,
 }
 
-/// The Rich Presence settings.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DiscordValues {
@@ -52,7 +49,6 @@ impl DiscordValues {
             show_profile_link: flag("showProfileLink", false),
             show_idle: flag("showIdle", true),
         };
-        // Discord shows two buttons at most
         if values.show_button && values.show_profile_link && values.show_download_button {
             values.show_download_button = false;
         }
@@ -60,7 +56,6 @@ impl DiscordValues {
     }
 }
 
-/// Discord Rich Presence settings.
 pub struct DiscordSettings {
     values: DiscordValues,
 }

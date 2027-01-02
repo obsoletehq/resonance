@@ -1,13 +1,9 @@
-//! Durations and counts as the original writes them.
-
 use crate::i18n::t;
 
-/// "3:05"; minutes are not split into hours.
 pub fn duration(ms: u64) -> String {
     format!("{}:{:02}", ms / 60_000, ms % 60_000 / 1000)
 }
 
-/// "1 hr 12 min" above an hour, else "41 min 5 sec" (`formatTotalDuration`).
 pub fn total_duration(ms: u64) -> String {
     let minutes = ms / 60_000;
     if minutes > 60 {
@@ -28,7 +24,6 @@ pub fn total_duration(ms: u64) -> String {
     }
 }
 
-/// `Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 })`: "3.7M".
 pub fn compact_count(count: u64) -> String {
     const UNITS: [&str; 4] = ["K", "M", "B", "T"];
     if count < 1000 {

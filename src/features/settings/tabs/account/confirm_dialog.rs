@@ -1,5 +1,3 @@
-//! `AccountConfirmDialog.tsx`: a yes-or-no question before something is undone.
-
 use std::rc::Rc;
 
 use gpui::{App, FontWeight, IntoElement, RenderOnce, SharedString, Window, div, prelude::*, px};
@@ -12,7 +10,6 @@ use crate::{
 
 type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// Above the settings window, which sits on the default layer.
 pub(super) const PRIORITY: usize = 260;
 const _: () = assert!(PRIORITY > crate::ui::DIALOG_PRIORITY);
 

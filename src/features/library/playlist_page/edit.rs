@@ -1,5 +1,3 @@
-//! Renaming, describing and the cover of a playlist (`usePlaylistCover.tsx`).
-
 use std::path::PathBuf;
 
 use gpui::{
@@ -43,7 +41,6 @@ impl PlaylistPage {
             Field::Title => view.title.to_string(),
             Field::Description => view.description.clone(),
         };
-        // the field takes its size from itself, the face and weight from around it
         let size = match field {
             Field::Title => px(48.),
             Field::Description => crate::theme::text::HEADING,
@@ -80,7 +77,6 @@ impl PlaylistPage {
             }
             Field::Title => (value, view.description.clone()),
             Field::Description if value == view.description => return cx.notify(),
-            // an empty title keeps the old one
             Field::Description => (String::new(), value),
         };
         let id = self.id.clone();
@@ -115,7 +111,6 @@ impl PlaylistPage {
         }));
     }
 
-    /// A picked or dropped file.
     pub(super) fn accept_cover(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         if self.cover_busy {
             return;
@@ -156,7 +151,6 @@ impl PlaylistPage {
         cx.notify();
     }
 
-    /// Asks before deleting.
     pub(super) fn confirm_delete(&mut self, cx: &mut Context<Self>) {
         let Some(view) = &self.view else {
             return;

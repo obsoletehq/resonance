@@ -1,5 +1,3 @@
-//! Port of `ToggleSwitch.tsx`: a 38x22 switch whose knob springs across and stretches on press.
-
 use std::rc::Rc;
 
 use gpui::{
@@ -12,7 +10,6 @@ use crate::theme::{self, ActiveTheme, radius};
 
 type ChangeHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
-/// An on/off switch.
 #[derive(IntoElement)]
 pub struct ToggleSwitch {
     id: ElementId,
@@ -22,7 +19,6 @@ pub struct ToggleSwitch {
 }
 
 impl ToggleSwitch {
-    /// A switch in the given position.
     pub fn new(id: impl Into<ElementId>, checked: bool) -> Self {
         Self {
             id: id.into(),
@@ -32,13 +28,11 @@ impl ToggleSwitch {
         }
     }
 
-    /// Dims the switch and ignores the pointer.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
-    /// Receives the new position on click.
     pub fn on_change(mut self, handler: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(handler));
         self
@@ -53,7 +47,6 @@ impl RenderOnce for ToggleSwitch {
         let checked = self.checked;
         let disabled = self.disabled;
         let group: SharedString = "toggle".into();
-        // light: the deeper pistachio under a white knob; dark: the pale one under a dark knob
         let track = match (checked, dark) {
             (true, false) => colors.accent_brand_text,
             (true, true) => colors.accent_brand,
@@ -97,7 +90,6 @@ impl RenderOnce for ToggleSwitch {
             })
             .with_spring(
                 "toggle-knob",
-                // stands in for cubic-bezier(0.34, 1.3, 0.64, 1) over 300ms
                 SpringAnimation::new(SpringConfig::new(420., 30., 1.)).to(left),
                 |thumb, left| thumb.left(left),
             );

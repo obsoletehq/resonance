@@ -1,6 +1,3 @@
-//! The decode thread: symphonia, the effects chain and cpal. The UI talks to it through
-//! [`Engine`]; it answers with [`EngineEvent`]s.
-
 pub mod buffer;
 pub mod decode;
 pub mod dsp;
@@ -28,11 +25,9 @@ use dsp::{Chain, DspParams};
 use output::{Output, Ring};
 
 const RING_SECONDS: f32 = 0.25;
-/// Buffered before a load counts as started.
 const READY_SECONDS: f32 = 0.12;
 const IDLE_SUSPEND: Duration = Duration::from_secs(3);
 
-/// What the thread reports; `load` is the number given to [`Engine::load`].
 #[derive(Debug)]
 pub enum EngineEvent {
     Ready { load: u64, duration_ms: u64 },
@@ -54,7 +49,6 @@ enum Command {
     Device(String),
 }
 
-/// The media time at the end of a pushed block.
 struct Marker {
     end_frame: u64,
     end_seconds: f64,
@@ -65,14 +59,12 @@ struct Marker {
 struct Shared {
     ring: Mutex<Option<Arc<Ring>>>,
     markers: Mutex<VecDeque<Marker>>,
-    /// Position while no block of the current jump has been pushed.
     fallback_ms: AtomicU64,
     playing: AtomicBool,
     volume: Mutex<f32>,
     sample_rate: AtomicU64,
 }
 
-/// The UI thread's handle.
 pub struct Engine {
     commands: Sender<Command>,
     shared: Arc<Shared>,
@@ -88,7 +80,6 @@ impl Engine {
             ..Shared::default()
         });
         let for_worker = shared.clone();
-        // built inside the thread: the cpal stream it will own is not `Send`
         let spawned = thread::Builder::new()
             .name("resonance-audio".into())
             .spawn(move || {
@@ -122,7 +113,6 @@ impl Engine {
         }
     }
 
-    /// Silences what is queued at once and forgets its positions.
     fn jump(&self, seconds: f64) {
         self.shared.markers.lock().clear();
         self.shared
@@ -181,7 +171,6 @@ impl Engine {
         self.send(Command::Device(device));
     }
 
-    /// The media time of the frame being heard.
     pub fn position_ms(&self) -> u64 {
         let played = self.shared.ring.lock().as_ref().map(|r| r.played());
         let fallback = self.shared.fallback_ms.load(Ordering::Acquire);
@@ -198,7 +187,6 @@ impl Engine {
         })
     }
 
-    /// True when the device has run out of decoded audio.
     pub fn starved(&self) -> bool {
         self.shared
             .ring
@@ -207,7 +195,6 @@ impl Engine {
             .is_none_or(|r| r.queued() == 0)
     }
 
-    /// The device rate, once a device has been opened.
     pub fn sample_rate(&self) -> Option<u32> {
         Some(self.shared.sample_rate.load(Ordering::Relaxed) as u32).filter(|r| *r > 0)
     }
@@ -228,7 +215,6 @@ struct Current {
     decoded: Vec<[f32; 2]>,
     pending: Vec<[f32; 2]>,
     sent: usize,
-    /// Media time at the end of `pending`.
     seconds: f64,
     pushed: u64,
     ready: bool,
@@ -449,7 +435,6 @@ impl Worker {
             .max(0.0)
     }
 
-    /// Releases an idle device and reopens a broken one.
     fn watch_output(&mut self) {
         let Some((output, ring)) = &mut self.output else {
             return;

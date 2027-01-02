@@ -1,5 +1,3 @@
-//! Upload noise in titles (`shared/media/matching/junk.ts`).
-
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -36,14 +34,12 @@ pub fn strip_junk(value: &str) -> String {
     stripped.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The title without featured artists, version words and upload noise, normalized.
 pub fn clean_base_title(value: &str) -> String {
     let mut result = strip_junk(value);
     for pattern in [&FEATURING, &SUFFIX].into_iter().filter_map(|p| p.as_ref()) {
         result = pattern.replace_all(&result, "").into_owned();
     }
     for (_, version) in VERSION_PATTERNS.iter() {
-        // the originals are not global: only the first mention goes
         result = version.replace(&result, "").into_owned();
     }
     normalize_track_string(&result)

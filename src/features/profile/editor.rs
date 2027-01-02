@@ -1,5 +1,3 @@
-//! `edit/useProfileEditor.tsx` and `edit/ProfileEditPanel.tsx`, with the banner and the name font.
-
 use std::path::{Path, PathBuf};
 
 use gpui::{
@@ -31,21 +29,17 @@ use crate::{
     util::cover,
 };
 
-/// The largest picture the editor takes.
 const IMAGE_MAX_BYTES: u64 = 8 * 1024 * 1024;
 const USERNAME_MAX: usize = 30;
 
-/// What the draft does with a picture.
 #[derive(Clone, Debug, Default, PartialEq)]
 enum ImageEdit {
     #[default]
     Keep,
     Remove,
-    /// A cropped copy in the temporary directory.
     New(PathBuf),
 }
 
-/// The draft behind the edit panel.
 pub(super) struct Editor {
     name: Entity<TextInput>,
     username: Entity<TextInput>,
@@ -55,9 +49,7 @@ pub(super) struct Editor {
     font: Option<String>,
     avatar: ImageEdit,
     banner: ImageEdit,
-    /// The name, handle and picture belong to the signed-in YouTube Music account.
     connected: bool,
-    /// A picture being cropped.
     preparing: Option<Task<()>>,
     _changes: [Subscription; 3],
 }
@@ -78,7 +70,6 @@ impl Editor {
             || self.banner != ImageEdit::Keep
     }
 
-    /// The profile as it will look once saved.
     pub(super) fn preview(&self, shown: &mut Shown, cx: &App) {
         let draft = self.draft(cx);
         if !self.connected {
@@ -103,10 +94,8 @@ impl Editor {
     }
 }
 
-/// The toast of a refused picture: its key and, for a large one, the file name.
 type Refusal = (&'static str, Option<String>);
 
-/// Checks a picked file and writes the cropped copy that will be saved. Blocking.
 fn prepare(source: &Path, which: ProfileImage, target_dir: &Path) -> Result<PathBuf, Refusal> {
     let extension = source
         .extension()
@@ -149,7 +138,6 @@ fn prepare(source: &Path, which: ProfileImage, target_dir: &Path) -> Result<Path
     }
 }
 
-/// The centred 4:1 part of a picture: x, y, width, height.
 fn banner_crop(width: u32, height: u32) -> (u32, u32, u32, u32) {
     let crop_width = width.min(height.saturating_mul(4)).max(1);
     let crop_height = (crop_width / 4).clamp(1, height.max(1));
@@ -161,7 +149,6 @@ fn banner_crop(width: u32, height: u32) -> (u32, u32, u32, u32) {
     )
 }
 
-/// The darkened camera over a picture, which picks a new avatar.
 pub(super) fn camera_overlay(
     id: &'static str,
     size: f32,
@@ -190,7 +177,6 @@ pub(super) fn camera_overlay(
         .into_any_element()
 }
 
-/// The shape of the editor's buttons, without colors.
 fn button(id: impl Into<ElementId>) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
@@ -206,7 +192,6 @@ fn button(id: impl Into<ElementId>) -> gpui::Stateful<gpui::Div> {
         .font_weight(FontWeight::MEDIUM)
 }
 
-/// A filled button of the editor.
 fn press(id: impl Into<ElementId>, cx: &App) -> gpui::Stateful<gpui::Div> {
     let colors = cx.colors();
     let (hover, color) = (colors.fill_strong, colors.text_primary);
@@ -216,7 +201,6 @@ fn press(id: impl Into<ElementId>, cx: &App) -> gpui::Stateful<gpui::Div> {
         .hover(move |s| s.bg(hover))
 }
 
-/// The filled button in the brand color.
 fn primary(id: impl Into<ElementId>, cx: &App) -> gpui::Stateful<gpui::Div> {
     let colors = cx.colors();
     button(id)
@@ -232,7 +216,6 @@ fn icon(path: &'static str, size: f32, cx: &App) -> gpui::Svg {
         .text_color(cx.colors().text_primary)
 }
 
-/// A labelled plate around an input, with a counter and a note under it.
 fn field(
     label: SharedString,
     counter: Option<String>,
@@ -285,7 +268,6 @@ fn field(
         }))
 }
 
-/// The length as `maxLength` counts it.
 fn units(value: &str) -> usize {
     value.encode_utf16().count()
 }
@@ -410,7 +392,6 @@ impl ProfileModal {
             if connected {
                 profile.set_bio(&draft.bio, cx);
             } else if profile.save_draft(&draft, cx).is_err() {
-                // checked by `can_save`
                 log::warn!("the profile draft stopped being valid");
             }
             std::io::Result::Ok(())
@@ -450,7 +431,6 @@ impl ProfileModal {
         .detach();
     }
 
-    /// Crops the picked file off the UI thread and puts it into the draft.
     pub(super) fn use_image(&mut self, which: ProfileImage, path: PathBuf, cx: &mut Context<Self>) {
         let Some(editor) = self.editor.as_mut() else {
             return;
@@ -590,11 +570,9 @@ impl ProfileModal {
             .child(beside)
     }
 
-    /// The banner and the font of the name.
     fn look(&mut self, shown: &Shown, cx: &mut Context<Self>) -> gpui::Div {
         let selected = self.editor.as_ref().and_then(|editor| editor.font.clone());
         let preview = shown.banner.clone().map(|url| {
-            // the panel less its paddings, 4:1
             div().h(px(78.)).child(
                 CoverImage::new(url)
                     .wide()
@@ -714,7 +692,6 @@ impl ProfileModal {
         let connected = editor.connected;
         let about = surface(cx)
             .child(heading(t("profile.edit.section_about"), None, None, cx))
-            // the account owns its name and handle
             .when(!connected, |card| {
                 card.child(name_field).child(username_field)
             })
@@ -727,7 +704,6 @@ impl ProfileModal {
                     .into_any_element(),
                 cx,
             ));
-        // Discord is proven with OAuth on the original app's server: there is nothing to connect here
         let integrations = surface(cx)
             .child(heading(
                 t("profile.edit.section_integrations"),

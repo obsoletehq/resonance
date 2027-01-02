@@ -1,10 +1,9 @@
-//! `AccountTiles.tsx`: the icon tile rows, the rolling text and the plain pill.
-
 use std::{rc::Rc, time::Duration};
 
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, ElementId, FontWeight, IntoElement, RenderOnce,
-    SharedString, Window, div, prelude::*, px, relative, rgb, rgba, };
+    SharedString, Window, div, prelude::*, px, relative, rgb, rgba,
+};
 
 use crate::{
     theme::{self, ActiveTheme as _, radius},
@@ -20,7 +19,6 @@ struct Roll {
     swaps: usize,
 }
 
-/// A line that rolls upward when its text changes (`RollText`). Text styles are inherited.
 pub fn roll(
     id: impl Into<ElementId>,
     text: SharedString,
@@ -64,7 +62,6 @@ pub fn roll(
     .into_any_element()
 }
 
-/// The 36px square with an icon that starts a row.
 pub fn tile(icon: &'static str, cx: &App) -> impl IntoElement {
     let colors = cx.colors();
     div()
@@ -82,7 +79,6 @@ pub fn tile(icon: &'static str, cx: &App) -> impl IntoElement {
         )
 }
 
-/// Tile, title over description, and a control (`TileRow`).
 #[derive(IntoElement)]
 pub struct TileRow {
     icon: &'static str,
@@ -156,10 +152,8 @@ impl RenderOnce for TileRow {
     }
 }
 
-/// Runs when the pill is clicked.
 type ClickHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// A grey pill that turns green and rolls its label under the pointer (`PlainPill`).
 #[derive(IntoElement)]
 pub struct PlainPill {
     id: &'static str,

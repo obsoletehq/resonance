@@ -1,6 +1,3 @@
-//! `CoverBanner.tsx`: the album and playlist hero over a gradient of the cover's colors,
-//! and its skeleton. `useBannerColor` lives in the gradient.
-
 use std::time::Duration;
 
 use gpui::{
@@ -19,10 +16,8 @@ use crate::{
 };
 
 const CROSSFADE: Duration = Duration::from_millis(600);
-/// The color is solid down to here, then fades into the page.
 const SOLID: f32 = 0.55;
 
-/// The 48px name of a banner page (`BANNER_TITLE_CLASS`).
 pub fn banner_title(title: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .min_w_0()
@@ -81,7 +76,6 @@ impl GradientState {
                 })
                 .ok();
             }
-            // the layer underneath goes once the new one is opaque
             cx.background_executor()
                 .timer(CROSSFADE + Duration::from_millis(100))
                 .await;
@@ -113,7 +107,6 @@ fn vertical(from: Hsla, to: Hsla) -> gpui::Background {
     linear_gradient(180., linear_color_stop(from, 0.), linear_color_stop(to, 1.))
 }
 
-/// `color` under a white or black wash growing to `shade`, fading out below [`SOLID`].
 fn layer(rgb: [u8; 3], wash: f32, shade: f32) -> Div {
     let top = mix(rgb, wash, 0., 1.);
     let middle = mix(rgb, wash, shade * SOLID, 1.);
@@ -212,7 +205,6 @@ fn artwork_box(artwork: AnyElement, cx: &App) -> Div {
         .child(artwork)
 }
 
-/// The cover, the name and the actions of an album or playlist page.
 #[derive(IntoElement)]
 pub struct CoverBanner {
     id: ElementId,
@@ -241,19 +233,16 @@ impl CoverBanner {
         }
     }
 
-    /// The 140px cover; round images with radius 6 yourself.
     pub fn artwork(mut self, artwork: impl IntoElement) -> Self {
         self.artwork = Some(artwork.into_any_element());
         self
     }
 
-    /// The image whose colors make the gradient.
     pub fn color_source(mut self, url: Option<impl Into<SharedString>>) -> Self {
         self.color_source = url.map(Into::into).filter(|url| !url.is_empty());
         self
     }
 
-    /// Usually [`banner_title`].
     pub fn title(mut self, title: impl IntoElement) -> Self {
         self.title = Some(title.into_any_element());
         self
@@ -361,7 +350,6 @@ impl RenderOnce for CoverBanner {
     }
 }
 
-/// [`CoverBanner`] while the page loads; a preview fills in what is known.
 #[derive(IntoElement)]
 pub struct CoverBannerSkeleton {
     id: ElementId,

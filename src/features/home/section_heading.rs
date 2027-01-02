@@ -1,5 +1,3 @@
-//! Port of `SectionHeading.tsx` and the heading of `DailyMixesSection.tsx`.
-
 use gpui::{
     App, FontWeight, HighlightStyle, IntoElement, ParentElement as _, Pixels, SharedString,
     Styled as _, StyledText, div, px,
@@ -7,7 +5,6 @@ use gpui::{
 
 use crate::theme::ActiveTheme as _;
 
-/// The first word in the text color, the rest heavier in the accent.
 pub fn section_heading(
     title: SharedString,
     size: Pixels,

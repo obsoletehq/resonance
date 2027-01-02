@@ -1,6 +1,3 @@
-//! Port of `PlayerUiElements.tsx` and the fullscreen cover, track info, timeline, transport and
-//! volume parts.
-
 use std::time::{Duration, Instant};
 
 use gpui::{
@@ -26,19 +23,16 @@ use crate::{
 const BASE_WIDTH: f32 = 340.;
 const CONTROLS_HEIGHT: f32 = 260.;
 const MAX_SCALE: f32 = 1.6;
-/// Height of the controls beside the cover in the horizontal layout.
 const INFO_HEIGHT: f32 = 223.;
 const FILL_EASE: Duration = Duration::from_millis(600);
 const HEART_POP: Duration = Duration::from_millis(320);
 
-/// `fullscreenColumnScale`.
 fn column_scale(width: f32, height: f32) -> f32 {
     let by_width = width * 0.32 / BASE_WIDTH;
     let by_height = (height - 80. - CONTROLS_HEIGHT) / BASE_WIDTH;
     by_width.min(by_height).clamp(1., MAX_SCALE)
 }
 
-/// Width of the column (vertical) or of the controls beside the cover (horizontal).
 fn column_width(width: f32, height: f32, horizontal: bool) -> f32 {
     let scale = column_scale(width, height);
     if scale > 1. {
@@ -52,7 +46,6 @@ fn column_width(width: f32, height: f32, horizontal: bool) -> f32 {
     natural.max(240.)
 }
 
-/// The perceptual slider position of a linear gain, and back (`volume.ts`).
 fn volume_level(gain: f32) -> f32 {
     gain.clamp(0., 1.).sqrt()
 }
@@ -250,7 +243,6 @@ impl FullscreenPlayer {
             let heart = if liked && popping {
                 heart
                     .with_animation("heart-pop", gpui::Animation::new(HEART_POP), |heart, t| {
-                        // 0.6, 1.18, 1
                         let scale = if t < 0.5 {
                             0.6 + 1.16 * t
                         } else {

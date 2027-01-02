@@ -1,5 +1,3 @@
-//! `ArtistAvatar.tsx` with `artistAvatar.ts`: the round pictures of up to two credited artists.
-
 use std::collections::HashSet;
 
 use gpui::{
@@ -17,19 +15,16 @@ use crate::{
     util::cover,
 };
 
-/// The size pictures are asked for.
 const PIXELS: u32 = 96;
 const OVERLAP: f32 = 0.35;
 const GAP: f32 = 1.5;
 
-/// The picture of an artist page, asked for once per run.
 enum AvatarAsset {}
 
 impl Asset for AvatarAsset {
     type Source = String;
     type Output = Option<SharedString>;
 
-    // the trait needs a `Send + 'static` future; an `async fn` would capture `&mut App`
     #[allow(clippy::manual_async_fn)]
     fn load(id: String, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         async move {
@@ -56,7 +51,6 @@ impl ArtistAvatar {
         }
     }
 
-    /// Trailing gap applied only when at least one artist avatar actually renders.
     pub fn trailing_gap(mut self, gap: Pixels) -> Self {
         self.trailing_gap = gap;
         self
@@ -73,7 +67,6 @@ impl RenderOnce for ArtistAvatar {
             .filter(|id| is_artist_id(id) && seen.insert(id.clone()))
             .take(2)
             .filter_map(|id| match window.use_asset::<AvatarAsset>(&id, cx) {
-                // still loading: a pulsing disc; no picture: nothing
                 None => Some(None),
                 Some(url) => url.map(Some),
             })
@@ -101,7 +94,6 @@ impl RenderOnce for ArtistAvatar {
                     div().size(size).rounded_full().bg(disc),
                 )),
             };
-            // the first lies on top and cuts a gap into the second
             let gap = if ringed && index == 0 { GAP } else { 0. };
             div()
                 .absolute()

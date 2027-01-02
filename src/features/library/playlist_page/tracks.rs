@@ -1,5 +1,3 @@
-//! Search and sort of a track list (`trackSearch.ts`, `TrackSort.tsx`).
-
 use std::cmp::Ordering;
 
 use gpui::SharedString;
@@ -28,7 +26,6 @@ impl TrackSort {
         })
     }
 
-    /// "By date added" only when some track has a date.
     pub fn options(tracks: &[Track]) -> Vec<Self> {
         let dated = tracks.iter().any(|track| track.added_at.is_some());
         [
@@ -43,12 +40,10 @@ impl TrackSort {
         .collect()
     }
 
-    /// Stable; `Default` keeps the source order.
     pub fn apply(self, tracks: &[Track]) -> Vec<Track> {
         let mut sorted = tracks.to_vec();
         match self {
             Self::Default => {}
-            // newest first, undated last
             Self::Added => sorted.sort_by(|a, b| b.added_at.cmp(&a.added_at)),
             Self::Title => sorted.sort_by_cached_key(|track| TitleKey(fold(&track.title))),
             Self::Duration => sorted.sort_by_key(|track| track.duration_ms),
@@ -58,7 +53,6 @@ impl TrackSort {
     }
 }
 
-/// `localeCompare` with `numeric`: runs of digits compare as numbers.
 #[derive(PartialEq, Eq)]
 struct TitleKey(String);
 
@@ -97,7 +91,6 @@ impl Ord for TitleKey {
     }
 }
 
-/// Case and accents folded, typographic apostrophes and dashes made plain.
 fn fold(text: &str) -> String {
     text.nfkd()
         .filter(|c| !is_combining_mark(*c))
@@ -110,7 +103,6 @@ fn fold(text: &str) -> String {
         .collect()
 }
 
-/// Indices of the tracks holding every word of `query` in title, artists or album.
 pub(super) fn filter(tracks: &[Track], query: &str) -> Vec<usize> {
     let query = fold(query);
     let words: Vec<&str> = query.split_whitespace().collect();

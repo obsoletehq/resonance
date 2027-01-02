@@ -1,5 +1,3 @@
-//! How alike two titles are (`shared/media/matching/titleScore.ts`).
-
 use super::{
     junk::clean_base_title,
     phonetic::to_phonetic_latin,
@@ -33,7 +31,6 @@ pub fn title_ratio(profile: &SourceProfile, base_title: &str, full_clean: &str) 
     ))
 }
 
-/// For "Title - Artist" uploads: title and artist ratios of the swapped reading.
 pub fn inverted_match(
     profile: &SourceProfile,
     base_title: &str,

@@ -1,8 +1,5 @@
-//! Port of `src/app/routes.tsx` and react-router's history.
-
 use gpui::{App, AppContext as _, Context, Entity, Global, SharedString};
 
-/// What a list already knows about a collection, shown while the page loads.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Preview {
     pub title: Option<SharedString>,
@@ -20,13 +17,20 @@ pub enum CollectionKind {
 pub enum Route {
     Home,
     Library,
-    /// A user playlist (uuid) or `likes`.
-    Playlist { id: SharedString },
+    Playlist {
+        id: SharedString,
+    },
     LocalTracks,
     CachedTracks,
     SavedLikes,
-    Artist { id: SharedString },
-    Collection { kind: CollectionKind, id: SharedString, preview: Preview },
+    Artist {
+        id: SharedString,
+    },
+    Collection {
+        kind: CollectionKind,
+        id: SharedString,
+        preview: Preview,
+    },
     Login,
 }
 
@@ -57,7 +61,6 @@ impl Router {
         &self.history[self.index]
     }
 
-    /// Starts a release lookup; older lookups compare their number against this.
     pub fn next_release_generation(&mut self) -> u64 {
         self.release_generation += 1;
         self.release_generation
@@ -105,7 +108,6 @@ impl Router {
     }
 }
 
-/// `navigate("/artist?id=…")` from anywhere.
 pub fn navigate(route: Route, cx: &mut App) {
     Router::global(cx).update(cx, |router, cx| router.push(route, cx));
 }
