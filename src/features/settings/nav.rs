@@ -12,6 +12,7 @@ pub enum TabId {
     Overlay,
     Discord,
     Youtube,
+    ListenBrainz,
     Appearance,
     Storage,
     About,
@@ -30,7 +31,7 @@ pub const TAB_GROUPS: [(&str, &[TabId]); 5] = [
     ),
     (
         "settings.groups.integrations",
-        &[TabId::Youtube, TabId::Discord],
+        &[TabId::Youtube, TabId::Discord, TabId::ListenBrainz],
     ),
     (
         "settings.groups.application",
@@ -49,6 +50,7 @@ impl TabId {
             Self::Overlay => "settings.tabs.overlay",
             Self::Discord => "settings.tabs.discord",
             Self::Youtube => "settings.tabs.youtube",
+            Self::ListenBrainz => "settings.tabs.listenbrainz",
             Self::Appearance => "settings.tabs.appearance",
             Self::Storage => "settings.tabs.storage",
             Self::About => "settings.tabs.about",
@@ -65,6 +67,7 @@ impl TabId {
             Self::Overlay => "settings.overlay.description",
             Self::Discord => "settings.discord.description",
             Self::Youtube => "settings.youtube.description",
+            Self::ListenBrainz => "settings.listenbrainz.description",
             Self::Appearance => "settings.theme.description",
             Self::Storage => "settings.storage.description",
             Self::About => "settings.about.tagline",
@@ -81,6 +84,7 @@ impl TabId {
             Self::Overlay => "icons/solar/widget5.svg",
             Self::Discord => "icons/mingcute/discord-fill.svg",
             Self::Youtube => "icons/mingcute/youtube-fill.svg",
+            Self::ListenBrainz => "icons/mingcute/listenbrainz-fill.svg",
             Self::Appearance => "icons/solar/palette.svg",
             Self::Storage => "icons/solar/database.svg",
             Self::About => "icons/solar/info-circle.svg",
@@ -332,6 +336,27 @@ const SETTING_ITEMS: &[(TabId, &[&str])] = &[
         ],
     ),
     (
+        TabId::ListenBrainz,
+        &[
+            "settings.listenbrainz.enable.title",
+            "settings.listenbrainz.enable.description",
+        ],
+    ),
+    (
+        TabId::ListenBrainz,
+        &[
+            "settings.listenbrainz.scrobble.title",
+            "settings.listenbrainz.scrobble.description",
+        ],
+    ),
+    (
+        TabId::ListenBrainz,
+        &[
+            "settings.listenbrainz.now_playing.title",
+            "settings.listenbrainz.now_playing.description",
+        ],
+    ),
+    (
         TabId::Appearance,
         &["settings.language.label", "settings.language.description"],
     ),
@@ -393,6 +418,8 @@ mod tests {
     fn finds_tabs_in_any_language() {
         assert!(TabId::Appearance.matches("язык"));
         assert!(TabId::Appearance.matches("language"));
+        assert!(TabId::ListenBrainz.matches("listenbrainz"));
+        assert!(TabId::ListenBrainz.matches("scrobble"));
         assert!(!TabId::About.matches("zzzz"));
     }
 }

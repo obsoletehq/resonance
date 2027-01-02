@@ -120,6 +120,7 @@ pub mod history;
 pub mod import_match;
 pub mod import_store;
 pub mod library;
+pub mod listenbrainz_store;
 pub mod local;
 pub mod local_library_store;
 pub mod lyrics_library;
@@ -157,6 +158,10 @@ pub use self::{
     history::{History, HistoryItem},
     import_store::Import,
     library::{Library, SavedItem, SavedKind, UserPlaylist},
+    listenbrainz_store::{
+        ListenBrainzAuthState, ListenBrainzSession, ListenBrainzSettings, ListenBrainzStore,
+        PendingListen,
+    },
     local_library_store::LocalTracks,
     lyrics_store::LyricsPrefs,
     modal_store::{Modal, Modals},
@@ -197,6 +202,7 @@ pub fn init(cx: &mut App) {
     install(LyricsPrefs::load(), cx);
     install(DiscordSettings::load(), cx);
     install(DiscordLink::default(), cx);
+    install(ListenBrainzStore::load(), cx);
     install(WavePrefs::load(), cx);
     install(Notifications::default(), cx);
     install(Friends::default(), cx);

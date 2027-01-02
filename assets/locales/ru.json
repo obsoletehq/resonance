@@ -755,7 +755,8 @@
       "overlay": "Оверлей",
       "discord": "Discord RPC",
       "youtube": "YouTube",
-      "privacy": "Конфиденциальность"
+      "privacy": "Конфиденциальность",
+      "listenbrainz": "ListenBrainz"
     },
     "playback": {
       "description": "Поведение очереди, действия по клику и вывод звука."
@@ -1494,6 +1495,39 @@
         "title": "Только закреплённые плейлисты",
         "description": "Показывать только закреплённые плейлисты. Лайки остаются всегда."
       }
+    },
+    "listenbrainz": {
+      "description": "Скробблите историю прослушиваний и отправляйте текущий трек в профиль ListenBrainz.",
+      "connect": "Подключить",
+      "connecting": "Подключение...",
+      "disconnect": "Отключить",
+      "connected": "Подключено",
+      "listen_count": "{count} прослушиваний",
+      "signed_out_title": "Не подключено",
+      "signed_out_description": "Скопируйте токен пользователя в настройках ListenBrainz и вставьте его ниже.",
+      "open_in_browser": "Открыть в браузере",
+      "token_placeholder": "Вставьте токен пользователя ListenBrainz",
+      "queue_pending": "В очереди на синхронизацию: {count}",
+      "sync_now": "Синхронизировать",
+      "syncing": "Синхронизация...",
+      "section_scrobbling": "Скробблинг",
+      "enable": {
+        "title": "Включить ListenBrainz",
+        "description": "Включает или приостанавливает интеграцию с ListenBrainz без отключения аккаунта."
+      },
+      "scrobble": {
+        "title": "Отправлять прослушивания",
+        "description": "Скробблить треки после половины длительности или 4 минут (для треков длиннее 30 секунд)."
+      },
+      "now_playing": {
+        "title": "Отправлять текущий трек",
+        "description": "Показывать играющий сейчас трек в вашем профиле ListenBrainz."
+      },
+      "error_empty_token": "Вставьте токен пользователя ListenBrainz.",
+      "error_invalid_token": "Неверный токен. Скопируйте его на странице настроек ListenBrainz.",
+      "error_connect": "Не удалось связаться с ListenBrainz. Попробуйте ещё раз.",
+      "toast_connected": "Подключено к ListenBrainz как {user}",
+      "toast_token_expired": "Токен ListenBrainz больше недействителен. Подключите аккаунт заново в настройках."
     }
   },
   "toast": {
