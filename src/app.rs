@@ -76,6 +76,7 @@ pub fn run() -> anyhow::Result<()> {
         features::shortcuts::init(cx);
         features::overlay::init(cx);
         features::discord::init(cx);
+        features::listenbrainz::init(cx);
         cx.on_app_quit(|_| async { storage::flush() }).detach();
         bind_quit(cx);
         cx.on_window_closed(|cx, _| {

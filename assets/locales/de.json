@@ -561,7 +561,8 @@
       "overlay": "Overlay",
       "discord": "Discord RPC",
       "youtube": "YouTube",
-      "privacy": "Datenschutz"
+      "privacy": "Datenschutz",
+      "listenbrainz": "ListenBrainz"
     },
     "playback": {
       "description": "Verhalten der Warteschlange, Klickaktionen und Audioausgabe."
@@ -1271,6 +1272,39 @@
       "restore": "Wiederherstellen",
       "count_one": "{count} Song ausgeblendet",
       "count_other": "{count} Songs ausgeblendet"
+    },
+    "listenbrainz": {
+      "description": "Scrobble deinen Hörverlauf und zeige aktuelle Titel in deinem ListenBrainz-Profil an.",
+      "connect": "Verbinden",
+      "connecting": "Verbinde...",
+      "disconnect": "Trennen",
+      "connected": "Verbunden",
+      "listen_count": "{count} Listens",
+      "signed_out_title": "Nicht verbunden",
+      "signed_out_description": "Kopiere dein Benutzer-Token aus den ListenBrainz-Einstellungen und füge es unten ein.",
+      "open_in_browser": "Im Browser öffnen",
+      "token_placeholder": "ListenBrainz-Benutzer-Token einfügen",
+      "queue_pending": "{count} Listens warten auf Synchronisierung",
+      "sync_now": "Jetzt synchronisieren",
+      "syncing": "Synchronisiere...",
+      "section_scrobbling": "Scrobbling",
+      "enable": {
+        "title": "ListenBrainz aktivieren",
+        "description": "ListenBrainz-Integration ein- oder ausschalten, ohne dein Konto zu trennen."
+      },
+      "scrobble": {
+        "title": "Listens senden",
+        "description": "Scrobble Titel nach mindestens der Hälfte oder 4 Minuten (Titel über 30 Sekunden)."
+      },
+      "now_playing": {
+        "title": "Aktuelle Wiedergabe senden",
+        "description": "Zeigt den aktuell laufenden Titel in deinem ListenBrainz-Profil an."
+      },
+      "error_empty_token": "Bitte füge dein ListenBrainz-Benutzer-Token ein.",
+      "error_invalid_token": "Ungültiges Benutzer-Token. Kopiere es aus deinen ListenBrainz-Einstellungen.",
+      "error_connect": "ListenBrainz ist nicht erreichbar. Bitte erneut versuchen.",
+      "toast_connected": "Mit ListenBrainz verbunden als {user}",
+      "toast_token_expired": "ListenBrainz-Token ist nicht mehr gültig. Bitte in den Einstellungen neu verbinden."
     }
   },
   "toast": {

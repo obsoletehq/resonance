@@ -556,7 +556,8 @@
       "overlay": "Overlay",
       "discord": "Discord RPC",
       "youtube": "YouTube",
-      "privacy": "Privacy"
+      "privacy": "Privacy",
+      "listenbrainz": "ListenBrainz"
     },
     "playback": {
       "description": "Comportamento della coda, azioni al clic e uscita audio."
@@ -1266,6 +1267,39 @@
       "restore": "Ripristina",
       "count_one": "{count} brano nascosto",
       "count_other": "{count} brani nascosti"
+    },
+    "listenbrainz": {
+      "description": "Fai scrobbling della cronologia e mostra il brano in riproduzione sul tuo profilo ListenBrainz.",
+      "connect": "Connetti",
+      "connecting": "Connessione...",
+      "disconnect": "Disconnetti",
+      "connected": "Connesso",
+      "listen_count": "{count} ascolti",
+      "signed_out_title": "Non connesso",
+      "signed_out_description": "Copia il tuo token utente dalle impostazioni di ListenBrainz e incollalo qui sotto.",
+      "open_in_browser": "Apri nel browser",
+      "token_placeholder": "Incolla il token utente ListenBrainz",
+      "queue_pending": "{count} ascolti in attesa di sincronizzazione",
+      "sync_now": "Sincronizza ora",
+      "syncing": "Sincronizzazione...",
+      "section_scrobbling": "Scrobbling",
+      "enable": {
+        "title": "Abilita ListenBrainz",
+        "description": "Attiva o disattiva l'integrazione ListenBrainz senza disconnettere l'account."
+      },
+      "scrobble": {
+        "title": "Invia ascolti",
+        "description": "Fai scrobbling dei brani dopo almeno metà brano o 4 minuti (brani oltre i 30 secondi)."
+      },
+      "now_playing": {
+        "title": "Aggiorna In riproduzione",
+        "description": "Mostra il brano attualmente in riproduzione sul tuo profilo ListenBrainz."
+      },
+      "error_empty_token": "Incolla il tuo token utente ListenBrainz.",
+      "error_invalid_token": "Token non valido. Copialo dalla pagina impostazioni di ListenBrainz.",
+      "error_connect": "Impossibile raggiungere ListenBrainz. Riprova.",
+      "toast_connected": "Connesso a ListenBrainz come {user}",
+      "toast_token_expired": "Il token ListenBrainz non è più valido. Riconnettiti dalle Impostazioni."
     }
   },
   "toast": {
