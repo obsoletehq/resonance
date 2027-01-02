@@ -17,7 +17,10 @@ use crate::{
     models::Track,
     state::chosen_lyrics::Origin,
     theme::{self, ActiveTheme as _, radius},
-    transcribe::{Load, models::Model},
+    transcribe::{
+        Load,
+        models::{Model, VOCALS_MEGABYTES},
+    },
     ui::Button,
 };
 
@@ -61,8 +64,19 @@ pub(super) fn block(track: &Track, cx: &mut App) -> AnyElement {
     let recognition = recognition.read(cx);
     let model = recognition.prefs().model;
     let progress = recognition.progress(&track.id);
-    let installed = recognition.is_installed(model);
-    let best_installed = recognition.is_installed(Model::Medium);
+    let needs_vocals = recognition.prefs().isolate_vocals && !recognition.is_vocals_installed();
+    let installed = recognition.is_installed(model) && !needs_vocals;
+    let best_model = Model::best_for_host();
+    let best_installed = recognition.is_installed(best_model) && !needs_vocals;
+    let missing_mb = |m: Model| {
+        (if recognition.is_installed(m) {
+            0
+        } else {
+            m.megabytes()
+        }) + if needs_vocals { VOCALS_MEGABYTES } else { 0 }
+    };
+    let download_mb = missing_mb(model);
+    let best_download_mb = missing_mb(best_model);
     let error = recognition.error(&track.id).filter(|_| progress.is_none());
 
     let hint: SharedString = match (&error, progress) {
@@ -70,7 +84,10 @@ pub(super) fn block(track: &Track, cx: &mut App) -> AnyElement {
         (None, Some(progress)) => progress.label(),
         (None, None) if recognized => t("recognition.retry_hint"),
         (None, None) if installed => t("recognition.hint"),
-        (None, None) => t_with("recognition.download_hint", &[("size", &size(model))]),
+        (None, None) => t_with(
+            "recognition.download_hint",
+            &[("size", &download_mb.to_string())],
+        ),
     };
     let mut actions = div().flex().flex_wrap().gap(px(8.)).mt(px(10.));
     if progress.is_some() {
@@ -88,7 +105,7 @@ pub(super) fn block(track: &Track, cx: &mut App) -> AnyElement {
         let label = if best_installed {
             t("recognition.retry_best")
         } else {
-            let size = size(Model::Medium);
+            let size = best_download_mb.to_string();
             t_with("recognition.retry_best_download", &[("size", &size)])
         };
         let (again, id) = (track.clone(), track.id.clone());
@@ -101,7 +118,7 @@ pub(super) fn block(track: &Track, cx: &mut App) -> AnyElement {
                     .on_click(move |_, _, cx| {
                         let track = again.clone();
                         Recognition::global(cx).update(cx, |this, cx| {
-                            this.recognize(track, Model::Medium, Load::High, cx);
+                            this.recognize(track, best_model, Load::High, cx);
                         });
                     }),
             )

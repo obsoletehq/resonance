@@ -2132,7 +2132,8 @@
     "model_name": "{model} · {size} MB",
     "model_base": "Fast, but often misses sung words",
     "model_small": "A good balance of speed and accuracy",
-    "model_medium": "The most accurate, but slower",
+    "model_medium": "High accuracy on CPU, slower than Small",
+    "model_turbo": "Best multilingual accuracy and fast on GPU (large-v3-turbo)",
     "download": "Download",
     "download_failed": "The model could not be downloaded",
     "load": "CPU load",
@@ -2164,6 +2165,11 @@
     "batch": "Recognize tracks without lyrics",
     "batch_download": "Download the {model} model ({size} MB) and recognize tracks without lyrics",
     "batch_progress": "Checked {checked} of {total}, recognized {found}. Click to stop",
-    "batch_done": "Recognition finished: {found} of {total}"
+    "batch_done": "Recognition finished: {found} of {total}",
+    "isolate_vocals": "Isolate vocals first",
+    "isolate_vocals_hint": "Splits voice from instruments before recognition. Can make results times better, though it takes longer",
+    "model_vocals_name": "Vocal separator · {size} MB",
+    "model_vocals": "Separates voice from music before Whisper runs",
+    "separating": "Separating vocals…"
   }
 }

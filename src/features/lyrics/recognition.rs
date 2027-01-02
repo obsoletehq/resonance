@@ -27,8 +27,8 @@ use crate::{
     },
     storage,
     transcribe::{
-        self, Job, Load,
-        models::{self, Model, Received},
+        self, AudioInput, Job, Load, SamplingMode,
+        models::{self, Asset, Model, Received},
     },
     ui::{ToastOptions, ToastVariant, show_toast},
 };
@@ -46,6 +46,8 @@ const TICK: Duration = Duration::from_millis(300);
 pub struct Prefs {
     /// Start by itself when no source has the text.
     pub auto: bool,
+    /// Separate vocals from instruments before running Whisper.
+    pub isolate_vocals: bool,
     pub model: Model,
     pub load: Load,
     pub language: String,
@@ -55,6 +57,7 @@ impl Default for Prefs {
     fn default() -> Self {
         Self {
             auto: false,
+            isolate_vocals: false,
             model: Model::default(),
             load: Load::default(),
             language: AUTO_LANGUAGE.into(),
@@ -68,6 +71,7 @@ pub enum Progress {
     /// The model is on its way; percent, once the size is known.
     Model(Option<u64>),
     Audio,
+    Vocals,
     Words,
 }
 
@@ -79,6 +83,7 @@ impl Progress {
                 t_with("recognition.downloading", &[("percent", &percent)])
             }
             Self::Audio => t("recognition.preparing"),
+            Self::Vocals => t("recognition.separating"),
             Self::Words => t("recognition.running"),
         }
     }
@@ -89,19 +94,23 @@ struct Request {
     track: Track,
     model: Model,
     load: Load,
+    isolate_vocals: bool,
 }
 
 struct Active {
     track_id: String,
     model: Model,
+    isolate_vocals: bool,
     /// Part of the batch; goes on when the player moves to another track.
     background: bool,
+    /// Whether live partial lyrics were pushed to `LyricsState::preview`.
+    previewed: bool,
     progress: Progress,
     _task: Task<()>,
 }
 
 struct Download {
-    model: Model,
+    asset: Asset,
     received: Arc<Received>,
     _tasks: [Task<()>; 2],
 }
@@ -119,7 +128,10 @@ struct Batch {
 /// The state the views show; one thing runs at a time.
 pub struct Recognition {
     prefs: Prefs,
-    installed: [bool; 3],
+    installed: [bool; Model::ALL.len()],
+    vocals_installed: bool,
+    vad_installed: bool,
+    vad_download_failed: bool,
     download: Option<Download>,
     active: Option<Active>,
     /// Starts when the model is there; comes before the batch.
@@ -145,6 +157,9 @@ impl Recognition {
         let entity = cx.new(|cx: &mut Context<Self>| Self {
             prefs: storage::load(STORAGE_KEY).unwrap_or_default(),
             installed: Model::ALL.map(Model::is_installed),
+            vocals_installed: Asset::Vocals.is_installed(),
+            vad_installed: Asset::Vad.is_installed(),
+            vad_download_failed: false,
             download: None,
             active: None,
             waiting: None,
@@ -171,10 +186,51 @@ impl Recognition {
         self.installed[model as usize]
     }
 
-    /// The model being downloaded and its percent.
-    pub fn downloading(&self) -> Option<(Model, Option<u64>)> {
+    pub fn is_vocals_installed(&self) -> bool {
+        self.vocals_installed
+    }
+
+    pub fn is_asset_installed(&self, asset: Asset) -> bool {
+        match asset {
+            Asset::Whisper(model) => self.is_installed(model),
+            Asset::Vocals => self.vocals_installed,
+            Asset::Vad => self.vad_installed,
+        }
+    }
+
+    fn set_asset_installed(&mut self, asset: Asset, value: bool) {
+        match asset {
+            Asset::Whisper(model) => self.installed[model as usize] = value,
+            Asset::Vocals => self.vocals_installed = value,
+            Asset::Vad => self.vad_installed = value,
+        }
+    }
+
+    fn next_missing(&self, model: Model, isolate_vocals: bool) -> Option<Asset> {
+        if !self.is_installed(model) {
+            Some(Asset::Whisper(model))
+        } else if isolate_vocals && !self.vocals_installed {
+            Some(Asset::Vocals)
+        } else if !self.vad_installed && !self.vad_download_failed {
+            Some(Asset::Vad)
+        } else {
+            None
+        }
+    }
+
+    fn clear_active(&mut self, cx: &mut Context<Self>) {
+        if let Some(active) = self.active.take()
+            && active.previewed
+        {
+            LyricsState::global(cx)
+                .update(cx, |state, cx| state.clear_preview(&active.track_id, cx));
+        }
+    }
+
+    /// The asset being downloaded and its percent.
+    pub fn downloading(&self) -> Option<(Asset, Option<u64>)> {
         let download = self.download.as_ref()?;
-        Some((download.model, download.received.percent()))
+        Some((download.asset, download.received.percent()))
     }
 
     /// Set while the track is recognized or waits for its model.
@@ -206,8 +262,13 @@ impl Recognition {
             return;
         }
         self.error = None;
-        self.active = None;
-        self.waiting = Some(Request { track, model, load });
+        self.clear_active(cx);
+        self.waiting = Some(Request {
+            track,
+            model,
+            load,
+            isolate_vocals: self.prefs.isolate_vocals,
+        });
         self.proceed(cx);
         cx.notify();
     }
@@ -222,8 +283,14 @@ impl Recognition {
             self.waiting = None;
             self.download = None;
         }
-        if self.active.as_ref().is_some_and(|a| a.track_id == track_id) {
-            if self.active.take().is_some_and(|active| active.background) {
+        if self
+            .active
+            .as_ref()
+            .is_some_and(|a| a.track_id == track_id)
+        {
+            let background = self.active.as_ref().is_some_and(|a| a.background);
+            self.clear_active(cx);
+            if background {
                 self.pass_batch_track(false);
             }
             self.proceed(cx);
@@ -264,20 +331,20 @@ impl Recognition {
         cx.notify();
     }
 
-    pub fn download(&mut self, model: Model, cx: &mut Context<Self>) {
-        if self.download.is_some() || self.is_installed(model) {
+    pub fn download(&mut self, asset: Asset, cx: &mut Context<Self>) {
+        if self.download.is_some() || self.is_asset_installed(asset) {
             return;
         }
         let received = Arc::new(Received::default());
         let counter = received.clone();
         let work = cx.spawn(async move |this, cx| {
-            let answer = runtime::io(models::download(model, counter)).await;
+            let answer = runtime::io(models::download(asset, counter)).await;
             let error = match answer {
                 Ok(Ok(())) => None,
                 Ok(Err(error)) => Some(error.to_string()),
                 Err(error) => Some(error.to_string()),
             };
-            this.update(cx, |this, cx| this.downloaded(model, error, cx))
+            this.update(cx, |this, cx| this.downloaded(asset, error, cx))
                 .ok();
         });
         let ticker = cx.spawn(async move |this, cx| {
@@ -286,7 +353,7 @@ impl Recognition {
             }
         });
         self.download = Some(Download {
-            model,
+            asset,
             received,
             _tasks: [work, ticker],
         });
@@ -303,24 +370,29 @@ impl Recognition {
         cx.notify();
     }
 
-    pub fn delete(&mut self, model: Model, cx: &mut Context<Self>) {
-        if self.active.as_ref().is_some_and(|a| a.model == model) {
-            self.active = None;
+    pub fn delete(&mut self, asset: Asset, cx: &mut Context<Self>) {
+        let in_use = self.active.as_ref().is_some_and(|a| match asset {
+            Asset::Whisper(model) => a.model == model,
+            Asset::Vocals => a.isolate_vocals,
+            Asset::Vad => true,
+        });
+        if in_use {
+            self.clear_active(cx);
             self.batch = None;
         }
-        self.installed[model as usize] = false;
+        self.set_asset_installed(asset, false);
         cx.notify();
         cx.spawn(async move |this, cx| {
             // Windows does not delete a file that is in use
             transcribe::unload().await;
             let (removed, installed) = cx
-                .background_spawn(async move { (model.delete(), model.is_installed()) })
+                .background_spawn(async move { (asset.delete(), asset.is_installed()) })
                 .await;
             if let Err(error) = removed {
-                log::warn!("{model:?} not deleted: {error}");
+                log::warn!("{asset:?} not deleted: {error}");
             }
             this.update(cx, |this, cx| {
-                this.installed[model as usize] = installed;
+                this.set_asset_installed(asset, installed);
                 cx.notify();
             })
             .ok();
@@ -328,21 +400,29 @@ impl Recognition {
         .detach();
     }
 
-    fn downloaded(&mut self, model: Model, error: Option<String>, cx: &mut Context<Self>) {
+    fn downloaded(&mut self, asset: Asset, error: Option<String>, cx: &mut Context<Self>) {
         self.download = None;
-        self.installed[model as usize] = model.is_installed();
+        self.set_asset_installed(asset, asset.is_installed());
         if let Some(error) = error {
-            log::warn!("recognition model: {error}");
-            self.batch = None;
-            if let Some(request) = self.waiting.take() {
-                self.error = Some((request.track.id, t("recognition.download_failed")));
+            if asset == Asset::Vad {
+                // Silero VAD is optional: fall back to RMS VAD so offline/blocked users are never locked out.
+                log::warn!("Silero VAD download failed, using RMS VAD fallback: {error}");
+                self.vad_download_failed = true;
+            } else {
+                log::warn!("recognition model: {error}");
+                self.batch = None;
+                if let Some(request) = self.waiting.take() {
+                    self.error = Some((request.track.id, t("recognition.download_failed")));
+                }
+                show_toast(
+                    cx,
+                    t("recognition.download_failed"),
+                    ToastVariant::Error,
+                    ToastOptions::default().description(error),
+                );
             }
-            show_toast(
-                cx,
-                t("recognition.download_failed"),
-                ToastVariant::Error,
-                ToastOptions::default().description(error),
-            );
+        } else if asset == Asset::Vad {
+            self.vad_download_failed = false;
         }
         self.proceed(cx);
         cx.notify();
@@ -367,17 +447,24 @@ impl Recognition {
             .as_ref()
             .is_some_and(|a| !a.background && Some(a.track_id.as_str()) != current)
         {
-            self.active = None;
+            self.clear_active(cx);
             self.proceed(cx);
             cx.notify();
         }
         let Prefs {
-            auto, model, load, ..
+            auto,
+            isolate_vocals,
+            model,
+            load,
+            ..
         } = self.prefs;
+        // Do not gate auto-recognition on the optional 2 MB VAD asset so existing users still
+        // auto-start and fetch it on first run (or fall back to RMS VAD offline).
+        let ready = self.is_installed(model) && (!isolate_vocals || self.vocals_installed);
         if let Some(track) = track
             && missing
             && auto
-            && self.is_installed(model)
+            && ready
             && self.tried.insert(track.id.clone())
         {
             self.recognize(track, model, load, cx);
@@ -389,16 +476,25 @@ impl Recognition {
         if self.active.is_some() {
             return;
         }
-        if let Some(model) = self.waiting.as_ref().map(|request| request.model) {
-            if !self.is_installed(model) {
-                self.download(model, cx);
+        if let Some((model, isolate_vocals)) = self
+            .waiting
+            .as_ref()
+            .map(|request| (request.model, request.isolate_vocals))
+        {
+            if let Some(missing) = self.next_missing(model, isolate_vocals) {
+                self.download(missing, cx);
             } else if let Some(request) = self.waiting.take() {
                 self.start(request, false, cx);
             }
             return;
         }
-        let Prefs { model, load, .. } = self.prefs;
-        let ready = self.is_installed(model);
+        let Prefs {
+            isolate_vocals,
+            model,
+            load,
+            ..
+        } = self.prefs;
+        let missing_asset = self.next_missing(model, isolate_vocals);
         let Some(batch) = &mut self.batch else {
             return;
         };
@@ -414,10 +510,19 @@ impl Recognition {
             show_toast(cx, text, ToastVariant::Info, ToastOptions::default());
             return;
         };
-        if !ready {
-            self.download(model, cx);
+        if let Some(missing) = missing_asset {
+            self.download(missing, cx);
         } else if batch.missing {
-            self.start(Request { track, model, load }, true, cx);
+            self.start(
+                Request {
+                    track,
+                    model,
+                    load,
+                    isolate_vocals,
+                },
+                true,
+                cx,
+            );
         } else if batch.lookup.is_none() {
             let read_saved = SavedTracks::global(cx).read(cx).lyrics_reader(&track.id);
             batch.lookup = Some(cx.spawn(async move |this, cx| {
@@ -450,15 +555,16 @@ impl Recognition {
         let language = LANGUAGES
             .into_iter()
             .find(|code| *code == self.prefs.language)
-            .unwrap_or_else(|| {
-                let track = &request.track;
-                language::guess(&format!("{} {}", track.title, track.artists_line()))
-            });
+            .unwrap_or("auto");
+        let track = &request.track;
+        let guess = language::guess(&format!("{} {}", track.title, track.artists_line()));
+        let title_hint = (guess != "auto").then_some(guess);
         let track_id = request.track.id.clone();
         let model = request.model;
+        let isolate_vocals = request.isolate_vocals;
         let task = cx.spawn(async move |this, cx| {
             let track_id = request.track.id.clone();
-            let answer = recognize(&this, request, language, cx).await;
+            let answer = recognize(&this, request, language, title_hint, background, cx).await;
             this.update(cx, |this, cx| {
                 this.finished(track_id, model, background, answer, cx);
             })
@@ -467,7 +573,9 @@ impl Recognition {
         self.active = Some(Active {
             track_id,
             model,
+            isolate_vocals,
             background,
+            previewed: false,
             progress: Progress::Audio,
             _task: task,
         });
@@ -481,7 +589,7 @@ impl Recognition {
         answer: Result<Vec<LyricLine>, SharedString>,
         cx: &mut Context<Self>,
     ) {
-        self.active = None;
+        let previewed = self.active.take().is_some_and(|a| a.previewed);
         let found = answer.is_ok();
         match answer {
             Ok(lines) => {
@@ -497,6 +605,10 @@ impl Recognition {
             }
             Err(error) => {
                 log::warn!("{track_id} not recognized: {error}");
+                if previewed {
+                    LyricsState::global(cx)
+                        .update(cx, |state, cx| state.clear_preview(&track_id, cx));
+                }
                 self.error = Some((track_id, error));
             }
         }
@@ -536,29 +648,119 @@ async fn recognize(
     this: &WeakEntity<Recognition>,
     request: Request,
     language: &'static str,
+    title_hint: Option<&'static str>,
+    background: bool,
     cx: &mut AsyncApp,
 ) -> Result<Vec<LyricLine>, SharedString> {
     let failed = || t("recognition.failed");
+    let track_id = request.track.id.clone();
+    let model_name = request.model.name();
     let file = analysis::file_of(&request.track);
-    let samples = runtime::io(analysis::samples(request.track, file))
-        .await
-        .map_err(|_| failed())?
-        .map_err(|error| {
-            log::warn!("no audio to recognize: {error}");
-            t("recognition.no_audio")
-        })?;
+    let audio = if request.isolate_vocals {
+        let stereo = runtime::io(analysis::stereo_samples(request.track, file))
+            .await
+            .map_err(|_| failed())?
+            .map_err(|error| {
+                log::warn!("no audio to recognize: {error}");
+                t("recognition.no_audio")
+            })?;
+        AudioInput::Stereo44k(stereo)
+    } else {
+        let samples = runtime::io(analysis::samples(request.track, file))
+            .await
+            .map_err(|_| failed())?
+            .map_err(|error| {
+                log::warn!("no audio to recognize: {error}");
+                t("recognition.no_audio")
+            })?;
+        AudioInput::Mono16k(samples)
+    };
+    let next_stage = if request.isolate_vocals {
+        Progress::Vocals
+    } else {
+        Progress::Words
+    };
     this.update(cx, |this, cx| {
         if let Some(active) = &mut this.active {
-            active.progress = Progress::Words;
+            active.progress = next_stage;
             cx.notify();
         }
     })
     .map_err(|_| failed())?;
+    let (on_whisper, _stage_watch) = if request.isolate_vocals {
+        let (tx, rx) = tokio::sync::oneshot::channel::<()>();
+        let weak = this.clone();
+        let watch = cx.spawn(async move |cx| {
+            if rx.await.is_ok() {
+                let _ = weak.update(cx, |this, cx| {
+                    if let Some(active) = &mut this.active {
+                        active.progress = Progress::Words;
+                        cx.notify();
+                    }
+                });
+            }
+        });
+        (
+            Some(Box::new(move || {
+                let _ = tx.send(());
+            }) as Box<dyn FnOnce() + Send>),
+            Some(watch),
+        )
+    } else {
+        (None, None)
+    };
+    let (on_partial, _partial_watch) = if !background {
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Vec<LyricLine>>();
+        let weak = this.clone();
+        let id = track_id.clone();
+        let watch = cx.spawn(async move |cx| {
+            while let Some(lines) = rx.recv().await {
+                let preview = Lyrics {
+                    lines,
+                    synced: true,
+                    source: Some(format!("Whisper {model_name}")),
+                };
+                let _ = weak.update(cx, |this, cx| {
+                    if let Some(active) = &mut this.active
+                        && active.track_id == id
+                        && !active.background
+                    {
+                        active.previewed = true;
+                        LyricsState::global(cx)
+                            .update(cx, |state, cx| state.preview(&id, preview, cx));
+                    }
+                });
+            }
+        });
+        (
+            Some(Box::new(move |lines: Vec<LyricLine>| {
+                let _ = tx.send(lines);
+            }) as Box<dyn Fn(Vec<LyricLine>) + Send>),
+            Some(watch),
+        )
+    } else {
+        (None, None)
+    };
+    let sampling = if !request.isolate_vocals
+        && (matches!(request.model, Model::Medium | Model::Turbo) || request.load == Load::High)
+    {
+        SamplingMode::Beam2
+    } else if cfg!(target_os = "macos")
+        && (request.isolate_vocals || request.model == Model::Turbo)
+    {
+        SamplingMode::GreedyBestOf2
+    } else {
+        SamplingMode::Greedy
+    };
     let lines = transcribe::run(Job {
         model: request.model,
         threads: request.load.threads(transcribe::cores()),
+        sampling,
         language,
-        samples,
+        title_hint,
+        audio,
+        on_whisper,
+        on_partial,
     })
     .await
     .map_err(|error| {
@@ -569,4 +771,28 @@ async fn recognize(
         return Err(t("recognition.too_short"));
     }
     Ok(lines)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_prefs_default_isolate_vocals_false() {
+        let prefs: Prefs = serde_json::from_str(r#"{"auto":true,"model":"base"}"#).unwrap();
+        assert!(prefs.auto);
+        assert!(!prefs.isolate_vocals);
+        assert_eq!(prefs.model, Model::Base);
+    }
+
+    #[test]
+    fn turbo_prefs_roundtrip() {
+        let prefs: Prefs =
+            serde_json::from_str(r#"{"auto":false,"isolate_vocals":true,"model":"turbo"}"#)
+                .unwrap();
+        assert!(prefs.isolate_vocals);
+        assert_eq!(prefs.model, Model::Turbo);
+        let json = serde_json::to_string(&prefs).unwrap();
+        assert!(json.contains(r#""model":"turbo""#));
+    }
 }

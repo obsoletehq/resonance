@@ -108,6 +108,34 @@ impl LyricsState {
         self.chosen
     }
 
+    /// Shows progressive in-memory lyrics while recognition is still streaming, without saving.
+    pub fn preview(&mut self, track_id: &str, lyrics: Lyrics, cx: &mut Context<Self>) {
+        if self.chosen.is_some()
+            || !self
+                .track
+                .as_ref()
+                .is_some_and(|track| track.id == track_id)
+        {
+            return;
+        }
+        self.load = None;
+        self.phase = classify(lyrics);
+        self.changed(cx);
+    }
+
+    /// Discards an unfinished preview when streaming recognition is cancelled or fails.
+    pub fn clear_preview(&mut self, track_id: &str, cx: &mut Context<Self>) {
+        if self.chosen.is_some()
+            || !self
+                .track
+                .as_ref()
+                .is_some_and(|track| track.id == track_id)
+        {
+            return;
+        }
+        self.load(cx);
+    }
+
     /// Keeps `chosen` as the lyrics of a track, and shows it if that is the current one.
     pub fn choose(&mut self, track_id: &str, chosen: ChosenLyrics, cx: &mut Context<Self>) {
         // the text has a timing of its own
