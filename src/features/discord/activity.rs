@@ -11,7 +11,7 @@ use crate::{
 };
 
 const DOWNLOAD_URL: &str = "https://github.com/obsoletehq/resonance/releases/latest";
-const MAX_TEXT: usize = 128;
+pub(super) const MAX_TEXT: usize = 128;
 const MAX_IMAGE_URL: usize = 256;
 
 /// The player as Discord shows it.
@@ -26,6 +26,8 @@ pub struct Listening {
     pub album: Option<String>,
     pub cover_url: String,
     pub artist_image_url: Option<String>,
+    /// Active synced lyric pair (first, optional second line) shown on the two description lines.
+    pub lyric: Option<(String, Option<String>)>,
     pub position_ms: u64,
     pub duration_ms: u64,
     pub playback_rate: f32,
@@ -73,6 +75,14 @@ pub fn activity(
             line.to_owned()
         }
     };
+    let active_lyric = (settings.show_lyrics && playing.status == PlayerStatus::Playing)
+        .then(|| {
+            playing
+                .lyric
+                .as_ref()
+                .and_then(|(first, second)| Some((text(first)?, second.as_deref().and_then(text))))
+        })
+        .flatten();
     // `status_display_type`: 0 the name, 1 the state line, 2 the details line
     let (name, details, state, display) = match settings.status_display_type {
         StatusDisplayType::Title => (title.clone(), mark(&title), artist.clone(), 2),
@@ -86,6 +96,15 @@ pub fn activity(
             (both.clone(), mark(&both), artist.clone(), 2)
         }
         StatusDisplayType::Artist => (artist.clone(), title.clone(), mark(&artist), 1),
+    };
+    let state = active_lyric
+        .as_ref()
+        .map_or(state, |(first, _)| first.clone());
+    // Avoid putting lyrics in Discord's "Listening to ..." member-list header when state holds lyrics.
+    let display = if active_lyric.is_some() && display == 1 {
+        0
+    } else {
+        display
     };
 
     let mut activity = Map::new();
@@ -109,11 +128,6 @@ pub fn activity(
         && let Some(cover) = image(&playing.cover_url)
     {
         assets.insert("large_image".into(), json!(cover));
-        let album = playing.album.as_deref().unwrap_or(&playing.title);
-        assets.insert(
-            "large_text".into(),
-            json!(text(album).unwrap_or_else(|| "Resonance".into())),
-        );
     }
     if settings.show_artist_small_image
         && let Some(photo) = playing.artist_image_url.as_deref().and_then(image)
@@ -125,6 +139,16 @@ pub fn activity(
             assets.insert("large_image".into(), json!(photo));
         }
     }
+    if assets.contains_key("large_image") {
+        let large_text = active_lyric
+            .as_ref()
+            .and_then(|(_, second)| second.clone())
+            .or_else(|| text(playing.album.as_deref().unwrap_or(&playing.title)));
+        assets.insert(
+            "large_text".into(),
+            json!(large_text.unwrap_or_else(|| "Resonance".into())),
+        );
+    }
     if !assets.is_empty() {
         activity.insert("assets".into(), Value::Object(assets));
     }
@@ -134,10 +158,11 @@ pub fn activity(
         && let Some(url) = share_url(ShareKind::Track, &playing.track_id)
     {
         activity.insert("details_url".into(), json!(url));
-        if let Some(artist) = playing
-            .artist_id
-            .as_deref()
-            .and_then(|id| share_url(ShareKind::Artist, id))
+        if active_lyric.is_none()
+            && let Some(artist) = playing
+                .artist_id
+                .as_deref()
+                .and_then(|id| share_url(ShareKind::Artist, id))
         {
             activity.insert("state_url".into(), json!(artist));
         }
@@ -161,6 +186,7 @@ mod tests {
         DiscordValues {
             enabled: true,
             status_display_type: StatusDisplayType::Artist,
+            show_lyrics: false,
             show_artwork: true,
             show_artist_small_image: true,
             show_time: true,
@@ -182,6 +208,7 @@ mod tests {
             album: Some("Record".into()),
             cover_url: "https://lh3.googleusercontent.com/x=w544-h544".into(),
             artist_image_url: Some("https://yt3.ggpht.com/a=s544".into()),
+            lyric: None,
             position_ms: 10_000,
             duration_ms: 200_000,
             playback_rate: 1.0,
@@ -243,5 +270,61 @@ mod tests {
             "https://yt3.ggpht.com/a=s544"
         );
         assert_eq!(built["buttons"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn app_default_shows_resonance_header_and_song_underneath() {
+        let mut chosen = settings();
+        chosen.status_display_type = StatusDisplayType::App;
+        let built = activity(&chosen, Some(&listening()), 1_000_000).unwrap();
+        assert_eq!(built["name"], "Resonance");
+        assert_eq!(built["status_display_type"], 0);
+        assert_eq!(built["details"], "Song");
+        assert_eq!(built["state"], "Band");
+    }
+
+    #[test]
+    fn lyrics_show_two_lines_and_keep_title() {
+        let mut chosen = settings();
+        chosen.status_display_type = StatusDisplayType::App;
+        chosen.show_lyrics = true;
+        let mut track = listening();
+        track.lyric = Some(("I".into(), Some("Second line".into())));
+        let built = activity(&chosen, Some(&track), 1_000_000).unwrap();
+        assert_eq!(built["name"], "Resonance");
+        assert_eq!(built["details"], "Song");
+        assert_eq!(built["state"], "I ");
+        assert_eq!(built["assets"]["large_text"], "Second line");
+        assert!(built.get("state_url").is_none());
+        assert_eq!(
+            built["details_url"],
+            "https://music.youtube.com/watch?v=abc"
+        );
+
+        // Paused falls back to normal artist and album text.
+        track.status = PlayerStatus::Paused;
+        let paused = activity(&chosen, Some(&track), 1_000_000).unwrap();
+        assert_eq!(paused["details"], "Song");
+        assert_eq!(paused["state"], "Band (Paused)");
+        assert_eq!(paused["assets"]["large_text"], "Record");
+        assert_eq!(paused["state_url"], "https://music.youtube.com/channel/UC1");
+
+        // Missing lyric also falls back to normal artist and album text.
+        track.status = PlayerStatus::Playing;
+        track.lyric = None;
+        let fallback = activity(&chosen, Some(&track), 1_000_000).unwrap();
+        assert_eq!(fallback["details"], "Song");
+        assert_eq!(fallback["state"], "Band");
+        assert_eq!(fallback["assets"]["large_text"], "Record");
+
+        // Artist-photo-only cards still show the second lyric line, and Artist header does not show lyrics.
+        chosen.show_artwork = false;
+        chosen.status_display_type = StatusDisplayType::Artist;
+        track.lyric = Some(("Line 1".into(), Some("Line 2".into())));
+        let no_art = activity(&chosen, Some(&track), 1_000_000).unwrap();
+        assert_eq!(no_art["name"], "Band");
+        assert_eq!(no_art["status_display_type"], 0);
+        assert_eq!(no_art["state"], "Line 1");
+        assert_eq!(no_art["assets"]["large_text"], "Line 2");
     }
 }

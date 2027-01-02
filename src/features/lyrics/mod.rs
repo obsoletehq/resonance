@@ -11,6 +11,7 @@ mod search_dialog;
 mod store;
 
 pub use canvas_view::LyricsView;
+pub use model::is_instrumental_text;
 pub use notch_controls::LyricsNotchControls;
 pub use recognition::{AUTO_LANGUAGE, LANGUAGES, Prefs, Recognition};
 pub use recognition_panel::{batch_button, progress_bar};

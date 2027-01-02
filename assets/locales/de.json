@@ -737,6 +737,10 @@
         "song_artist": "Titel - Künstler",
         "app": "Resonance"
       },
+      "show_lyrics": {
+        "title": "Synchronisierte Songtexte",
+        "description": "Ersetzt Künstler- und Albumzeile durch jeweils zwei synchronisierte Songtextzeilen. Fällt bei Pause oder ohne Text auf die Songinfos zurück."
+      },
       "show_timeline": {
         "title": "Zeitleiste",
         "description": "Zeigt einen Fortschrittsbalken mit vergangener und verbleibender Zeit."

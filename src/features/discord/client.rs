@@ -1,6 +1,6 @@
 //! The connection: handshake, rate-limited updates and reconnecting, on the network runtime.
 
-use std::{io, time::Duration};
+use std::{collections::VecDeque, io, time::Duration};
 
 use parking_lot::Mutex;
 use serde_json::{Value, json};
@@ -13,8 +13,12 @@ use tokio::{
 use super::ipc;
 
 const RECONNECT_AFTER: Duration = Duration::from_secs(15);
-const DEBOUNCE: Duration = Duration::from_secs(1);
-const MIN_INTERVAL: Duration = Duration::from_secs(4);
+/// Coalesces rapid track-start updates (track, cover, artist photo, lyrics) into one IPC frame.
+const DEBOUNCE: Duration = Duration::from_millis(300);
+/// Discord allows 5 presence updates per 20s sliding window; burst immediately when slots are
+/// free and wait only once the window is full, tail-dropping intermediate states.
+const RATE_LIMIT_MAX: usize = 5;
+const RATE_LIMIT_WINDOW: Duration = Duration::from_secs(20);
 const ANSWER_WITHIN: Duration = Duration::from_secs(10);
 
 /// What the app wants Discord to show.
@@ -75,6 +79,18 @@ async fn handshake(
     })
 }
 
+/// Returns `None` if a send slot is available right now, otherwise when the oldest slot frees.
+fn next_send_at(sent: &mut VecDeque<Instant>, now: Instant, max: usize, window: Duration) -> Option<Instant> {
+    while let Some(&oldest) = sent.front() {
+        if now.saturating_duration_since(oldest) >= window {
+            sent.pop_front();
+        } else {
+            break;
+        }
+    }
+    (sent.len() >= max).then(|| sent[0] + window)
+}
+
 /// Serves one connection until it breaks (`Err`) or is no longer wanted (`Ok`).
 pub async fn session(
     mut stream: impl AsyncRead + AsyncWrite + Unpin,
@@ -85,7 +101,7 @@ pub async fn session(
     *STATUS.lock() = handshake(&mut stream, &mut buffer, application_id).await?;
     let mut shown: Option<Value> = None;
     let mut nonce = 0;
-    let mut last_sent: Option<Instant> = None;
+    let mut sent_times = VecDeque::with_capacity(RATE_LIMIT_MAX);
     let mut due: Option<Instant> = desired.borrow().activity.is_some().then(Instant::now);
     loop {
         let wanted = desired.borrow().clone();
@@ -101,18 +117,24 @@ pub async fn session(
                 if changed.is_err() {
                     return Ok(());
                 }
-                let earliest = last_sent.map(|at| at + MIN_INTERVAL);
-                let soon = Instant::now() + DEBOUNCE;
-                due = Some(earliest.map_or(soon, |earliest| earliest.max(soon)));
+                due = Some(Instant::now() + DEBOUNCE);
             }
             () = sleep_until(wake), if due.is_some() => {
-                due = None;
                 if wanted.activity != shown {
-                    nonce += 1;
-                    let message = set_activity(wanted.activity.as_ref(), nonce);
-                    ipc::write(&mut stream, ipc::FRAME, &message).await?;
-                    shown = wanted.activity;
-                    last_sent = Some(Instant::now());
+                    let now = Instant::now();
+                    match next_send_at(&mut sent_times, now, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW) {
+                        None => {
+                            nonce += 1;
+                            let message = set_activity(wanted.activity.as_ref(), nonce);
+                            ipc::write(&mut stream, ipc::FRAME, &message).await?;
+                            shown = wanted.activity;
+                            sent_times.push_back(now);
+                            due = None;
+                        }
+                        Some(at) => due = Some(at),
+                    }
+                } else {
+                    due = None;
                 }
             }
             frame = ipc::read(&mut stream, &mut buffer) => {
@@ -169,9 +191,13 @@ pub async fn run(application_id: String, mut desired: watch::Receiver<Desired>) 
 mod tests {
     use super::*;
 
+    // `session` writes the process-global `STATUS`, so serialize tests that call it.
+    static SESSION_TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
     /// A pretend Discord on an in-memory pipe.
     #[tokio::test]
     async fn greets_sends_answers_pings_and_clears() {
+        let _guard = SESSION_TEST_LOCK.lock().await;
         let (ours, mut discord) = tokio::io::duplex(4096);
         let (sender, mut receiver) = watch::channel(Desired {
             enabled: true,
@@ -204,6 +230,63 @@ mod tests {
         let (_, clear) = ipc::read(&mut discord, &mut buffer).await.unwrap();
         assert_eq!(clear["cmd"], "SET_ACTIVITY");
         assert!(clear["args"].get("activity").is_none());
+        assert!(client.await.unwrap().is_ok());
+    }
+
+    #[test]
+    fn sliding_window_allows_bursts_and_waits_for_oldest_slot() {
+        let start = Instant::now();
+        let window = Duration::from_secs(20);
+        let mut sent = VecDeque::new();
+        for offset in [0, 1, 2, 3, 4] {
+            let now = start + Duration::from_secs(offset);
+            assert_eq!(next_send_at(&mut sent, now, 5, window), None);
+            sent.push_back(now);
+        }
+        // Sixth send at t=5s must wait until the t=0s slot ages out at t=20s.
+        assert_eq!(
+            next_send_at(&mut sent, start + Duration::from_secs(5), 5, window),
+            Some(start + Duration::from_secs(20))
+        );
+        // At t=20s, the oldest slot frees and sending proceeds immediately.
+        assert_eq!(
+            next_send_at(&mut sent, start + Duration::from_secs(20), 5, window),
+            None
+        );
+    }
+
+    #[tokio::test]
+    async fn debounce_coalesces_rapid_burst_into_one_send() {
+        let _guard = SESSION_TEST_LOCK.lock().await;
+        let (ours, mut discord) = tokio::io::duplex(4096);
+        let (sender, mut receiver) = watch::channel(Desired {
+            enabled: true,
+            activity: Some(json!({ "details": "Initial" })),
+            quit: false,
+        });
+        let client = tokio::spawn(async move { session(ours, "42", &mut receiver).await });
+        let mut buffer = Vec::new();
+
+        let _ = ipc::read(&mut discord, &mut buffer).await.unwrap();
+        let ready = json!({ "cmd": "DISPATCH", "evt": "READY", "data": { "user": { "username": "u" } } });
+        ipc::write(&mut discord, ipc::FRAME, &ready).await.unwrap();
+
+        let (_, first) = ipc::read(&mut discord, &mut buffer).await.unwrap();
+        assert_eq!(first["args"]["activity"]["details"], "Initial");
+
+        // Rapid burst (track + cover + artist photo + lyrics) should coalesce into one frame.
+        sender.send_modify(|wanted| wanted.activity = Some(json!({ "details": "Track" })));
+        sender.send_modify(|wanted| wanted.activity = Some(json!({ "details": "Track+Cover" })));
+        sender.send_modify(|wanted| wanted.activity = Some(json!({ "details": "Track+Lyrics" })));
+
+        let (_, coalesced) = timeout(Duration::from_secs(2), ipc::read(&mut discord, &mut buffer))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(coalesced["args"]["activity"]["details"], "Track+Lyrics");
+
+        sender.send_modify(|wanted| wanted.quit = true);
+        let _ = ipc::read(&mut discord, &mut buffer).await.unwrap();
         assert!(client.await.unwrap().is_ok());
     }
 }

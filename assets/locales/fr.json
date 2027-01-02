@@ -1325,11 +1325,15 @@
       "status_display": {
         "title": "Format du statut",
         "description": "Choisis ce qui apparaît dans l'en-tête du statut « Écoute... » sur Discord.",
-        "artist": "Artiste (Par défaut)",
+        "artist": "Artiste",
         "song": "Titre du morceau",
         "artist_song": "Artiste - Titre",
         "song_artist": "Titre - Artiste",
         "app": "Resonance (Nom de l'application)"
+      },
+      "show_lyrics": {
+        "title": "Paroles synchronisées",
+        "description": "Remplace les lignes artiste et album par deux lignes de paroles synchronisées à la fois. Revient aux infos du titre en pause ou sans paroles."
       },
       "show_timeline": {
         "title": "Barre de progression",

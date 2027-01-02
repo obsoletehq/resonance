@@ -732,6 +732,10 @@
         "song_artist": "Şarkı - Sanatçı",
         "app": "Resonance"
       },
+      "show_lyrics": {
+        "title": "Eşzamanlı şarkı sözleri",
+        "description": "Sanatçı ve albüm satırlarını aynı anda iki eşzamanlı şarkı sözü satırıyla değiştirir. Duraklatıldığında veya söz yoksa şarkı bilgilerine döner."
+      },
       "show_timeline": {
         "title": "Çalma zaman çizelgesi",
         "description": "Geçen ve kalan süreyle bir ilerleme çubuğu gösterir."

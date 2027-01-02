@@ -736,6 +736,10 @@
         "song_artist": "Utwór - Wykonawca",
         "app": "Resonance"
       },
+      "show_lyrics": {
+        "title": "Zsynchronizowany tekst",
+        "description": "Zastępuje linie wykonawcy i albumu dwiema zsynchronizowanymi linijkami tekstu naraz. Wraca do informacji o utworze podczas pauzy lub gdy brak tekstu."
+      },
       "show_timeline": {
         "title": "Oś czasu odtwarzania",
         "description": "Pokazuje pasek postępu z czasem, który minął, i czasem, który został."
