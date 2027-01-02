@@ -989,6 +989,10 @@
       "dark": "Scuro",
       "system": "Sistema"
     },
+    "artwork_palette": {
+      "title": "Palette copertina",
+      "description": "Colora lo sfondo e gli accenti usando la copertina attuale."
+    },
     "accent": {
       "title": "Colore d’accento",
       "description": "Pulsanti, cursori ed evidenziazioni."

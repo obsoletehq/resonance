@@ -427,6 +427,7 @@ impl Sidebar {
         let scrolled = -offset;
         let top = scrolled > px(0.5);
         let bottom = scrolled < max_offset - px(1.);
+        let artwork = crate::state::has_artwork_background(cx);
         let canvas_color = colors.bg_canvas;
         let fade = move |from_top: bool| {
             let solid = linear_color_stop(canvas_color, 0.);
@@ -511,8 +512,8 @@ impl Sidebar {
                             .px(px(6.))
                             .pt(px(12.)),
                     )
-                    .when(top, |list| list.child(fade(true).top_0()))
-                    .when(bottom, |list| list.child(fade(false).bottom_0()))
+                    .when(top && !artwork, |list| list.child(fade(true).top_0()))
+                    .when(bottom && !artwork, |list| list.child(fade(false).bottom_0()))
                     .child(measure),
             )
             .child(

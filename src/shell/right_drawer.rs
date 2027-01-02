@@ -16,8 +16,8 @@ use gpui::{
 use self::queue::QueueState;
 use crate::{
     player::Player,
-    state::Modals,
-    theme::{layout, radius},
+    state::{Modals, has_artwork_background},
+    theme::{self, ActiveTheme as _, layout, radius},
     util::ease,
 };
 
@@ -166,6 +166,8 @@ impl Render for RightDrawer {
         if shown <= 0. && !self.slide.running() {
             return div().into_any_element();
         }
+        let artwork = has_artwork_background(cx);
+        let is_dark = cx.theme().is_dark;
         div()
             .id("right-drawer")
             .absolute()
@@ -177,6 +179,20 @@ impl Render for RightDrawer {
             .flex_col()
             .overflow_hidden()
             .rounded(radius::XL2)
+            .when(artwork, |drawer| {
+                drawer
+                    .bg(if is_dark {
+                        theme::black(0.28)
+                    } else {
+                        theme::white(0.50)
+                    })
+                    .border_1()
+                    .border_color(if is_dark {
+                        theme::white(0.06)
+                    } else {
+                        theme::black(0.06)
+                    })
+            })
             .child(Self::outside_press())
             .child(header::queue_header(cx))
             .child(self.queue_area(window, cx))

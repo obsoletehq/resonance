@@ -994,6 +994,10 @@
       "dark": "Dunkel",
       "system": "System"
     },
+    "artwork_palette": {
+      "title": "Cover-Palette",
+      "description": "Hintergrund und Akzentfarben aus dem aktuellen Cover ableiten."
+    },
     "accent": {
       "title": "Akzentfarbe",
       "description": "Schaltflächen, Regler und Hervorhebungen."

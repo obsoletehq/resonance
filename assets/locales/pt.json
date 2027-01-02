@@ -1001,6 +1001,10 @@
       "dark": "Escuro",
       "system": "Sistema"
     },
+    "artwork_palette": {
+      "title": "Paleta da capa",
+      "description": "Colore o fundo e os destaques com base na capa da faixa atual."
+    },
     "accent": {
       "title": "Cor de destaque",
       "description": "Botões, controles deslizantes e destaques."

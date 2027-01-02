@@ -347,7 +347,10 @@ impl Render for PageBackdropLayer {
             .overflow_hidden()
             .rounded(radius::XL2);
         // `has_page_backdrop`, plus a cover still fading out after its page has gone
-        if !cx.theme().is_dark || self.layers.is_empty() {
+        if !cx.theme().is_dark
+            || crate::state::has_artwork_background(cx)
+            || self.layers.is_empty()
+        {
             return root;
         }
         let page = cx.colors().bg_primary;

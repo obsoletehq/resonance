@@ -1018,6 +1018,10 @@
       "dark": "Sombre",
       "system": "Système"
     },
+    "artwork_palette": {
+      "title": "Palette de pochette",
+      "description": "Teinte l'arrière-plan et les couleurs d'accent depuis la pochette en cours."
+    },
     "accent": {
       "title": "Couleur d’accentuation",
       "description": "Boutons, curseurs et surlignages."

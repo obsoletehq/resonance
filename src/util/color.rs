@@ -200,6 +200,69 @@ pub fn extract_banner_rgb(image: &DynamicImage) -> Option<[u8; 3]> {
     Some(hsl_to_rgb(hue, (average * 1.2).clamp(0.5, 0.8), 0.27))
 }
 
+/// Extracts the hue of the largest, brightest colorful region as `#RRGGBB` for dark-mode accents;
+/// returns `None` for transparent or nearly monochrome images.
+pub fn extract_artwork_accent_hex(image: &DynamicImage) -> Option<String> {
+    let pixels = square(image, 48);
+    let mut weight = [0.0f32; HUE_BUCKETS];
+    let mut sat = [0.0f32; HUE_BUCKETS];
+    let mut lum = [0.0f32; HUE_BUCKETS];
+    let mut hue_x = [0.0f32; HUE_BUCKETS];
+    let mut hue_y = [0.0f32; HUE_BUCKETS];
+    let (mut total, mut colored) = (0u32, 0u32);
+    for pixel in pixels.pixels() {
+        let [r, g, b, a] = pixel.0;
+        if a < 128 {
+            continue;
+        }
+        total += 1;
+        let (h, s, l) = rgb_to_hsl(r, g, b);
+        if s < 0.18 || !(0.15..=0.94).contains(&l) {
+            continue;
+        }
+        colored += 1;
+        let brightness = l.min(0.85) / 0.85;
+        let w = (0.25 + 0.75 * s) * (0.05 + 0.95 * brightness * brightness);
+        let bucket = ((h * HUE_BUCKETS as f32) as usize).min(HUE_BUCKETS - 1);
+        weight[bucket] += w;
+        sat[bucket] += s * w;
+        lum[bucket] += l * w;
+        hue_x[bucket] += (h * TAU).cos() * w;
+        hue_y[bucket] += (h * TAU).sin() * w;
+    }
+    if total == 0 || (colored as f32) / (total as f32) < 0.05 {
+        return None;
+    }
+    let mut best = 0;
+    let mut best_score = -1.0f32;
+    for b in 0..HUE_BUCKETS {
+        let prev = weight[(b + HUE_BUCKETS - 1) % HUE_BUCKETS];
+        let next = weight[(b + 1) % HUE_BUCKETS];
+        let score = weight[b] + 0.5 * (prev + next);
+        if score > best_score {
+            best_score = score;
+            best = b;
+        }
+    }
+    let (mut x, mut y, mut w, mut s, mut l) = (0., 0., 0., 0., 0.);
+    for offset in [HUE_BUCKETS - 1, 0, 1] {
+        let k = (best + offset) % HUE_BUCKETS;
+        x += hue_x[k];
+        y += hue_y[k];
+        w += weight[k];
+        s += sat[k];
+        l += lum[k];
+    }
+    if w <= 0. {
+        return None;
+    }
+    let hue = (f32::atan2(y, x) / TAU).rem_euclid(1.);
+    let accent_s = (s / w * 1.15).clamp(0.45, 0.95);
+    let accent_l = (l / w).clamp(0.62, 0.78);
+    let [r, g, b] = hsl_to_rgb(hue, accent_s, accent_l);
+    Some(format!("#{r:02X}{g:02X}{b:02X}"))
+}
+
 /// The same hue as a pale tint for the light theme.
 pub fn light_banner_rgb(deep: [u8; 3]) -> [u8; 3] {
     let (h, s, _) = rgb_to_hsl(deep[0], deep[1], deep[2]);
@@ -255,6 +318,8 @@ pub struct BannerColors {
 
 static BANNER: LazyLock<Mutex<Lru<String, BannerColors>>> =
     LazyLock::new(|| Mutex::new(Lru::new(64)));
+static ARTWORK_ACCENT: LazyLock<Mutex<Lru<String, Option<String>>>> =
+    LazyLock::new(|| Mutex::new(Lru::new(64)));
 
 /// Banner colors already read for `url`.
 pub fn cached_banner(url: &str) -> Option<BannerColors> {
@@ -276,6 +341,17 @@ pub async fn banner(url: String) -> anyhow::Result<BannerColors> {
     };
     BANNER.lock().insert(url, colors);
     Ok(colors)
+}
+
+/// Bright dominant artwork accent hex for `url`, cached (`None` for monochrome/transparent art).
+pub async fn artwork_accent(url: String) -> anyhow::Result<Option<String>> {
+    if let Some(found) = ARTWORK_ACCENT.lock().get(&url) {
+        return Ok(found);
+    }
+    let image = load_image(url.clone()).await?;
+    let accent = blocking(move || extract_artwork_accent_hex(&image)).await?;
+    ARTWORK_ACCENT.lock().insert(url, accent.clone());
+    Ok(accent)
 }
 
 #[cfg(test)]
@@ -308,5 +384,46 @@ mod tests {
     #[test]
     fn colorless_banner_is_neutral() {
         assert_eq!(extract_banner_rgb(&solid([90, 90, 90])), Some([56, 56, 56]));
+    }
+
+    #[test]
+    fn artwork_accent_is_none_for_monochrome_cover() {
+        assert_eq!(extract_artwork_accent_hex(&solid([90, 90, 90])), None);
+        assert_eq!(extract_artwork_accent_hex(&solid([240, 240, 240])), None);
+    }
+
+    #[test]
+    fn artwork_accent_prefers_large_bright_region_over_dark_background() {
+        let image = RgbaImage::from_fn(48, 48, |x, y| {
+            if x >= 12 && x < 36 && y >= 12 && y < 36 {
+                image::Rgba([255, 140, 20, 255])
+            } else {
+                image::Rgba([20, 35, 95, 255])
+            }
+        });
+        let hex = extract_artwork_accent_hex(&DynamicImage::ImageRgba8(image)).unwrap();
+        let [r, g, b] = parse_hex(&hex).unwrap();
+        let (h, s, l) = rgb_to_hsl(r, g, b);
+        assert!(h < 0.16 || h > 0.94, "expected warm orange hue, got {h}");
+        assert!(s >= 0.45 && (0.615..=0.785).contains(&l), "got s={s}, l={l}");
+    }
+
+    #[test]
+    fn artwork_accent_ignores_small_dot_and_clamps_lightness() {
+        let image = RgbaImage::from_fn(48, 48, |x, y| {
+            if x < 6 && y < 6 {
+                image::Rgba([255, 0, 0, 255])
+            } else {
+                image::Rgba([40, 180, 255, 255])
+            }
+        });
+        let hex = extract_artwork_accent_hex(&DynamicImage::ImageRgba8(image)).unwrap();
+        let [r, g, b] = parse_hex(&hex).unwrap();
+        let (h, _, l) = rgb_to_hsl(r, g, b);
+        assert!((0.48..=0.62).contains(&h), "expected cyan/blue hue, got {h}");
+        assert!(
+            (0.615..=0.785).contains(&l),
+            "expected readable lightness, got {l}"
+        );
     }
 }
