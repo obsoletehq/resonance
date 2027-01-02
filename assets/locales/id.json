@@ -730,11 +730,15 @@
       "status_display": {
         "title": "Format Status",
         "description": "Pilih apa yang muncul di header status 'Mendengarkan...' Discord.",
-        "artist": "Artis (Bawaan)",
+        "artist": "Artis",
         "song": "Judul Lagu",
         "artist_song": "Artis - Lagu",
         "song_artist": "Lagu - Artis",
         "app": "Resonance (Nama aplikasi)"
+      },
+      "show_lyrics": {
+        "title": "Lirik tersinkron",
+        "description": "Ganti baris artis dan album dengan dua baris lirik tersinkron sekaligus. Kembali ke info lagu saat dijeda atau tidak tersedia."
       },
       "show_timeline": {
         "title": "Lini Masa Pemutaran",

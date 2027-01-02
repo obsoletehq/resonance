@@ -849,11 +849,15 @@
       "status_display": {
         "title": "Línea de estado",
         "description": "Elige qué se muestra en la cabecera 'Escuchando a...' de Discord.",
-        "artist": "Artista (Por defecto)",
+        "artist": "Artista",
         "song": "Canción",
         "artist_song": "Artista - Canción",
         "song_artist": "Canción - Artista",
         "app": "Resonance (Nombre de app)"
+      },
+      "show_lyrics": {
+        "title": "Letras sincronizadas",
+        "description": "Reemplaza las líneas de artista y álbum por dos líneas de letra sincronizada a la vez. Vuelve a la información de la canción en pausa o si no hay letra."
       },
       "show_timeline": {
         "title": "Línea de tiempo de reproducción",

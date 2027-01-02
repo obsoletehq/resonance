@@ -933,6 +933,10 @@
         "song_artist": "Song - Artist",
         "app": "Resonance"
       },
+      "show_lyrics": {
+        "title": "Synced lyrics",
+        "description": "Replace the artist and album lines with two synced lyric lines at a time. Falls back to song info when paused or unavailable."
+      },
       "show_timeline": {
         "title": "Playback timeline",
         "description": "Display interactive progress bar with elapsed and remaining track time."

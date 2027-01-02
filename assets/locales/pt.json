@@ -739,11 +739,15 @@
       "status_display": {
         "title": "Formato do status",
         "description": "Escolhe o que aparece no cabeçalho do status \"Ouvindo\" do Discord.",
-        "artist": "Artista (padrão)",
+        "artist": "Artista",
         "song": "Título da música",
         "artist_song": "Artista - Música",
         "song_artist": "Música - Artista",
         "app": "Resonance (nome do app)"
+      },
+      "show_lyrics": {
+        "title": "Letras sincronizadas",
+        "description": "Substitui as linhas de artista e álbum por duas linhas de letra sincronizada por vez. Volta às informações da música quando pausado ou indisponível."
       },
       "show_timeline": {
         "title": "Linha do tempo da reprodução",

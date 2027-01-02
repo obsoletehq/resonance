@@ -733,6 +733,10 @@
         "song_artist": "Brano - Artista",
         "app": "Resonance"
       },
+      "show_lyrics": {
+        "title": "Testi sincronizzati",
+        "description": "Sostituisce le righe di artista e album con due righe di testo sincronizzato alla volta. Torna alle info del brano in pausa o se non disponibile."
+      },
       "show_timeline": {
         "title": "Avanzamento della riproduzione",
         "description": "Mostra una barra di avanzamento con il tempo trascorso e quello rimanente."
