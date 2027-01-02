@@ -189,8 +189,9 @@ pub struct SearchCandidate {
     pub lyrics: Lyrics,
 }
 
-/// Timeout for each provider in manual search so slow sources do not linger.
-const SEARCH_TIMEOUT: Duration = Duration::from_millis(3_500);
+/// Timeout for each provider in manual search (matches `PROVIDER_BUDGET` so multi-hop
+/// providers like NetEase/QQ/Kugou do not silently time out while faster ones stream in).
+const SEARCH_TIMEOUT: Duration = PROVIDER_BUDGET;
 /// Maximum allowed difference between a candidate's length and the playing track's length.
 const MAX_LENGTH_DIFF_MS: u64 = 10_000;
 

@@ -31,6 +31,23 @@ const TYPING_PAUSE: Duration = Duration::from_millis(280);
 const SAME_LENGTH_MS: u64 = 4_000;
 const LARGEST_FILE: u64 = 1 << 20;
 
+fn merge_candidates(items: &mut Vec<SearchCandidate>, incoming: Vec<SearchCandidate>) {
+    for candidate in incoming {
+        if let Some(existing) = items.iter_mut().find(|c| c.provider == candidate.provider) {
+            *existing = candidate;
+        } else {
+            items.push(candidate);
+        }
+    }
+    items.sort_by_key(|item| {
+        (
+            !item.lyrics.has_words(),
+            !item.lyrics.synced,
+            item.provider_rank,
+        )
+    });
+}
+
 enum Results {
     Searching(Vec<SearchCandidate>),
     Found(Vec<SearchCandidate>),
@@ -124,29 +141,52 @@ impl LyricsSearchDialog {
             cx.notify();
             return;
         }
-        self.results = Results::Searching(Vec::new());
-        cx.notify();
         let track = self.track.clone();
         let use_track_meta = query == self.initial_query.trim();
+        let seeded: Vec<SearchCandidate> = if use_track_meta {
+            let state = LyricsState::global(cx).read(cx);
+            match (&track, state.track(), state.lyrics()) {
+                (Some(current), Some(loaded_track), Some(loaded))
+                    if current.id == loaded_track.id =>
+                {
+                    loaded
+                        .source
+                        .as_deref()
+                        .and_then(|source| {
+                            lyrics::DEFAULT_PROVIDERS
+                                .iter()
+                                .position(|p| p.name() == source)
+                                .map(|rank| SearchCandidate {
+                                    provider: source.to_owned(),
+                                    provider_rank: rank,
+                                    title: current.title.clone(),
+                                    subtitle: current.artists_line(),
+                                    duration_ms: 0,
+                                    lyrics: (**loaded).clone(),
+                                })
+                        })
+                        .into_iter()
+                        .collect()
+                }
+                _ => Vec::new(),
+            }
+        } else {
+            Vec::new()
+        };
+        self.results = Results::Searching(seeded.clone());
+        cx.notify();
         self.search = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(pause).await;
             let mut stream = lyrics::search_stream(track, query, use_track_meta);
-            let mut items: Vec<SearchCandidate> = Vec::new();
-            let mut any_ok = false;
+            let mut items: Vec<SearchCandidate> = seeded;
+            let mut any_ok = !items.is_empty();
             let mut had_error = false;
             while let Some(batch) = stream.recv().await {
                 match batch {
                     Ok(new_items) => {
                         any_ok = true;
                         if !new_items.is_empty() {
-                            items.extend(new_items);
-                            items.sort_by_key(|item| {
-                                (
-                                    !item.lyrics.has_words(),
-                                    !item.lyrics.synced,
-                                    item.provider_rank,
-                                )
-                            });
+                            merge_candidates(&mut items, new_items);
                             let snapshot = items.clone();
                             if this
                                 .update(cx, |this, cx| {
@@ -432,5 +472,52 @@ impl Render for LyricsSearchDialog {
                 ),
         );
         dialog
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::{LyricLine, LyricWord};
+
+    fn candidate(provider: &str, rank: usize, synced: bool, words: bool) -> SearchCandidate {
+        let word = LyricWord {
+            start_ms: 1000,
+            end_ms: 2000,
+            text: "a".into(),
+        };
+        SearchCandidate {
+            provider: provider.into(),
+            provider_rank: rank,
+            title: "Song".into(),
+            subtitle: "Artist".into(),
+            duration_ms: 0,
+            lyrics: Lyrics {
+                lines: vec![LyricLine {
+                    start_ms: 1000,
+                    end_ms: 2000,
+                    text: "a".into(),
+                    words: if words { vec![word] } else { Vec::new() },
+                }],
+                synced,
+                source: Some(provider.into()),
+            },
+        }
+    }
+
+    #[test]
+    fn merge_candidates_deduplicates_seeded_provider_and_sorts_word_first() {
+        let mut items = vec![candidate("NetEase", 6, true, false)];
+        merge_candidates(
+            &mut items,
+            vec![
+                candidate("NetEase", 6, true, true),
+                candidate("LRCLIB", 4, true, true),
+            ],
+        );
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].provider, "LRCLIB");
+        assert_eq!(items[1].provider, "NetEase");
+        assert!(items[1].lyrics.has_words());
     }
 }
