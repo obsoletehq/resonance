@@ -21,7 +21,7 @@ use crate::{
     models::Track,
     player::{Player, PlayerStatus},
     state::{AccountLikes, Library, MusicService, Modals, Profile, SavedTracks, Services, SoundCloudAuth, YoutubeAuth, YoutubeLibrary, liked_songs},
-    theme::{ActiveTheme as _, font},
+    theme::ActiveTheme as _,
     ui::{OverlayScrollbar, TextInput, TextInputEvent},
 };
 
@@ -339,7 +339,7 @@ impl Render for PlaylistPage {
             .relative()
             .size_full()
             .overflow_hidden()
-            .font_family(font::SANS)
+            .font_family(cx.fonts().sans.clone())
             .line_height(relative(1.5));
         if self.view.is_none() {
             return root.flex().items_center().justify_center().child(

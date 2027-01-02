@@ -33,11 +33,11 @@ pub(super) const NAME_FONTS: [(&str, &str); 5] = [
 ];
 
 /// The family of a stored name font; the default for none or an unknown one.
-pub(super) fn name_family(stored: Option<&str>) -> &'static str {
+pub(super) fn name_family(stored: Option<&str>, cx: &App) -> SharedString {
     NAME_FONTS
         .iter()
         .find(|(key, _)| Some(*key) == stored)
-        .map_or(font::DISPLAY, |(_, family)| family)
+        .map_or_else(|| cx.fonts().display.clone(), |(_, family)| (*family).into())
 }
 
 /// What the header shows: the saved profile, or the editor's draft over it.
@@ -47,7 +47,7 @@ pub(super) struct Shown {
     pub bio: String,
     pub avatar: Option<SharedString>,
     pub banner: Option<SharedString>,
-    pub font: &'static str,
+    pub font: SharedString,
     /// The name, handle and picture are the signed-in YouTube Music account's.
     pub on_youtube: bool,
 }
@@ -63,7 +63,7 @@ impl ProfileModal {
             bio: profile.bio.clone(),
             avatar: identity.avatar.map(Into::into),
             banner: profile.banner_path.as_deref().map(|path| file_url(path).into()),
-            font: name_family(profile.name_font.as_deref()),
+            font: name_family(profile.name_font.as_deref(), cx),
             on_youtube: identity.on_youtube,
         };
         if let Some(editor) = &self.editor {
@@ -122,7 +122,7 @@ impl ProfileModal {
         let name = div()
             .text_size(px(38.))
             .line_height(px(40.))
-            .font_family(shown.font)
+            .font_family(shown.font.clone())
             .font_weight(FontWeight::SEMIBOLD);
         let name = if display_name.is_empty() {
             name.text_color(colors.text_tertiary)
@@ -232,7 +232,7 @@ impl ProfileModal {
         let known = width.get();
         let lines = if known > 0. {
             let mut style = window.text_style();
-            style.font_family = font::SANS.into();
+            style.font_family = cx.fonts().sans.clone();
             style.font_weight = FontWeight::MEDIUM;
             window
                 .text_system()

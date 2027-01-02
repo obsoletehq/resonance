@@ -21,7 +21,7 @@ use super::{
 use crate::{
     i18n::t,
     state::{Profile, profile::ProfileRange},
-    theme::{self, ActiveTheme as _, font, radius, text},
+    theme::{self, ActiveTheme as _, radius, text},
     ui::{DropdownMenu, MenuItem},
 };
 
@@ -390,7 +390,7 @@ impl ProfileModal {
                                 )
                                 .child(
                                     div()
-                                        .font_family(font::DISPLAY)
+                                        .font_family(cx.fonts().display.clone())
                                         .text_size(px(20.))
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(colors.text_primary.opacity(0.8))

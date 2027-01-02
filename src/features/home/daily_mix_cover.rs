@@ -4,16 +4,16 @@
 use std::sync::Arc;
 
 use gpui::{
-    App, Asset, InteractiveElement as _, IntoElement, ParentElement as _, RenderImage, RenderOnce,
-    SharedString, Styled, StyledImage as _, Window, div, img, linear_color_stop, linear_gradient,
-    px,
+    App, Asset, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, RenderImage,
+    RenderOnce, SharedString, Styled, StyledImage as _, Window, div, img, linear_color_stop,
+    linear_gradient, prelude::FluentBuilder as _, px,
 };
 use image::{DynamicImage, Rgba, RgbaImage, imageops::FilterType};
 
 use super::fluid_colors::{self, FluidColors};
 use crate::{
     i18n,
-    theme::{self, ActiveTheme as _, font, radius},
+    theme::{self, ActiveTheme as _, radius},
     ui::brand_mark,
     util::{blur, color::rgb_alpha, cover, image_cache},
 };
@@ -170,6 +170,10 @@ impl RenderOnce for DailyMixCover {
         };
         let russian = i18n::locale() == "ru";
         let lines: &[&str] = if russian { &["МИ", "КС"] } else { &["MIX"] };
+        let mix_label = cx.fonts().mix_label.clone();
+        let mix_number = cx.fonts().mix_number.clone();
+        let is_custom_label = mix_label.as_ref() != theme::font::MIX_LABEL;
+        let is_custom_number = mix_number.as_ref() != theme::font::MIX_NUMBER;
 
         div()
             .relative()
@@ -209,7 +213,8 @@ impl RenderOnce for DailyMixCover {
                     .left(px(10.))
                     .flex()
                     .flex_col()
-                    .font_family(font::MIX_LABEL)
+                    .font_family(mix_label)
+                    .when(is_custom_label, |el| el.font_weight(FontWeight::BOLD))
                     .text_size(px(44.))
                     .line_height(px(35.2))
                     .text_color(theme::white(1.))
@@ -220,7 +225,8 @@ impl RenderOnce for DailyMixCover {
                     .absolute()
                     .bottom(px(8.))
                     .right(px(10.))
-                    .font_family(font::MIX_NUMBER)
+                    .font_family(mix_number)
+                    .when(is_custom_number, |el| el.font_weight(FontWeight::BOLD))
                     .text_size(px(46.))
                     .line_height(px(36.8))
                     .text_color(theme::white(1.))

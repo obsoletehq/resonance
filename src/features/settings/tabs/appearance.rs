@@ -1,6 +1,7 @@
 //! `AppearanceTab.tsx`.
 
 mod accent_picker;
+mod font_picker;
 mod theme_picker;
 
 use gpui::{
@@ -8,7 +9,7 @@ use gpui::{
     px,
 };
 
-use self::{accent_picker::AccentPicker, theme_picker::ThemePicker};
+use self::{accent_picker::AccentPicker, font_picker::FontPicker, theme_picker::ThemePicker};
 use crate::{
     window_state,
     features::settings::controls::{SettingBlock, SettingRow, SettingSection},
@@ -17,9 +18,10 @@ use crate::{
     ui::{MenuIcon, MenuSelect, SelectOption, ToggleSwitch},
 };
 
-/// Language, theme, accent, motion and what the sidebar shows.
+/// Language, theme, accent, font, motion and what the sidebar shows.
 pub struct AppearanceTab {
     accent: Entity<AccentPicker>,
+    font: Entity<FontPicker>,
     _subscriptions: [Subscription; 2],
 }
 
@@ -27,6 +29,7 @@ impl AppearanceTab {
     pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self {
             accent: cx.new(AccentPicker::new),
+            font: cx.new(FontPicker::new),
             _subscriptions: [
                 cx.observe(&MotionPrefs::global(cx), |_, _, cx| cx.notify()),
                 cx.observe(&SidebarPrefs::global(cx), |_, _, cx| cx.notify()),
@@ -105,6 +108,10 @@ impl Render for AppearanceTab {
             .row(
                 SettingRow::keyed("settings.accent.title", "settings.accent.description")
                     .control(self.accent.clone()),
+            )
+            .row(
+                SettingRow::keyed("settings.font.title", "settings.font.description")
+                    .control(self.font.clone()),
             )
             .row(
                 SettingRow::keyed(

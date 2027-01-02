@@ -416,7 +416,7 @@ impl RenderOnce for DropdownMenu {
                 .rounded(px(11.))
                 // no backdrop blur: the panel color stays solid
                 .bg(colors.bg_panel)
-                .font_family(theme::font::SANS)
+                .font_family(cx.fonts().sans.clone())
                 .map(|list| match width {
                     Some(width) => list.w(width),
                     None => list.min_w(px(160.)),

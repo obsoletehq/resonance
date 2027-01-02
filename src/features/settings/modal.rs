@@ -21,7 +21,7 @@ use super::{
 use crate::{
     i18n::{self, t},
     state::{Modals, OverlaySettings, YoutubeAuth},
-    theme::{self, ActiveTheme, radius},
+    theme::{ActiveTheme, radius},
     ui::{Dialog, DialogHeader, InputSize, TextInput, TextInputEvent, set_toasts_in_settings},
     util::ease,
 };
@@ -341,7 +341,7 @@ impl Render for SettingsModal {
                     .flex()
                     .w_full()
                     .h(height)
-                    .font_family(theme::font::SANS)
+                    .font_family(cx.fonts().sans.clone())
                     .line_height(relative(1.5))
                     .child(sidebar)
                     .child(card),

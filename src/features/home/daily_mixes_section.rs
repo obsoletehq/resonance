@@ -24,7 +24,7 @@ use crate::{
     player::Player,
     router::{self, CollectionKind, Preview, Route},
     runtime,
-    theme::{self, ActiveTheme as _, font},
+    theme::{self, ActiveTheme as _},
     ui::{ScrollableRow, ScrollableText, ToastOptions, ToastVariant, show_toast},
     util::ease,
 };
@@ -173,7 +173,7 @@ impl HomePage {
                     .child(
                         div()
                             .truncate()
-                            .font_family(font::SANS)
+                            .font_family(cx.fonts().sans.clone())
                             .text_size(theme::text::LABEL)
                             .line_height(px(21.))
                             .font_weight(gpui::FontWeight::MEDIUM)
