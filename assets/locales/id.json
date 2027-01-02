@@ -516,6 +516,7 @@
     "min": "mnt",
     "sec": "dtk",
     "empty_title": "Playlist ini kosong",
+    "station_empty": "Tidak ada lagu yang dapat diputar untuk stasiun ini",
     "empty_subtitle": "Cari lagu untuk ditambahkan",
     "likes_empty": "Belum ada lagu yang disukai"
   },

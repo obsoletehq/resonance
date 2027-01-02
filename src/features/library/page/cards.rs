@@ -15,12 +15,15 @@ use super::{
     items::{Item, Kind, Origin},
 };
 use crate::{
-    features::{collection::AlbumCard, library::plural::count_text},
+    features::{
+        collection::AlbumCard, library::plural::count_text, player::playlist_station_menu_item,
+    },
     i18n::t,
+    player::radio::has_station_seed,
     router::{CollectionKind, Preview, Route, navigate},
     state::{
-        CachedTracks, Import, LocalTracks, Modals, SavedKind, SidebarPrefs,
-        import_store::ImportStatus, liked_songs,
+        CachedTracks, Import, Library, LocalTracks, Modals, SavedKind, SidebarPrefs,
+        has_liked_station_seed, import_store::ImportStatus, liked_count, liked_songs,
         modal_store::{Modal, RemoveLibraryDetail},
     },
     theme::{ActiveTheme as _, radius, text, white},
@@ -251,10 +254,38 @@ fn with_menu(
 }
 
 fn item_menu(item: &Item, cx: &App) -> Vec<MenuItem> {
-    if item.origin.is_account() {
-        return Vec::new();
-    }
     let mut menu = Vec::new();
+    if item.kind == Kind::Playlist {
+        let playlist_id = item.id.clone();
+        match item.origin {
+            Origin::Own => {
+                let has_seed = Library::global(cx)
+                    .read(cx)
+                    .playlist(&playlist_id)
+                    .is_some_and(|playlist| has_station_seed(&playlist.tracks));
+                if has_seed {
+                    let lookup_id = playlist_id.clone();
+                    menu.push(playlist_station_menu_item(playlist_id, None, move |cx| {
+                        Library::global(cx)
+                            .read(cx)
+                            .playlist(&lookup_id)
+                            .map(|playlist| playlist.tracks.clone())
+                            .unwrap_or_default()
+                    }));
+                }
+            }
+            Origin::Saved | Origin::Youtube | Origin::SoundCloud => {
+                menu.push(playlist_station_menu_item(
+                    playlist_id.clone(),
+                    Some(playlist_id),
+                    |_| Vec::new(),
+                ));
+            }
+        }
+    }
+    if item.origin.is_account() {
+        return menu;
+    }
     if item.origin == Origin::Own {
         let pinned = SidebarPrefs::global(cx).read(cx).is_pinned(&item.id);
         let id = item.id.clone();
@@ -536,19 +567,22 @@ impl LibraryPage {
             let prefs = prefs.read(cx);
             (prefs.show_cached(), prefs.show_local())
         };
-        let liked = liked_songs(cx).len();
-        let mut nodes = vec![
-            builtin(
-                view,
-                width,
-                LibraryCoverKind::Likes,
-                t("library.liked_songs"),
-                liked,
-                Route::Playlist { id: "likes".into() },
-                cx,
-            )
-            .into_any_element(),
-        ];
+        let likes_card = builtin(
+            view,
+            width,
+            LibraryCoverKind::Likes,
+            t("library.liked_songs"),
+            liked_count(cx),
+            Route::Playlist { id: "likes".into() },
+            cx,
+        );
+        let likes_node = if has_liked_station_seed(cx) {
+            let item = playlist_station_menu_item("likes".into(), None, |cx| liked_songs(cx));
+            with_menu(likes_card, vec![item], cx)
+        } else {
+            likes_card.into_any_element()
+        };
+        let mut nodes = vec![likes_node];
         let cached = CachedTracks::global(cx);
         if cached.read(cx).visible_online() {
             let card = builtin(

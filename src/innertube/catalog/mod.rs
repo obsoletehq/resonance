@@ -25,7 +25,9 @@ pub mod transport;
 pub mod version_tags;
 
 #[allow(unused_imports)]
-pub use catalog::{artist, artist_image, radio, radio_with, track, tracks};
+pub use catalog::{
+    artist, artist_image, playlist_radio, playlist_radio_with, radio, radio_with, track, tracks,
+};
 #[allow(unused_imports)]
 pub use collections::{
     album, browse_tracks, browse_tracks_with, is_album_playlist_id, more_tracks, more_tracks_with,

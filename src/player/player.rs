@@ -79,6 +79,8 @@ pub struct Player {
     pub(super) load_task: Option<Task<()>>,
     pub(super) preload_task: Option<Task<()>>,
     pub(super) extend_task: Option<Task<()>>,
+    pub(super) station_task: Option<Task<()>>,
+    pub(super) station_token: u64,
     save_task: Option<Task<()>>,
     /// Waits for the answer to the sign-in dialog.
     sign_in: Option<Subscription>,
@@ -229,6 +231,8 @@ impl Player {
             load_task: None,
             preload_task: None,
             extend_task: None,
+            station_task: None,
+            station_token: 0,
             save_task: None,
             sign_in: None,
             _background: vec![listen, tick, devices],

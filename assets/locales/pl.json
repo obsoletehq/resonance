@@ -518,6 +518,7 @@
     "min": "min",
     "sec": "s",
     "empty_title": "Ta playlista jest pusta",
+    "station_empty": "Nie znaleziono utworów do odtworzenia dla tej stacji",
     "empty_subtitle": "Wyszukaj utwory, aby je dodać"
   },
   "search": {

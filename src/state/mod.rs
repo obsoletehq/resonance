@@ -172,7 +172,7 @@ pub use self::{
     profile::Profile,
     saved_tracks_store::SavedTracks,
     search_history_store::{SearchHistory, SearchHistoryItem},
-    services::{MusicService, Services, is_liked, liked_songs},
+    services::{MusicService, Services, has_liked_station_seed, is_liked, liked_count, liked_songs},
     share_store::Share,
     shortcuts_store::Shortcuts,
     sidebar_prefs_store::SidebarPrefs,
