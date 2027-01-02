@@ -23,6 +23,7 @@ pub enum UpdaterStatus {
     Available,
     Downloading,
     Downloaded,
+    Installing,
     Error,
 }
 
@@ -100,12 +101,15 @@ impl Updater {
 
     fn check(&mut self, asked: bool, cx: &mut Context<Self>) {
         match self.status {
-            UpdaterStatus::Checking | UpdaterStatus::Downloading | UpdaterStatus::Downloaded => {
+            UpdaterStatus::Checking | UpdaterStatus::Downloading | UpdaterStatus::Installing => {
                 return;
             }
-            // an update already on offer stays as it is
-            UpdaterStatus::Available if !asked => return,
-            UpdaterStatus::Idle | UpdaterStatus::Available | UpdaterStatus::Error => {}
+            // an update already on offer or downloaded stays as it is on background checks
+            UpdaterStatus::Available | UpdaterStatus::Downloaded if !asked => return,
+            UpdaterStatus::Idle
+            | UpdaterStatus::Available
+            | UpdaterStatus::Downloaded
+            | UpdaterStatus::Error => {}
         }
         self.status = UpdaterStatus::Checking;
         self.error = None;
@@ -129,13 +133,24 @@ impl Updater {
             Ok(Some(update)) => {
                 let skipped = self.dismissed_version.as_ref() == Some(&update.version);
                 if asked || !skipped {
-                    self.status = UpdaterStatus::Available;
+                    let cached = std::env::current_exe().ok().and_then(|executable| {
+                        updates::downloaded_path(&update, &executable)
+                            .map(|downloaded| (downloaded, executable))
+                    });
                     self.update_info = Some(update);
                     self.is_dialog_open = true;
+                    if let Some((downloaded, executable)) = cached {
+                        self.downloaded = Some((downloaded, executable));
+                        self.status = UpdaterStatus::Downloaded;
+                    } else {
+                        self.downloaded = None;
+                        self.status = UpdaterStatus::Available;
+                    }
                 }
             }
             Ok(None) => {
                 self.update_info = None;
+                self.downloaded = None;
                 if asked {
                     cx.emit(UpdaterEvent::UpToDate);
                 }
@@ -161,7 +176,7 @@ impl Updater {
         self.is_dialog_open = false;
         if matches!(
             self.status,
-            UpdaterStatus::Downloading | UpdaterStatus::Downloaded
+            UpdaterStatus::Downloading | UpdaterStatus::Downloaded | UpdaterStatus::Installing
         ) {
             cx.notify();
             return;
@@ -174,6 +189,13 @@ impl Updater {
                 return;
             }
         };
+        if let Some(downloaded) = updates::downloaded_path(&update, &executable) {
+            self.status = UpdaterStatus::Downloaded;
+            self.downloaded = Some((downloaded, executable));
+            self.download_progress = None;
+            cx.notify();
+            return;
+        }
         self.status = UpdaterStatus::Downloading;
         self.download_progress = None;
         cx.notify();
@@ -214,33 +236,74 @@ impl Updater {
 
     /// Puts the downloaded update in place and starts it.
     pub fn install(&mut self, cx: &mut Context<Self>) {
+        if self.status == UpdaterStatus::Installing {
+            return;
+        }
         let Some((downloaded, executable)) = self.downloaded.take() else {
             return;
         };
-        let work = cx.background_spawn({
-            let downloaded = downloaded.clone();
-            let executable = executable.clone();
-            async move { updates::install(&downloaded, &executable) }
+        self.is_dialog_open = false;
+        self.status = UpdaterStatus::Installing;
+        self.error = None;
+        cx.notify();
+        let downloaded_for_task = downloaded.clone();
+        let executable_for_task = executable.clone();
+        let install = runtime::io(async move {
+            tokio::task::spawn_blocking(move || {
+                updates::install(&downloaded_for_task, &executable_for_task)
+            })
+            .await
+            .map_err(|error| UpdateError::Install(std::io::Error::other(error)))?
         });
         self.work = Some(cx.spawn(async move |this, cx| {
-            let outcome = work.await;
+            let Ok(answer) = install.await else { return };
             let _ = this.update(cx, |this, cx| {
                 this.work = None;
-                match outcome {
-                    Ok(()) => {
-                        this.status = UpdaterStatus::Idle;
-                        storage::flush();
-                        cx.set_restart_path(updates::restart_path(&executable));
-                        cx.restart();
-                    }
-                    Err(error) => {
-                        this.downloaded = Some((downloaded, executable));
-                        this.fail(&error);
-                    }
-                }
-                cx.notify();
+                this.finish_install(answer, downloaded, executable, cx);
             });
         }));
+    }
+
+    fn finish_install(
+        &mut self,
+        answer: Result<(), UpdateError>,
+        downloaded: PathBuf,
+        executable: PathBuf,
+        cx: &mut Context<Self>,
+    ) {
+        match answer {
+            Ok(()) => {
+                self.status = UpdaterStatus::Idle;
+                storage::flush();
+                let target = updates::restart_path(&executable);
+                #[cfg(target_os = "macos")]
+                match updates::relaunch(&target) {
+                    Ok(()) => {
+                        cx.quit();
+                        std::thread::spawn(|| {
+                            std::thread::sleep(Duration::from_secs(2));
+                            log::warn!(
+                                "cx.quit() did not terminate within 2s after update install; forcing exit(0)"
+                            );
+                            std::process::exit(0);
+                        });
+                    }
+                    Err(error) => self.fail(&error),
+                }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    cx.set_restart_path(target);
+                    cx.restart();
+                }
+            }
+            Err(error) => {
+                if downloaded.is_file() {
+                    self.downloaded = Some((downloaded, executable));
+                }
+                self.fail(&error);
+            }
+        }
+        cx.notify();
     }
 
     /// Offers this version no more, unless the listener checks by hand.
@@ -248,15 +311,30 @@ impl Updater {
         self.dismissed_version = self.update_info.as_ref().map(|info| info.version.clone());
         storage::save(DISMISSED_KEY, &self.dismissed_version);
         self.is_dialog_open = false;
-        if self.status == UpdaterStatus::Available {
+        if matches!(
+            self.status,
+            UpdaterStatus::Available | UpdaterStatus::Downloaded
+        ) {
             self.status = UpdaterStatus::Idle;
         }
         cx.changed();
     }
 
-    /// Closes the offer; it comes back at the next start.
+    /// Closes the offer or downloaded prompt while keeping any cached download on disk.
     pub fn close_dialog(&mut self, cx: &mut impl Notify) {
         self.is_dialog_open = false;
+        if self.status == UpdaterStatus::Downloaded {
+            self.status = UpdaterStatus::Idle;
+        }
+        cx.changed();
+    }
+
+    /// Clears a shown error without deleting any cached download on disk.
+    pub fn clear_error(&mut self, cx: &mut impl Notify) {
+        if self.status == UpdaterStatus::Error {
+            self.status = UpdaterStatus::Idle;
+        }
+        self.error = None;
         cx.changed();
     }
 
