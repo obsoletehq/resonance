@@ -2223,6 +2223,7 @@
   "lyrics_search": {
     "title": "Другой текст",
     "placeholder": "Исполнитель - Название",
+    "word": "Слова",
     "synced": "Синхр.",
     "nothing": "Ничего не найдено",
     "load_file": "Свой файл .lrc",

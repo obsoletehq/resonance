@@ -9,6 +9,30 @@ use super::lrc::pattern;
 use crate::models::Track;
 
 const LOWEST_SCORE: f64 = 0.62;
+const MATCH_TOLERANCE_SECS: f64 = 5.0;
+
+/// Picks the candidate whose duration (in seconds) is closest to `wanted_ms` within ±5s.
+pub fn best_by_duration<T>(
+    wanted_ms: u64,
+    items: &[T],
+    duration_secs: impl Fn(&T) -> Option<f64>,
+) -> Option<&T> {
+    if wanted_ms == 0 {
+        return items.first();
+    }
+    let ours = wanted_ms as f64 / 1000.;
+    items
+        .iter()
+        .map(|item| {
+            (
+                duration_secs(item).map_or(f64::INFINITY, |d| (d - ours).abs()),
+                item,
+            )
+        })
+        .filter(|(diff, _)| *diff <= MATCH_TOLERANCE_SECS || diff.is_infinite())
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, item)| item)
+}
 
 /// Speed-altered copies ("slowed + reverb", "nightcore"): the original's words, stretched in time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

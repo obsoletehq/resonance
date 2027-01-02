@@ -6,7 +6,7 @@ use serde::{Deserialize, Deserializer, de::DeserializeOwned};
 use url::Url;
 
 use super::{
-    lrc,
+    HTTP_TIMEOUT as TIMEOUT, MAX_BODY, USER_AGENT, lrc, lyricsfile,
     matching::{self, Wanted},
 };
 use crate::{
@@ -18,9 +18,6 @@ use crate::{
 pub const SOURCE: &str = "LRCLIB";
 /// What the player shows for a track without words.
 const INSTRUMENTAL: &str = "[Instrumental]";
-const USER_AGENT: &str = concat!("Resonance/", env!("CARGO_PKG_VERSION"), " (lyrics)");
-const MAX_BODY: usize = 4 << 20;
-const TIMEOUT: Duration = Duration::from_secs(8);
 const RETRY_GAP: Duration = Duration::from_millis(250);
 const MANUAL_RESULTS: usize = 20;
 
@@ -50,6 +47,10 @@ pub struct Record {
     pub plain_lyrics: String,
     #[serde(deserialize_with = "or_default")]
     pub instrumental: bool,
+    #[serde(deserialize_with = "or_default")]
+    pub has_word_sync: bool,
+    #[serde(deserialize_with = "or_default")]
+    pub lyricsfile: String,
 }
 
 impl Record {
@@ -57,8 +58,12 @@ impl Record {
         (self.duration * 1000.).max(0.) as u64
     }
 
+    pub fn has_word_sync(&self) -> bool {
+        self.has_word_sync && !self.lyricsfile.trim().is_empty()
+    }
+
     pub fn is_synced(&self) -> bool {
-        !self.synced_lyrics.trim().is_empty()
+        self.has_word_sync() || !self.synced_lyrics.trim().is_empty()
     }
 
     pub fn is_blank(&self) -> bool {
@@ -75,7 +80,11 @@ impl Record {
                 ..Lyrics::default()
             })
         } else {
-            lrc::read(&self.synced_lyrics).or_else(|| lrc::read(&self.plain_lyrics))
+            (self.has_word_sync()
+                .then(|| lyricsfile::read(&self.lyricsfile))
+                .flatten())
+            .or_else(|| lrc::read(&self.synced_lyrics))
+            .or_else(|| lrc::read(&self.plain_lyrics))
         };
         found.map(|lyrics| Lyrics {
             source: Some(SOURCE.into()),
@@ -119,31 +128,40 @@ pub(super) async fn search(query: &[(&str, &str)]) -> Result<Vec<Record>> {
     Ok(get::<Option<Vec<Record>>>(&url).await?.unwrap_or_default())
 }
 
-/// The best record under any of the names. A timed one wins however the scores compare: losing
-/// the timing is worse than a slightly weaker match.
+/// The best record under any of the names. Word-synced beats line-synced, and line-synced beats
+/// plain, however the scores compare: losing timing is worse than a slightly weaker match.
 fn best(records: &[Record], wanted: &Wanted) -> Option<Lyrics> {
     let names = wanted.names();
-    let mut best: Option<(&Record, bool, f64, f64)> = None;
+    let mut best: Option<(Lyrics, f64, f64)> = None;
     for record in records.iter().filter(|record| !record.is_blank()) {
-        for name in &names {
-            let found = matching::score(
-                name,
-                &record.track_name,
-                &record.artist_name,
-                record.duration_ms(),
-                wanted,
-            );
-            let Some((score, scale)) = found else {
-                continue;
-            };
-            let synced = record.is_synced();
-            if best.is_none_or(|(_, held, top, _)| (synced, score) > (held, top)) {
-                best = Some((record, synced, score, scale));
-            }
+        let Some((score, scale)) = names
+            .iter()
+            .filter_map(|name| {
+                matching::score(
+                    name,
+                    &record.track_name,
+                    &record.artist_name,
+                    record.duration_ms(),
+                    wanted,
+                )
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+        else {
+            continue;
+        };
+        let Some(lyrics) = record.lyrics() else {
+            continue;
+        };
+        let rank = (lyrics.has_words(), lyrics.synced, score);
+        if best
+            .as_ref()
+            .is_none_or(|(held, top, _)| rank > (held.has_words(), held.synced, *top))
+        {
+            best = Some((lyrics, score, scale));
         }
     }
-    let (record, _, _, scale) = best?;
-    Some(record.lyrics()?.scaled(scale))
+    let (lyrics, _, scale) = best?;
+    Some(lyrics.scaled(scale))
 }
 
 pub(super) async fn find(wanted: &Wanted) -> Result<Option<Lyrics>> {
@@ -239,6 +257,47 @@ mod tests {
         assert!(found.synced);
         assert_eq!(found.source.as_deref(), Some("LRCLIB"));
         assert_eq!(found.lines[0].start_ms, 10_000);
+    }
+
+    #[test]
+    fn a_word_synced_record_wins_over_a_closer_line_synced_one() {
+        let line_synced = Record {
+            track_name: "Song".into(),
+            artist_name: "Artist".into(),
+            duration: 200.,
+            synced_lyrics: "[00:10.00]Hello world".into(),
+            ..Record::default()
+        };
+        let word_synced = Record {
+            duration: 204.,
+            has_word_sync: true,
+            lyricsfile: "version: '1.0'\nlines:\n- text: Hello world\n  start_ms: 10000\n  end_ms: 12000\n  words:\n  - text: 'Hello '\n    start_ms: 10000\n  - text: world\n    start_ms: 11000\n".into(),
+            ..line_synced.clone()
+        };
+        let found = best(&[line_synced, word_synced], &wanted("Song", "Artist", 200)).expect("match");
+        assert!(found.has_words());
+        assert_eq!(found.source.as_deref(), Some("LRCLIB"));
+        assert_eq!(found.lines[0].words.len(), 2);
+
+        // A record claiming hasWordSync with a wordless lyricsfile must not beat a closer synced one.
+        let broken = Record {
+            track_name: "Song".into(),
+            artist_name: "Artist".into(),
+            duration: 204.,
+            has_word_sync: true,
+            lyricsfile: "version: '1.0'\nlines:\n- text: No words\n  start_ms: 1000\n".into(),
+            synced_lyrics: "[00:10.00]Fallback".into(),
+            ..Record::default()
+        };
+        let closer_synced = Record {
+            track_name: "Song".into(),
+            artist_name: "Artist".into(),
+            duration: 200.,
+            synced_lyrics: "[00:10.00]Closer".into(),
+            ..Record::default()
+        };
+        let found = best(&[broken, closer_synced], &wanted("Song", "Artist", 200)).expect("match");
+        assert_eq!(found.lines[0].text, "Closer");
     }
 
     #[test]

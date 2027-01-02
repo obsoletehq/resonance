@@ -2117,6 +2117,7 @@
   "lyrics_search": {
     "title": "Change lyrics",
     "placeholder": "Artist - Track title",
+    "word": "Word",
     "synced": "Synced",
     "nothing": "Nothing found",
     "load_file": "Load .lrc file",

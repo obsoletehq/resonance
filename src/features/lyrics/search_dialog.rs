@@ -12,13 +12,8 @@ use gpui::{
 use super::{recognition::Recognition, recognition_panel, store::LyricsState};
 use crate::{
     i18n::t,
-    lyrics::{
-        lrc,
-        lrclib::{self, Record},
-        matching::strip_noise,
-    },
+    lyrics::{self, SearchCandidate, lrc, matching::strip_noise},
     models::{Lyrics, Track},
-    runtime,
     state::{
         Modal, Modals,
         chosen_lyrics::{ChosenLyrics, Origin},
@@ -37,14 +32,15 @@ const SAME_LENGTH_MS: u64 = 4_000;
 const LARGEST_FILE: u64 = 1 << 20;
 
 enum Results {
-    Searching,
-    Found(Vec<Record>),
+    Searching(Vec<SearchCandidate>),
+    Found(Vec<SearchCandidate>),
     Failed,
 }
 
 /// Shows while `Modals.open` is `Modal::LyricsSearch`.
 pub struct LyricsSearchDialog {
     track: Option<Track>,
+    initial_query: String,
     query: Entity<TextInput>,
     results: Results,
     search: Option<Task<()>>,
@@ -81,8 +77,9 @@ impl LyricsSearchDialog {
         ];
         let mut dialog = Self {
             track: None,
+            initial_query: String::new(),
             query,
-            results: Results::Searching,
+            results: Results::Searching(Vec::new()),
             search: None,
             picking: None,
             _subscriptions: subscriptions,
@@ -107,7 +104,10 @@ impl LyricsSearchDialog {
                 artists if artists.is_empty() => title,
                 artists => format!("{artists} - {title}"),
             };
+            self.initial_query = query.clone();
             self.query.update(cx, |input, cx| input.set_text(query, cx));
+        } else {
+            self.initial_query.clear();
         }
         self.track = track;
         if self.track.is_some() {
@@ -124,19 +124,52 @@ impl LyricsSearchDialog {
             cx.notify();
             return;
         }
-        self.results = Results::Searching;
+        self.results = Results::Searching(Vec::new());
         cx.notify();
+        let track = self.track.clone();
+        let use_track_meta = query == self.initial_query.trim();
         self.search = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(pause).await;
-            let answer = runtime::io(async move { lrclib::search_by_hand(&query).await }).await;
-            this.update(cx, |this, cx| {
-                this.results = match answer {
-                    Ok(Ok(records)) => Results::Found(records),
-                    Ok(Err(error)) => {
-                        log::warn!("lyrics search: {error}");
-                        Results::Failed
+            let mut stream = lyrics::search_stream(track, query, use_track_meta);
+            let mut items: Vec<SearchCandidate> = Vec::new();
+            let mut any_ok = false;
+            let mut had_error = false;
+            while let Some(batch) = stream.recv().await {
+                match batch {
+                    Ok(new_items) => {
+                        any_ok = true;
+                        if !new_items.is_empty() {
+                            items.extend(new_items);
+                            items.sort_by_key(|item| {
+                                (
+                                    !item.lyrics.has_words(),
+                                    !item.lyrics.synced,
+                                    item.provider_rank,
+                                )
+                            });
+                            let snapshot = items.clone();
+                            if this
+                                .update(cx, |this, cx| {
+                                    this.results = Results::Searching(snapshot);
+                                    cx.notify();
+                                })
+                                .is_err()
+                            {
+                                return;
+                            }
+                        }
                     }
-                    Err(_) => Results::Failed,
+                    Err(error) => {
+                        log::debug!("lyrics search provider: {error}");
+                        had_error = true;
+                    }
+                }
+            }
+            this.update(cx, |this, cx| {
+                this.results = if items.is_empty() && !any_ok && had_error {
+                    Results::Failed
+                } else {
+                    Results::Found(items)
                 };
                 cx.notify();
             })
@@ -186,17 +219,32 @@ impl LyricsSearchDialog {
         }));
     }
 
-    fn row(&self, index: usize, record: &Record, cx: &mut Context<Self>) -> AnyElement {
+    fn row(&self, index: usize, item: &SearchCandidate, cx: &mut Context<Self>) -> AnyElement {
         let colors = cx.colors().clone();
-        let duration = record.duration_ms();
+        let duration = item.duration_ms;
         let wanted = self.track.as_ref().map_or(0, |track| track.duration_ms);
-        let same = wanted > 0 && duration.abs_diff(wanted) <= SAME_LENGTH_MS;
-        let line = [record.artist_name.as_str(), record.album_name.as_str()]
-            .into_iter()
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>()
-            .join(" · ");
-        let picked = record.clone();
+        let show_duration =
+            duration > 0 && (wanted == 0 || (duration / 1000).abs_diff(wanted / 1000) > 1);
+        let same = wanted > 0 && duration > 0 && duration.abs_diff(wanted) <= SAME_LENGTH_MS;
+        let badge = |label: SharedString| {
+            div()
+                .flex_none()
+                .px(px(6.))
+                .py(px(1.))
+                .rounded(px(5.))
+                .bg(colors.border_alpha_14)
+                .text_size(px(11.))
+                .text_color(colors.text_secondary)
+                .child(label)
+        };
+        let sync_badge = if item.lyrics.has_words() {
+            Some(t("lyrics_search.word"))
+        } else if item.lyrics.synced {
+            Some(t("lyrics_search.synced"))
+        } else {
+            None
+        };
+        let picked = item.lyrics.clone();
         div()
             .id(("lyrics-result", index))
             .flex()
@@ -209,9 +257,7 @@ impl LyricsSearchDialog {
             .cursor_pointer()
             .hover(|s| s.bg(colors.fill_hover))
             .on_click(cx.listener(move |this, _, _, cx| {
-                if let Some(lyrics) = picked.lyrics() {
-                    this.choose(Origin::Search, lyrics, cx);
-                }
+                this.choose(Origin::Search, picked.clone(), cx);
             }))
             .child(
                 div()
@@ -223,41 +269,32 @@ impl LyricsSearchDialog {
                             .text_size(theme::text::BODY)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(colors.text_primary)
-                            .child(SharedString::from(record.track_name.clone())),
+                            .child(SharedString::from(item.title.clone())),
                     )
                     .child(
                         div()
                             .truncate()
                             .text_size(theme::text::CAPTION)
                             .text_color(colors.text_tertiary)
-                            .child(SharedString::from(line)),
+                            .child(SharedString::from(item.subtitle.clone())),
                     ),
             )
-            .when(record.is_synced(), |this| {
+            .child(badge(SharedString::from(item.provider.clone())))
+            .when_some(sync_badge, |this, label| this.child(badge(label)))
+            .when(show_duration, |this| {
                 this.child(
                     div()
                         .flex_none()
-                        .px(px(6.))
-                        .py(px(1.))
-                        .rounded(px(5.))
-                        .bg(colors.border_alpha_14)
-                        .text_size(px(11.))
-                        .text_color(colors.text_secondary)
-                        .child(t("lyrics_search.synced")),
+                        .text_size(theme::text::CAPTION)
+                        .text_color(if same {
+                            colors.text_primary
+                        } else {
+                            colors.text_tertiary
+                        })
+                        .when(same, |this| this.font_weight(FontWeight::SEMIBOLD))
+                        .child(format::duration(duration)),
                 )
             })
-            .child(
-                div()
-                    .flex_none()
-                    .text_size(theme::text::CAPTION)
-                    .text_color(if same {
-                        colors.text_primary
-                    } else {
-                        colors.text_tertiary
-                    })
-                    .when(same, |this| this.font_weight(FontWeight::SEMIBOLD))
-                    .child(format::duration(duration)),
-            )
             .into_any_element()
     }
 
@@ -279,7 +316,7 @@ impl LyricsSearchDialog {
                 .into_any_element()
         };
         match &self.results {
-            Results::Searching => middle(
+            Results::Searching(records) if records.is_empty() => middle(
                 Spinner::new()
                     .size(px(20.))
                     .color(cx.colors().text_tertiary)
@@ -289,7 +326,8 @@ impl LyricsSearchDialog {
             Results::Found(records) if records.is_empty() => {
                 middle(note(t("lyrics_search.nothing"), cx))
             }
-            Results::Found(records) => {
+            Results::Searching(records) | Results::Found(records) => {
+                let loading_more = matches!(self.results, Results::Searching(_));
                 let rows: Vec<_> = records
                     .iter()
                     .enumerate()
@@ -303,6 +341,19 @@ impl LyricsSearchDialog {
                     .mx(px(-10.))
                     .overflow_y_scroll()
                     .children(rows)
+                    .when(loading_more, |this| {
+                        this.child(
+                            div()
+                                .flex()
+                                .justify_center()
+                                .py(px(8.))
+                                .child(
+                                    Spinner::new()
+                                        .size(px(14.))
+                                        .color(cx.colors().text_tertiary),
+                                ),
+                        )
+                    })
                     .into_any_element()
             }
         }
