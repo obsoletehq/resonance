@@ -328,7 +328,7 @@ impl FullscreenPlayer {
                 )
         };
         let mut notch = Notch::new(NotchAlign::Center).tone(NotchTone::Glass);
-        if phase != Phase::Loading && LyricsNotchControls::has_controls(cx) {
+        if LyricsNotchControls::has_controls(cx) {
             notch = notch.child(div().text_color(white(1.)).child(self.notch.clone()));
         }
         notch = match phase {
