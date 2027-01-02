@@ -1,16 +1,25 @@
-//! Finding the lyrics of a track: LRCLIB, NetEase and YouTube Music, asked together.
-//! Port of `lib/api.ts` (`getLyrics`) of the Tauri app and what stands behind it.
+//! Finding the lyrics of a track across providers in default priority order.
 //!
 //! Everything runs inside [`crate::runtime::io`].
 
 mod canonical;
+mod kugou;
 pub mod language;
+mod limusic;
 pub mod lrc;
 pub mod lrclib;
+mod lrcred;
+mod lyricsfile;
+mod lyricsplus;
 pub mod matching;
 mod netease;
+mod qq;
+pub mod ttml;
+mod unison;
 
 use std::{future::Future, time::Duration};
+
+use futures::stream::{FuturesOrdered, StreamExt as _};
 
 use crate::{
     innertube::{
@@ -22,10 +31,63 @@ use crate::{
 };
 use matching::{Speed, Wanted};
 
-/// NetEase is far away; without an answer by then the lines go without word timing.
-const NETEASE_TIMEOUT: Duration = Duration::from_millis(3_500);
-const YOUTUBE_TIMEOUT: Duration = Duration::from_secs(6);
-const LRCLIB_TIMEOUT: Duration = Duration::from_secs(15);
+/// Stagger between provider launches so top-priority hits avoid unnecessary requests below them.
+const STAGGER: Duration = Duration::from_millis(300);
+/// Per-provider time budget so one slow API never blocks lower-priority providers.
+const PROVIDER_BUDGET: Duration = Duration::from_secs(10);
+pub(super) const USER_AGENT: &str = concat!("Resonance/", env!("CARGO_PKG_VERSION"), " (lyrics)");
+pub(super) const MAX_BODY: usize = 4 << 20;
+pub(super) const HTTP_TIMEOUT: Duration = Duration::from_secs(8);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Provider {
+    Limusic,
+    Unison,
+    LyricsPlus,
+    LrcRed,
+    Lrclib,
+    YouTube,
+    NetEase,
+    Qq,
+    Kugou,
+}
+
+impl Provider {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Limusic => "Limusic",
+            Self::Unison => "Unison",
+            Self::LyricsPlus => "LyricsPlus",
+            Self::LrcRed => "Lrc.Red",
+            Self::Lrclib => "LRCLIB",
+            Self::YouTube => "YouTube Music",
+            Self::NetEase => "NetEase",
+            Self::Qq => "QQ Music",
+            Self::Kugou => "Kugou",
+        }
+    }
+
+    /// Top-tier providers that primarily serve word-by-word lyrics.
+    const fn is_word_tier(self) -> bool {
+        matches!(
+            self,
+            Self::Limusic | Self::Unison | Self::LyricsPlus | Self::LrcRed
+        )
+    }
+}
+
+/// Default provider priority order (matching Limusic's default list).
+pub const DEFAULT_PROVIDERS: [Provider; 9] = [
+    Provider::Limusic,
+    Provider::Unison,
+    Provider::LyricsPlus,
+    Provider::LrcRed,
+    Provider::Lrclib,
+    Provider::YouTube,
+    Provider::NetEase,
+    Provider::Qq,
+    Provider::Kugou,
+];
 
 type Found = Result<Option<Lyrics>>;
 
@@ -35,68 +97,307 @@ async fn within(limit: Duration, search: impl Future<Output = Found>) -> Found {
         .unwrap_or_else(|_| Err(Error::Network("the lyrics search took too long".into())))
 }
 
-fn is_synced(found: &Found) -> bool {
-    matches!(found, Ok(Some(lyrics)) if lyrics.synced)
+/// Incremental selector that reads provider answers in priority order and stops as soon as
+/// no remaining provider can improve on what was already found.
+#[derive(Default)]
+struct Picker {
+    synced: Option<Lyrics>,
+    plain: Option<Lyrics>,
+    failure: Option<Error>,
+}
+
+impl Picker {
+    /// Records one provider's answer in priority order. Returns `Some(lyrics)` when settled.
+    fn push(&mut self, provider: Provider, found: Found) -> Option<Lyrics> {
+        let lyrics = match found {
+            Ok(Some(lyrics)) => Some(lrc::unsync_flat(lyrics)),
+            Ok(None) => None,
+            Err(error) => {
+                log::info!("lyrics from {}: {error}", provider.name());
+                self.failure = Some(error);
+                None
+            }
+        };
+        if let Some(lyrics) = lyrics {
+            if lyrics.has_words() {
+                return Some(lyrics);
+            }
+            if lyrics.synced {
+                if self.synced.is_none() {
+                    self.synced = Some(lyrics);
+                }
+            } else if self.plain.is_none() {
+                self.plain = Some(lyrics);
+            }
+        }
+        // Once past the word-by-word tier, the first line-synced hit settles immediately.
+        if !provider.is_word_tier()
+            && let Some(synced) = self.synced.take()
+        {
+            return Some(synced);
+        }
+        None
+    }
+
+    fn finish(self) -> Result<Lyrics> {
+        match (self.synced.or(self.plain), self.failure) {
+            (Some(lyrics), _) => Ok(lyrics),
+            (None, Some(error)) => Err(error),
+            (None, None) => Err(Error::NotFound),
+        }
+    }
+}
+
+/// Stagger slots for `DEFAULT_PROVIDERS`: Limusic shares slot 0 with Unison so a Limusic miss
+/// adds no delay to Unison.
+fn start_slots() -> [(Provider, u32); DEFAULT_PROVIDERS.len()] {
+    let mut slot = 0u32;
+    DEFAULT_PROVIDERS.map(|provider| {
+        let at = slot;
+        if provider != Provider::Limusic {
+            slot += 1;
+        }
+        (provider, at)
+    })
+}
+
+async fn ask(provider: Provider, track: &Track, wanted: &Wanted) -> Found {
+    match provider {
+        Provider::Limusic => limusic::find(track).await,
+        Provider::Unison => unison::find(track).await,
+        Provider::LyricsPlus => {
+            let album = track.album.as_ref().map(|a| a.title.as_str());
+            lyricsplus::find(wanted, album).await
+        }
+        Provider::LrcRed => lrcred::find(wanted).await,
+        Provider::Lrclib => from_lrclib(track).await,
+        Provider::YouTube => from_youtube(track).await,
+        Provider::NetEase => netease::find(wanted).await,
+        Provider::Qq => qq::find(wanted).await,
+        Provider::Kugou => kugou::find(wanted).await,
+    }
+}
+
+/// One lyrics choice shown in the manual lyrics picker dialog.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SearchCandidate {
+    pub provider: String,
+    pub provider_rank: usize,
+    pub title: String,
+    pub subtitle: String,
+    pub duration_ms: u64,
+    pub lyrics: Lyrics,
+}
+
+/// Timeout for each provider in manual search so slow sources do not linger.
+const SEARCH_TIMEOUT: Duration = Duration::from_millis(3_500);
+/// Maximum allowed difference between a candidate's length and the playing track's length.
+const MAX_LENGTH_DIFF_MS: u64 = 10_000;
+
+/// Whether `candidate` matches the playing track's duration within ±10s.
+pub fn within_length(candidate: &SearchCandidate, playing_ms: u64) -> bool {
+    if playing_ms == 0 {
+        return true;
+    }
+    if candidate.duration_ms > 0 {
+        return candidate.duration_ms.abs_diff(playing_ms) <= MAX_LENGTH_DIFF_MS;
+    }
+    if candidate.lyrics.synced
+        && let Some(last_end) = candidate
+            .lyrics
+            .lines
+            .iter()
+            .map(|line| line.end_ms.max(line.start_ms))
+            .max()
+        && last_end > playing_ms + MAX_LENGTH_DIFF_MS
+    {
+        return false;
+    }
+    true
+}
+
+/// Picks the single best LRCLIB manual search candidate within ±10s:
+/// word-synced > line-synced > plain, then closest duration to `playing_ms`, then response order.
+pub(super) fn best_lrclib_candidate(
+    candidates: Vec<SearchCandidate>,
+    playing_ms: u64,
+) -> Option<SearchCandidate> {
+    candidates
+        .into_iter()
+        .enumerate()
+        .filter(|(_, c)| within_length(c, playing_ms))
+        .min_by_key(|(index, c)| {
+            let tier = if c.lyrics.has_words() {
+                0u8
+            } else if c.lyrics.synced {
+                1
+            } else {
+                2
+            };
+            let diff = if playing_ms > 0 {
+                c.duration_ms.abs_diff(playing_ms)
+            } else {
+                0
+            };
+            (tier, diff, *index)
+        })
+        .map(|(_, c)| c)
+}
+
+/// Keeps provider tasks alive while results stream in; dropping it aborts remaining requests.
+pub struct SearchStream {
+    rx: tokio::sync::mpsc::UnboundedReceiver<Result<Vec<SearchCandidate>>>,
+    _tasks: Vec<runtime::Io<()>>,
+}
+
+impl SearchStream {
+    pub async fn recv(&mut self) -> Option<Result<Vec<SearchCandidate>>> {
+        self.rx.recv().await
+    }
+}
+
+/// Streams lyrics candidates from all providers in parallel as each finishes, filtered to
+/// within ±10s of the playing track's duration.
+pub fn search_stream(
+    track: Option<Track>,
+    query: String,
+    use_track_meta: bool,
+) -> SearchStream {
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let query = query.trim().to_owned();
+    if query.is_empty() {
+        return SearchStream {
+            rx,
+            _tasks: Vec::new(),
+        };
+    }
+    let playing_ms = track.as_ref().map_or(0, |t| t.duration_ms);
+    let search_track = match track {
+        Some(track) if use_track_meta => track,
+        _ => {
+            let (artist, title) = match query.split_once(" - ") {
+                Some((a, t)) if !a.trim().is_empty() && !t.trim().is_empty() => {
+                    (a.trim().to_owned(), t.trim().to_owned())
+                }
+                _ => (String::new(), query.clone()),
+            };
+            Track {
+                id: "local:search".into(),
+                title,
+                artists: if artist.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![crate::models::TrackArtist {
+                        id: None,
+                        name: artist,
+                    }]
+                },
+                duration_ms: playing_ms,
+                ..Track::default()
+            }
+        }
+    };
+    let wanted = Wanted::of(&search_track);
+    let default_title = search_track.title.clone();
+    let default_subtitle = search_track.artists_line();
+
+    let mut tasks = Vec::with_capacity(DEFAULT_PROVIDERS.len());
+    for (rank, provider) in DEFAULT_PROVIDERS.into_iter().enumerate() {
+        let tx = tx.clone();
+        let track = search_track.clone();
+        let wanted = wanted.clone();
+        let query = query.clone();
+        let title = default_title.clone();
+        let subtitle = default_subtitle.clone();
+        tasks.push(runtime::io(async move {
+            let result = if provider == Provider::Lrclib {
+                let res = tokio::time::timeout(SEARCH_TIMEOUT, lrclib::search_by_hand(&query))
+                    .await
+                    .unwrap_or_else(|_| Err(Error::Network("timed out".into())));
+                res.map(|records| {
+                    let candidates = records
+                        .into_iter()
+                        .filter_map(|record| {
+                            let lyrics = lrc::unsync_flat(record.lyrics()?);
+                            let sub = [record.artist_name.as_str(), record.album_name.as_str()]
+                                .into_iter()
+                                .filter(|part| !part.is_empty())
+                                .collect::<Vec<_>>()
+                                .join(" · ");
+                            let duration_ms = record.duration_ms();
+                            Some(SearchCandidate {
+                                provider: Provider::Lrclib.name().to_owned(),
+                                provider_rank: rank,
+                                title: record.track_name,
+                                subtitle: sub,
+                                duration_ms,
+                                lyrics,
+                            })
+                        })
+                        .collect();
+                    best_lrclib_candidate(candidates, playing_ms)
+                        .into_iter()
+                        .collect::<Vec<_>>()
+                })
+            } else {
+                let found = within(SEARCH_TIMEOUT, ask(provider, &track, &wanted)).await;
+                found.map(|maybe| {
+                    maybe
+                        .map(lrc::unsync_flat)
+                        .map(|lyrics| SearchCandidate {
+                            provider: provider.name().to_owned(),
+                            provider_rank: rank,
+                            title,
+                            subtitle,
+                            duration_ms: 0,
+                            lyrics,
+                        })
+                        .filter(|candidate| within_length(candidate, playing_ms))
+                        .into_iter()
+                        .collect::<Vec<_>>()
+                })
+            };
+            let _ = tx.send(result);
+        }));
+    }
+    SearchStream { rx, _tasks: tasks }
 }
 
 /// The best lyrics of `track`, or `NotFound` when every source answered that it has none.
-///
-/// Word timing wins, then LRCLIB, YouTube Music and NetEase lines, then plain text.
 pub async fn find(track: &Track) -> Result<Lyrics> {
     if track.title.trim().is_empty() {
         return Err(Error::NotFound);
     }
-    let (first, second) = (track.clone(), track.clone());
-    // dropping these stops them
-    let lrclib = runtime::io(async move { within(LRCLIB_TIMEOUT, from_lrclib(&first)).await });
-    let youtube = runtime::io(async move { within(YOUTUBE_TIMEOUT, from_youtube(&second)).await });
-
-    let netease = within(NETEASE_TIMEOUT, netease::find(&Wanted::of(track))).await;
-    if matches!(&netease, Ok(Some(lyrics)) if lyrics.has_words()) {
-        return choose(netease, Ok(None), Ok(None));
-    }
-    let lrclib = lrclib.await.map_err(Error::from).and_then(|found| found);
-    if is_synced(&lrclib) {
-        return choose(netease, lrclib, Ok(None));
-    }
-    let youtube = youtube.await.map_err(Error::from).and_then(|found| found);
-    choose(netease, lrclib, youtube)
-}
-
-fn choose(netease: Found, lrclib: Found, youtube: Found) -> Result<Lyrics> {
-    let mut failure = None;
-    let mut open = |found: Found, name: &str| {
-        found.unwrap_or_else(|error| {
-            log::info!("lyrics from {name}: {error}");
-            failure = Some(error);
-            None
+    let wanted = Wanted::of(track);
+    let mut answers: FuturesOrdered<_> = start_slots()
+        .into_iter()
+        .map(|(provider, slot)| {
+            let track = track.clone();
+            let wanted = wanted.clone();
+            runtime::io(async move {
+                if slot > 0 {
+                    tokio::time::sleep(STAGGER * slot).await;
+                }
+                let found = within(PROVIDER_BUDGET, ask(provider, &track, &wanted)).await;
+                (provider, found)
+            })
         })
-    };
-    let netease = open(netease, "NetEase");
-    let youtube = open(youtube, "YouTube Music");
-    let lrclib = open(lrclib, "LRCLIB");
-    // among plain texts YouTube's is the licensed one
-    let both_plain = lrclib.as_ref().is_some_and(|l| !l.synced)
-        && youtube.as_ref().is_some_and(|l| !l.synced);
-    let ordered = if both_plain {
-        [youtube, lrclib, netease]
-    } else {
-        [lrclib, youtube, netease]
-    };
-    // the first of the best kind is taken
-    let found: Vec<Lyrics> = ordered.into_iter().flatten().collect();
-    let best = found.into_iter().reduce(|best, next| {
-        if next.quality() > best.quality() {
-            next
-        } else {
-            best
+        .collect();
+
+    let mut picker = Picker::default();
+    while let Some(joined) = answers.next().await {
+        let (provider, found) = match joined {
+            Ok(pair) => pair,
+            Err(error) => {
+                picker.failure = Some(Error::from(error));
+                continue;
+            }
+        };
+        if let Some(settled) = picker.push(provider, found) {
+            return Ok(settled);
         }
-    });
-    match (best, failure) {
-        (Some(lyrics), _) => Ok(lyrics),
-        (None, Some(error)) => Err(error),
-        (None, None) => Err(Error::NotFound),
     }
+    picker.finish()
 }
 
 async fn from_lrclib(track: &Track) -> Found {

@@ -44,12 +44,24 @@ fn milliseconds(stamp: &regex::Captures<'_>) -> u64 {
 }
 
 /// The words between the stamps of an enhanced line; each lasts until the next stamp.
-fn parse_words(body: &str) -> Vec<LyricWord> {
+/// Leading text before the first `<mm:ss.xx>` tag starts at `line_start_ms`.
+fn parse_words(body: &str, line_start_ms: u64) -> Vec<LyricWord> {
     let stamps: Vec<_> = WORD_STAMP
         .captures_iter(body)
         .filter_map(|stamp| Some((milliseconds(&stamp), stamp.get(0)?.range())))
         .collect();
+    if stamps.is_empty() {
+        return Vec::new();
+    }
     let mut words = Vec::new();
+    let leading = body[..stamps[0].1.start].trim_start();
+    if !leading.is_empty() {
+        words.push(LyricWord {
+            start_ms: line_start_ms,
+            end_ms: stamps[0].0.max(line_start_ms + SHORTEST_WORD_MS),
+            text: leading.to_owned(),
+        });
+    }
     for (index, (start_ms, range)) in stamps.iter().enumerate() {
         let next = stamps.get(index + 1);
         let text = &body[range.end..next.map_or(body.len(), |(_, range)| range.start)];
@@ -107,7 +119,7 @@ pub fn parse(source: &str) -> Vec<LyricLine> {
             continue;
         }
         let body = TAG.replace_all(row, "");
-        let words = parse_words(&body);
+        let words = parse_words(&body, stamps[0]);
         let text = WORD_STAMP.replace_all(&body, "").trim().to_owned();
         for (index, start_ms) in stamps.into_iter().enumerate() {
             lines.push(LyricLine {
@@ -169,6 +181,69 @@ pub fn read(source: &str) -> Option<Lyrics> {
             synced,
             source: None,
         })
+}
+
+/// Downgrades "synced" lyrics whose lines and words all share one timestamp (e.g. all `0ms`)
+/// to plain text so they never beat real synced providers.
+pub fn unsync_flat(mut lyrics: Lyrics) -> Lyrics {
+    if !lyrics.synced || lyrics.lines.is_empty() {
+        return lyrics;
+    }
+    let mut cues = lyrics.lines.iter().flat_map(|line| {
+        std::iter::once(line.start_ms).chain(line.words.iter().map(|word| word.start_ms))
+    });
+    let first = cues.next();
+    if cues.all(|cue| Some(cue) == first) {
+        lyrics.synced = false;
+        for line in &mut lyrics.lines {
+            line.start_ms = 0;
+            line.end_ms = 0;
+            line.words.clear();
+        }
+    }
+    lyrics
+}
+
+/// Decodes standard base64 (ignoring ASCII whitespace) into UTF-8 text.
+pub(super) fn decode_base64(input: &str) -> Option<String> {
+    let mut out = Vec::with_capacity(input.len() * 3 / 4);
+    let mut buf = [0u8; 4];
+    let mut len = 0usize;
+    let mut pad = 0usize;
+    for byte in input.bytes() {
+        if byte.is_ascii_whitespace() {
+            continue;
+        }
+        let val = match byte {
+            b'A'..=b'Z' => byte - b'A',
+            b'a'..=b'z' => byte - b'a' + 26,
+            b'0'..=b'9' => byte - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' => {
+                pad += 1;
+                0
+            }
+            _ => return None,
+        };
+        buf[len] = val;
+        len += 1;
+        if len == 4 {
+            out.push((buf[0] << 2) | (buf[1] >> 4));
+            if pad < 2 {
+                out.push((buf[1] << 4) | (buf[2] >> 2));
+            }
+            if pad < 1 {
+                out.push((buf[2] << 6) | buf[3]);
+            }
+            len = 0;
+            pad = 0;
+        }
+    }
+    if len != 0 {
+        return None;
+    }
+    String::from_utf8(out).ok()
 }
 
 /// The text of a file somebody picked: UTF-8, UTF-16 with its mark, or Windows Cyrillic.
@@ -296,5 +371,35 @@ mod tests {
         assert_eq!(decode(&[0xFF, 0xFE, 0x3F, 0x04]), "п");
         assert_eq!(decode(&[0xCF, 0xF0, 0xE8, 0xE2, 0xE5, 0xF2]), "Привет");
         assert_eq!(decode("Привет".as_bytes()), "Привет");
+    }
+
+    #[test]
+    fn enhanced_lrc_keeps_leading_word_before_first_word_stamp() {
+        let lines = parse("[00:01.00]Hello <00:01.50>world <00:02.00>");
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].text, "Hello world");
+        let words: Vec<_> = lines[0]
+            .words
+            .iter()
+            .map(|w| (w.start_ms, w.end_ms, w.text.as_str()))
+            .collect();
+        assert_eq!(words, [(1000, 1500, "Hello "), (1500, 2000, "world ")]);
+    }
+
+    #[test]
+    fn unsync_flat_downgrades_single_cue_lyrics_to_plain() {
+        let lyrics = read("[00:00.00]First\n[00:00.00]Second").unwrap();
+        assert!(lyrics.synced);
+        let fixed = unsync_flat(lyrics);
+        assert!(!fixed.synced);
+        assert!(fixed.lines.iter().all(|l| l.start_ms == 0 && l.end_ms == 0));
+    }
+
+    #[test]
+    fn base64_decoder_handles_standard_and_padded_inputs() {
+        assert_eq!(decode_base64("SGVsbG8gd29ybGQ=").as_deref(), Some("Hello world"));
+        assert_eq!(decode_base64("W006MDEuMDBdSGl=\n").as_deref(), Some("[M:01.00]Hi"));
+        assert_eq!(decode_base64("not!base64"), None);
+        assert_eq!(decode_base64("WzAwOjAxLjAwXUhp").as_deref(), Some("[00:01.00]Hi"));
     }
 }

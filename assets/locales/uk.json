@@ -2197,6 +2197,7 @@
   "lyrics_search": {
     "title": "Інший текст",
     "placeholder": "Виконавець - Назва",
+    "word": "Слова",
     "synced": "Синхр.",
     "nothing": "Нічого не знайдено",
     "load_file": "Свій файл .lrc",

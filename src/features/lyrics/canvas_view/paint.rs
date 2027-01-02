@@ -15,6 +15,7 @@ use super::super::{
     scroll::{Motion, Run, Span, wrap},
 };
 use crate::{
+    lyrics::language::is_rtl,
     theme::{self, white},
     util::blur::Lru,
 };
@@ -72,12 +73,6 @@ fn measure(text: &str, window: &mut Window) -> f32 {
             .text_system()
             .shape_line(text.to_owned().into(), px(SIZE), &[run], None)
             .width(),
-    )
-}
-
-fn is_rtl(text: &str) -> bool {
-    text.chars().find(|c| c.is_alphabetic()).is_some_and(
-        |c| matches!(u32::from(c), 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF),
     )
 }
 

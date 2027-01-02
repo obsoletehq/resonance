@@ -14,9 +14,16 @@ pub fn guess(text: &str) -> &'static str {
     if ukrainian { "uk" } else { "ru" }
 }
 
+/// Whether the first alphabetic character in `text` belongs to a right-to-left script.
+pub fn is_rtl(text: &str) -> bool {
+    text.chars().find(|c| c.is_alphabetic()).is_some_and(
+        |c| matches!(u32::from(c), 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF),
+    )
+}
+
 #[cfg(test)]
 mod tests {
-    use super::guess;
+    use super::{guess, is_rtl};
 
     #[test]
     fn the_script_tells_cyrillic_languages() {
@@ -24,5 +31,13 @@ mod tests {
         assert_eq!(guess("Обійми Океан Ельзи"), "uk");
         assert_eq!(guess("One More Time Daft Punk"), "auto");
         assert_eq!(guess("123"), "auto");
+    }
+
+    #[test]
+    fn detects_rtl_scripts() {
+        assert!(is_rtl("مرحبا"));
+        assert!(is_rtl("שלום"));
+        assert!(!is_rtl("hello"));
+        assert!(!is_rtl("123"));
     }
 }

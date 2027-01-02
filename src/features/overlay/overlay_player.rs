@@ -78,6 +78,7 @@ pub struct OverlayPlayer {
     slide: usize,
     swap: usize,
     line: (SharedString, i64, i64),
+    line_words: Vec<crate::models::LyricWord>,
     previous_line: SharedString,
     line_key: Option<(String, Option<usize>)>,
     dance_since: Instant,
@@ -136,6 +137,7 @@ impl OverlayPlayer {
             slide: 0,
             swap: 0,
             line: Default::default(),
+            line_words: Vec::new(),
             previous_line: SharedString::default(),
             line_key: None,
             dance_since: Instant::now(),
@@ -371,6 +373,18 @@ impl OverlayPlayer {
                 .map_or(start + LAST_LINE_MS, |next| next.start_ms as i64 + offset);
             let text = line.map_or("", overlay_lyrics::text);
             self.line = (SharedString::from(text.to_owned()), start, end);
+            self.line_words = line
+                .map(|line| {
+                    line.words
+                        .iter()
+                        .map(|word| crate::models::LyricWord {
+                            start_ms: (word.start_ms as i64 + offset).max(0) as u64,
+                            end_ms: (word.end_ms as i64 + offset).max(0) as u64,
+                            text: word.text.clone(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
         }
         let dancing = model.playing && self.scrub.is_none();
         if dancing != self.dancing {
@@ -382,6 +396,7 @@ impl OverlayPlayer {
             slide: self.slide,
             swap: self.swap,
             line: self.line.0.clone(),
+            words: self.line_words.clone(),
             previous: self.previous_line.clone(),
             start_ms: self.line.1,
             end_ms: self.line.2,
