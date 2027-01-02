@@ -1,8 +1,9 @@
 //! Port of `library/local/store/localLibraryStore.ts`.
 
-use std::{collections::HashSet, path::PathBuf};
+use std::{collections::HashSet, path::PathBuf, sync::Arc};
 
-use gpui::{App, AppContext as _, Context, EventEmitter, PathPromptOptions};
+use gpui::{App, AppContext as _, Context, EventEmitter, PathPromptOptions, Subscription};
+use parking_lot::Mutex;
 
 use super::local::{self, LocalImportResult, LocalRecord};
 use crate::{models::Track, storage};
@@ -17,11 +18,27 @@ pub struct LocalTracks {
     tracks: Vec<Track>,
     missing: HashSet<String>,
     importing: usize,
+    pending_write: Arc<Mutex<Option<Vec<LocalRecord>>>>,
+    write_lock: Arc<Mutex<()>>,
+    _quit: Option<Subscription>,
 }
 
 global_store!(LocalTracks);
 
 impl EventEmitter<LocalImported> for LocalTracks {}
+
+fn flush_pending(
+    root: &PathBuf,
+    pending_write: &Mutex<Option<Vec<LocalRecord>>>,
+    write_lock: &Mutex<()>,
+) {
+    let _guard = write_lock.lock();
+    while let Some(records) = pending_write.lock().take() {
+        if let Err(error) = local::write_index(root, &records) {
+            log::error!("local library: {error}");
+        }
+    }
+}
 
 pub(super) fn init(cx: &mut App) {
     let root = storage::data_dir().join("local-tracks");
@@ -31,9 +48,22 @@ pub(super) fn init(cx: &mut App) {
         tracks: Vec::new(),
         missing: HashSet::new(),
         importing: 0,
+        pending_write: Arc::new(Mutex::new(None)),
+        write_lock: Arc::new(Mutex::new(())),
+        _quit: None,
     };
     store.rebuild();
-    super::install(store, cx).update(cx, |store, cx| store.refresh_missing(cx));
+    super::install(store, cx).update(cx, |store, cx| {
+        store._quit = Some(cx.on_app_quit(|this, _| {
+            let root = this.root.clone();
+            let pending = this.pending_write.clone();
+            let lock = this.write_lock.clone();
+            async move {
+                flush_pending(&root, &pending, &lock);
+            }
+        }));
+        store.refresh_missing(cx);
+    });
 }
 
 impl LocalTracks {
@@ -115,9 +145,9 @@ impl LocalTracks {
                 this.importing -= 1;
                 // two imports may have overlapped
                 let before = result.added.len();
-                result
-                    .added
-                    .retain(|new| !this.records.iter().any(|r| r.id == new.id));
+                let existing: HashSet<&str> =
+                    this.records.iter().map(|r| r.id.as_str()).collect();
+                result.added.retain(|new| !existing.contains(new.id.as_str()));
                 result.duplicates += before - result.added.len();
                 if !result.added.is_empty() {
                     this.records.extend(result.added.iter().cloned());
@@ -150,11 +180,12 @@ impl LocalTracks {
 
     /// Forgets the tracks; their files stay.
     pub fn remove(&mut self, track_ids: &[String], cx: &mut Context<Self>) {
+        let wanted: HashSet<&str> = track_ids.iter().map(String::as_str).collect();
         let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.records)
             .into_iter()
-            .partition(|record| track_ids.contains(&record.id));
+            .partition(|record| wanted.contains(record.id.as_str()));
         self.records = kept;
-        self.missing.retain(|id| !track_ids.contains(id));
+        self.missing.retain(|id| !wanted.contains(id.as_str()));
         cx.background_spawn(async move { local::delete_covers(&gone) })
             .detach();
         self.changed(cx);
@@ -169,8 +200,19 @@ impl LocalTracks {
 
     fn changed(&mut self, cx: &mut Context<Self>) {
         self.rebuild();
-        if let Err(error) = local::write_index(&self.root, &self.records) {
-            log::error!("local library: {error}");
+        let should_spawn = self
+            .pending_write
+            .lock()
+            .replace(self.records.clone())
+            .is_none();
+        if should_spawn {
+            let root = self.root.clone();
+            let pending = self.pending_write.clone();
+            let lock = self.write_lock.clone();
+            cx.background_spawn(async move {
+                flush_pending(&root, &pending, &lock);
+            })
+            .detach();
         }
         cx.notify();
     }

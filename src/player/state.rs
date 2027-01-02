@@ -141,6 +141,19 @@ impl PlayerState {
         self.queue.get(self.current_index?)
     }
 
+    pub fn is_playing_context(&self, context: &str) -> bool {
+        self.context.as_deref() == Some(context)
+            && matches!(self.status, PlayerStatus::Playing | PlayerStatus::Loading)
+    }
+
+    pub fn is_context_active(&self, context: &str) -> bool {
+        self.context.as_deref() == Some(context)
+            && matches!(
+                self.status,
+                PlayerStatus::Playing | PlayerStatus::Loading | PlayerStatus::Paused
+            )
+    }
+
     pub fn has_saved_speed_pitch(&self) -> bool {
         self.current_override()
             .is_some_and(|o| o.speed_pitch.is_some())
@@ -152,5 +165,39 @@ impl PlayerState {
 
     fn current_override(&self) -> Option<&super::overrides::TrackAudioOverride> {
         self.track_overrides.get(&self.current_track()?.id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn context_matching_reflects_playback_status() {
+        let mut state = PlayerState::default();
+        assert!(!state.is_playing_context("playlist:1"));
+        assert!(!state.is_context_active("playlist:1"));
+
+        state.context = Some("playlist:1".into());
+        state.status = PlayerStatus::Loading;
+        assert!(state.is_playing_context("playlist:1"));
+        assert!(state.is_context_active("playlist:1"));
+        assert!(!state.is_playing_context("playlist:2"));
+
+        state.status = PlayerStatus::Playing;
+        assert!(state.is_playing_context("playlist:1"));
+        assert!(state.is_context_active("playlist:1"));
+
+        state.status = PlayerStatus::Paused;
+        assert!(!state.is_playing_context("playlist:1"));
+        assert!(state.is_context_active("playlist:1"));
+
+        state.status = PlayerStatus::Idle;
+        assert!(!state.is_playing_context("playlist:1"));
+        assert!(!state.is_context_active("playlist:1"));
+
+        state.status = PlayerStatus::Error;
+        assert!(!state.is_playing_context("playlist:1"));
+        assert!(!state.is_context_active("playlist:1"));
     }
 }

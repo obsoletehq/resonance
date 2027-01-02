@@ -59,7 +59,7 @@ pub struct PlaylistTile {
 impl PlaylistTile {
     pub fn of(playlist: &UserPlaylist) -> Self {
         let cover_url = match &playlist.cover_path {
-            Some(path) => format!("file://{}", path.display()),
+            Some(path) => crate::util::cover::file_url(path),
             None => playlist
                 .cover_urls()
                 .first()

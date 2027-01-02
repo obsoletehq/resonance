@@ -19,7 +19,7 @@ use crate::{
     features::{library::page::file_url, lyrics::Recognition},
     i18n::t,
     models::Track,
-    player::Player,
+    player::{Player, PlayerStatus},
     state::{AccountLikes, Library, MusicService, Modals, Profile, SavedTracks, Services, SoundCloudAuth, YoutubeAuth, YoutubeLibrary, liked_songs},
     theme::{ActiveTheme as _, font},
     ui::{OverlayScrollbar, TextInput, TextInputEvent},
@@ -58,6 +58,7 @@ pub struct PlaylistPage {
     picker: Option<Task<()>>,
     drag: Option<Drag>,
     current: Option<String>,
+    playback: (Option<SharedString>, PlayerStatus),
     /// The playing track is brought into view once.
     reveal_current: bool,
     scroll: ScrollHandle,
@@ -85,12 +86,13 @@ impl PlaylistPage {
             cx.observe(&Profile::global(cx), |_, _, cx| cx.notify()),
             cx.observe(&recognition, |_, _, cx| cx.notify()),
             cx.observe(&player, |this: &mut Self, player, cx| {
-                let current = player
-                    .read(cx)
-                    .current_track()
-                    .map(|track| track.id.clone());
-                if current != this.current {
+                let player = player.read(cx);
+                let current = player.current_track().map(|track| track.id.clone());
+                let state = player.state();
+                let playback = (state.context.clone(), state.status);
+                if current != this.current || playback != this.playback {
                     this.current = current;
+                    this.playback = playback;
                     cx.notify();
                 }
             }),
@@ -129,10 +131,12 @@ impl PlaylistPage {
                 });
             }),
         ];
-        let current = player
-            .read(cx)
-            .current_track()
-            .map(|track| track.id.clone());
+        let (current, playback) = {
+            let player = player.read(cx);
+            let current = player.current_track().map(|track| track.id.clone());
+            let state = player.state();
+            (current, (state.context.clone(), state.status))
+        };
         let mut this = Self {
             id,
             view: None,
@@ -148,6 +152,7 @@ impl PlaylistPage {
             picker: None,
             drag: None,
             current,
+            playback,
             reveal_current: true,
             scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
@@ -300,6 +305,16 @@ impl PlaylistPage {
         };
         Player::global(cx).update(cx, |player, cx| player.clear_queue(cx));
         self.play_track(first, self.queue_context(), cx);
+    }
+
+    fn toggle_play(&mut self, cx: &mut Context<Self>) {
+        let context = self.queue_context();
+        let active = Player::global(cx).read(cx).state().is_context_active(&context);
+        if active {
+            Player::global(cx).update(cx, |player, cx| player.toggle_play_pause(cx));
+        } else {
+            self.play_all(cx);
+        }
     }
 
     fn shuffle_play(&mut self, cx: &mut Context<Self>) {

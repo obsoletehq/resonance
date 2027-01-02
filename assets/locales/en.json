@@ -70,6 +70,7 @@
     "account": "Account",
     "coming_soon": "Coming soon",
     "play_all": "Play all",
+    "pause": "Pause",
     "add_to_queue": "Add to queue",
     "remove_from_queue": "Remove from queue",
     "remove_from_cache": "Remove from cache",
@@ -755,7 +756,8 @@
       "overlay": "Overlay",
       "discord": "Discord RPC",
       "youtube": "YouTube",
-      "privacy": "Privacy"
+      "privacy": "Privacy",
+      "listenbrainz": "ListenBrainz"
     },
     "playback": {
       "description": "Queue behavior, click actions and audio output."
@@ -1453,6 +1455,39 @@
         "title": "Only pinned playlists",
         "description": "Show only the playlists you pinned. Liked songs always stay."
       }
+    },
+    "listenbrainz": {
+      "description": "Scrobble your listening history and broadcast Now Playing to your ListenBrainz profile.",
+      "connect": "Connect",
+      "connecting": "Connecting...",
+      "disconnect": "Disconnect",
+      "connected": "Connected",
+      "listen_count": "{count} listens",
+      "signed_out_title": "Not connected",
+      "signed_out_description": "Copy your user token from ListenBrainz settings and paste it below.",
+      "open_in_browser": "Open in browser",
+      "token_placeholder": "Paste your ListenBrainz user token",
+      "queue_pending": "{count} listens waiting to sync",
+      "sync_now": "Sync now",
+      "syncing": "Syncing...",
+      "section_scrobbling": "Scrobbling",
+      "enable": {
+        "title": "Enable ListenBrainz",
+        "description": "Turn ListenBrainz integration on or off without disconnecting your account."
+      },
+      "scrobble": {
+        "title": "Submit listens",
+        "description": "Scrobble tracks after listening to at least half of a song or 4 minutes (tracks over 30 seconds)."
+      },
+      "now_playing": {
+        "title": "Update Now Playing",
+        "description": "Show the song you are currently playing on your ListenBrainz profile."
+      },
+      "error_empty_token": "Please paste your ListenBrainz user token.",
+      "error_invalid_token": "Invalid user token. Copy it from your ListenBrainz settings page.",
+      "error_connect": "Could not reach ListenBrainz. Check your connection and try again.",
+      "toast_connected": "Connected to ListenBrainz as {user}",
+      "toast_token_expired": "ListenBrainz token is no longer valid. Please reconnect in Settings."
     }
   },
   "toast": {

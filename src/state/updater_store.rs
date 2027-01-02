@@ -3,7 +3,7 @@
 use std::{path::PathBuf, time::Duration};
 
 use futures::{StreamExt as _, channel::mpsc};
-use gpui::{App, Context, EventEmitter, Task};
+use gpui::{App, AppContext as _, Context, EventEmitter, Task};
 
 use super::Notify;
 use crate::{
@@ -258,6 +258,7 @@ impl Updater {
         self.work = Some(cx.spawn(async move |this, cx| {
             let Ok(answer) = install.await else { return };
             let _ = this.update(cx, |this, cx| {
+                this.work = None;
                 this.finish_install(answer, downloaded, executable, cx);
             });
         }));

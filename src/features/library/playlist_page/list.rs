@@ -271,14 +271,7 @@ impl PlaylistPage {
         if !self.query.is_empty() {
             card = card.highlight(self.query.clone());
         }
-        let context = if self.is_likes() {
-            self.view
-                .as_ref()
-                .map(|view| view.title.clone())
-                .unwrap_or_default()
-        } else {
-            self.queue_context()
-        };
+        let context = self.queue_context();
         let page = cx.entity().downgrade();
         let played = track.clone();
         card = card.on_play(move |_, cx: &mut App| {

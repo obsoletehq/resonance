@@ -80,7 +80,6 @@ pub struct ActiveWrite {
     temp_path: PathBuf,
     content_length: u64,
     file: Mutex<Option<File>>,
-    written: Mutex<u64>,
     cancelled: AtomicBool,
 }
 
@@ -110,11 +109,6 @@ impl ActiveWrite {
         if !written {
             *slot = None;
             return false;
-        }
-        let end = offset + data.len() as u64;
-        let mut written = self.written.lock();
-        if end > *written {
-            *written = end;
         }
         true
     }
@@ -299,7 +293,6 @@ impl AudioCache {
             temp_path,
             content_length,
             file: Mutex::new(None),
-            written: Mutex::new(0),
             cancelled: AtomicBool::new(false),
         });
         self.active.insert(entry.track.id.clone(), entry.clone());
@@ -321,6 +314,14 @@ impl AudioCache {
     }
 
     pub fn finalize_write(&mut self, entry: &Arc<ActiveWrite>, ok: bool) -> bool {
+        let is_current = self
+            .active
+            .get(&entry.track.id)
+            .is_some_and(|current| Arc::ptr_eq(current, entry));
+        if !is_current {
+            entry.close();
+            return false;
+        }
         self.active.remove(&entry.track.id);
         entry.close();
         if !ok || entry.cancelled.load(Ordering::Relaxed) {
@@ -374,10 +375,16 @@ impl AudioCache {
     }
 
     pub fn discard_write(&mut self, entry: &Arc<ActiveWrite>) {
-        self.active.remove(&entry.track.id);
         entry.cancelled.store(true, Ordering::Relaxed);
         entry.close();
-        let _ = fs::remove_file(&entry.temp_path);
+        let is_current = self
+            .active
+            .get(&entry.track.id)
+            .is_some_and(|current| Arc::ptr_eq(current, entry));
+        if is_current {
+            self.active.remove(&entry.track.id);
+            let _ = fs::remove_file(&entry.temp_path);
+        }
     }
 
     pub fn total_bytes(&self) -> u64 {
@@ -701,6 +708,32 @@ mod tests {
         writer.write(0, b"OggS");
         writer.finish(true);
         assert!(cache.lock().entries.is_empty());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn stale_progressive_writer_drop_keeps_newer_active_write() {
+        let root = super::super::test_data_dir().join("progressive-stale-drop-test");
+        let _ = fs::remove_dir_all(&root);
+        let cache = Arc::new(Mutex::new(AudioCache::open(root.clone())));
+        let track = Track {
+            id: "video666666".into(),
+            ..Default::default()
+        };
+        let old_entry = cache.lock().begin_write(track.clone(), 100).unwrap();
+        cache.lock().discard_write(&old_entry);
+        let new_entry = cache.lock().begin_write(track.clone(), 100).unwrap();
+        assert!(new_entry.write(0, b"OggS"));
+        let part = root.join(format!("{}.part", file_key(&track.id)));
+        assert!(part.exists());
+        // Dropping/discarding the stale entry must not remove the new write or its temp file.
+        cache.lock().discard_write(&old_entry);
+        assert!(part.exists());
+        assert!(Arc::ptr_eq(
+            cache.lock().active.get(&track.id).unwrap(),
+            &new_entry
+        ));
+        cache.lock().discard_write(&new_entry);
         let _ = fs::remove_dir_all(root);
     }
 }

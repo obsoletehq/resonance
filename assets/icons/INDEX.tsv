@@ -51,6 +51,7 @@
 @mingcute/react LinuxLine	mingcute/linux-line.svg
 @mingcute/react ListCheckFill	mingcute/list-check-fill.svg
 @mingcute/react ListCheckLine	mingcute/list-check-line.svg
+@custom ListenbrainzFill	mingcute/listenbrainz-fill.svg
 @mingcute/react LockLine	mingcute/lock-line.svg
 @mingcute/react MailLine	mingcute/mail-line.svg
 @mingcute/react MailSendLine	mingcute/mail-send-line.svg

@@ -362,7 +362,8 @@ impl Player {
         }
         let preloaded = self
             .preloaded
-            .take_if(|p| p.meta.track_id == track.id && !bypass_cache && !p.expired());
+            .take_if(|p| p.meta.track_id == track.id)
+            .filter(|p| !bypass_cache && !p.expired());
         if let Some(prepared) = preloaded.or_else(|| Prepared::from_disk(&track, bypass_cache)) {
             self.attach(prepared);
         } else if track.is_local() {

@@ -11,9 +11,12 @@ use std::{
     time::Duration,
 };
 
-use reqwest::{Client, Response};
+use reqwest::{Client, Response, Url, redirect};
 use semver::Version;
 use serde::Deserialize;
+use tokio::io::AsyncWriteExt as _;
+
+use crate::util::sha256::Sha256;
 
 /// The release this build came from: the workflow stamps a release with its version, so an
 /// installed copy compares itself with the one after it. A build from the source tree has only
@@ -29,6 +32,21 @@ const ANSWER_TIMEOUT: Duration = Duration::from_secs(20);
 /// The longest silence in the middle of a download.
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_SIZE: u64 = 512 * 1024 * 1024;
+const MAX_CHECKSUMS_SIZE: usize = 1024 * 1024;
+const CHECKSUMS_ASSET: &str = "SHA256SUMS";
+
+fn allowed_host(url: &Url) -> bool {
+    url.scheme() == "https"
+        && matches!(
+            url.host_str(),
+            Some(
+                "api.github.com"
+                    | "github.com"
+                    | "objects.githubusercontent.com"
+                    | "release-assets.githubusercontent.com"
+            )
+        )
+}
 
 static HTTP: LazyLock<Client> = LazyLock::new(|| {
     Client::builder()
@@ -36,8 +54,17 @@ static HTTP: LazyLock<Client> = LazyLock::new(|| {
         .https_only(true)
         .connect_timeout(Duration::from_secs(8))
         .read_timeout(READ_TIMEOUT)
+        .redirect(redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 10 {
+                attempt.error("too many redirects")
+            } else if allowed_host(attempt.url()) {
+                attempt.follow()
+            } else {
+                attempt.error("redirect to untrusted host")
+            }
+        }))
         .build()
-        .unwrap_or_default()
+        .expect("the update HTTP client starts")
 });
 
 #[derive(Debug, thiserror::Error)]
@@ -92,6 +119,7 @@ pub struct Update {
     pub notes: Option<String>,
     file: String,
     url: String,
+    checksum_url: String,
     size: u64,
 }
 
@@ -106,7 +134,10 @@ impl Update {
         Self {
             version: version.to_owned(),
             notes: None,
-            url: format!("https://example.com/{file}"),
+            url: format!("https://github.com/{REPOSITORY}/releases/download/{TAG_PREFIX}{version}/{file}"),
+            checksum_url: format!(
+                "https://github.com/{REPOSITORY}/releases/download/{TAG_PREFIX}{version}/{CHECKSUMS_ASSET}"
+            ),
             file,
             size,
         }
@@ -146,12 +177,12 @@ fn release_version(tag: &str) -> Option<Version> {
     Version::parse(rest).ok()
 }
 
-/// The newest release above `current` that holds both the file and its signature.
+/// The newest release above `current` for this system.
 fn newest(
     releases: Vec<Release>,
     current: &Version,
     file_name: impl Fn(&str) -> String,
-    legacy_file_name: impl Fn(&str) -> String,
+    legacy_file_name: impl Fn(&str) -> Option<String>,
 ) -> Option<Update> {
     releases
         .into_iter()
@@ -173,14 +204,16 @@ fn newest(
             let (file, url, size) = match find(&file) {
                 Some((url, size)) => (file, url, size),
                 None => {
-                    let legacy = legacy_file_name(&version_text);
+                    let legacy = legacy_file_name(&version_text)?;
                     let (url, size) = find(&legacy)?;
                     (legacy, url, size)
                 }
             };
+            let (checksum_url, _) = find(CHECKSUMS_ASSET)?;
             let update = Update {
                 version: version_text,
                 url,
+                checksum_url,
                 notes: release.body.filter(|body| !body.trim().is_empty()),
                 file,
                 size,
@@ -217,27 +250,101 @@ fn newest_for_this_system(releases: Vec<Release>, current: &Version) -> Option<U
         releases,
         current,
         |version| file_name(version).unwrap_or_default(),
-        legacy_windows_file_name,
+        |version| {
+            cfg!(all(target_os = "windows", target_arch = "x86_64"))
+                .then(|| legacy_windows_file_name(version))
+        },
     )
 }
 
-/// Downloads an update and puts it beside the running executable (or in the updates folder).
+fn check_url(raw: &str) -> Result<Url, UpdateError> {
+    let url = Url::parse(raw).map_err(|_| UpdateError::Untrusted("bad download address"))?;
+    if !allowed_host(&url) {
+        return Err(UpdateError::Untrusted("untrusted download host"));
+    }
+    Ok(url)
+}
+
+fn parse_expected_sha256(sums: &str, file_name: &str) -> Option<String> {
+    for line in sums.lines() {
+        let line = line.trim();
+        let Some((hash, rest)) = line.split_once(char::is_whitespace) else {
+            continue;
+        };
+        let name = rest.trim().trim_start_matches('*');
+        if name == file_name && hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Some(hash.to_ascii_lowercase());
+        }
+    }
+    None
+}
+
+async fn fetch_expected_sha256(update: &Update) -> Result<String, UpdateError> {
+    let url = check_url(&update.checksum_url)?;
+    let mut answer = HTTP
+        .get(url)
+        .timeout(ANSWER_TIMEOUT)
+        .send()
+        .await?
+        .error_for_status()?;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = answer.chunk().await? {
+        if bytes.len() + chunk.len() > MAX_CHECKSUMS_SIZE {
+            return Err(UpdateError::Untrusted("SHA256SUMS is too large"));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    let text = std::str::from_utf8(&bytes)
+        .map_err(|_| UpdateError::Untrusted("SHA256SUMS is unreadable"))?;
+    parse_expected_sha256(text, &update.file)
+        .ok_or(UpdateError::Untrusted("file missing from SHA256SUMS"))
+}
+
+struct PartFile(PathBuf);
+
+impl Drop for PartFile {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
+/// Downloads an update, verifies its SHA-256 against `SHA256SUMS`, and puts it in place.
 /// `progress` hears the bytes so far and the whole size (0 when unknown).
 pub async fn download(
     update: &Update,
     executable: &Path,
     progress: impl FnMut(u64, u64),
 ) -> Result<PathBuf, UpdateError> {
-    let answer = HTTP.get(&update.url).send().await?.error_for_status()?;
-    let bytes = read(answer, progress).await?;
+    let url = check_url(&update.url)?;
+    let expected = fetch_expected_sha256(update).await?;
+    let answer = HTTP.get(url).send().await?.error_for_status()?;
     let target = download_path(executable, update);
-    // writing tens of megabytes would hold up the network threads
-    tokio::task::spawn_blocking(move || write_download(&target, &bytes))
-        .await
-        .map_err(|error| UpdateError::Install(io::Error::other(error)))?
+    if let Some(folder) = target.parent() {
+        tokio::fs::create_dir_all(folder)
+            .await
+            .map_err(UpdateError::Folder)?;
+    }
+    let part = PartFile(crate::storage::unique_temp(&target));
+    let digest = stream_to_file(answer, &part.0, progress).await?;
+    if digest != expected {
+        return Err(UpdateError::Untrusted("checksum mismatch"));
+    }
+    let temp = part.0.clone();
+    let final_target = target.clone();
+    tokio::task::spawn_blocking(move || {
+        make_executable(&temp).map_err(UpdateError::Folder)?;
+        if cfg!(windows) {
+            let _ = remove(&final_target);
+        }
+        fs::rename(&temp, &final_target).map_err(UpdateError::Folder)?;
+        Ok(final_target)
+    })
+    .await
+    .map_err(|error| UpdateError::Install(io::Error::other(error)))?
 }
 
 /// Writes `bytes` to a sibling `.part` file and renames it into place so `target` is never partial.
+#[cfg(test)]
 fn write_download(target: &Path, bytes: &[u8]) -> Result<PathBuf, UpdateError> {
     if let Some(folder) = target.parent() {
         fs::create_dir_all(folder).map_err(UpdateError::Folder)?;
@@ -279,32 +386,45 @@ pub(crate) fn seed_download(update: &Update, executable: &Path, bytes: &[u8]) ->
     write_download(&target, bytes).expect("seed test download")
 }
 
-/// Where the downloaded file waits. Windows renames it over the running executable, so it goes
-/// beside it keyed by version; an app bundle must not be written into, so the others unpack from
-/// the data folder.
+/// Where the downloaded file waits. Windows and Linux rename it over the running file, so it
+/// goes beside it keyed by version (avoiding `EXDEV` across filesystems on Linux); macOS unpacks
+/// from the data folder instead of writing into an app bundle.
 fn download_path(executable: &Path, update: &Update) -> PathBuf {
-    if cfg!(windows) {
-        beside(executable, &format!("{}.new", update.version))
-    } else {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = executable;
         crate::storage::data_dir().join("updates").join(&update.file)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        beside(&running_file(executable), &format!("{}.new", update.version))
     }
 }
 
-async fn read(
+async fn stream_to_file(
     mut answer: Response,
+    path: &Path,
     mut progress: impl FnMut(u64, u64),
-) -> Result<Vec<u8>, UpdateError> {
+) -> Result<String, UpdateError> {
     let total = answer.content_length().unwrap_or(0);
-    let mut bytes = Vec::new();
+    let mut file = tokio::fs::File::create(path)
+        .await
+        .map_err(UpdateError::Folder)?;
+    let mut hasher = Sha256::new();
+    let mut received = 0u64;
     progress(0, total);
     while let Some(chunk) = answer.chunk().await? {
-        bytes.extend_from_slice(&chunk);
-        if bytes.len() as u64 > MAX_SIZE {
+        received = received.saturating_add(chunk.len() as u64);
+        if received > MAX_SIZE {
             return Err(UpdateError::Untrusted("it is too large"));
         }
-        progress(bytes.len() as u64, total);
+        file.write_all(&chunk).await.map_err(UpdateError::Folder)?;
+        hasher.update(&chunk);
+        progress(received, total);
     }
-    Ok(bytes)
+    file.flush().await.map_err(UpdateError::Folder)?;
+    file.sync_all().await.map_err(UpdateError::Folder)?;
+    Ok(hasher.finalize_hex())
 }
 
 #[cfg(unix)]
@@ -365,17 +485,29 @@ fn running_file(executable: &Path) -> PathBuf {
 /// Windows cannot overwrite a running program but can rename it, so the old one steps aside
 /// until the next start. A Linux AppImage is replaced the same way.
 fn install_file(downloaded: &Path, executable: &Path) -> Result<(), UpdateError> {
+    let cross_dir = downloaded.parent() != executable.parent();
+    let staged = if cross_dir {
+        let beside_target = beside(executable, "new");
+        fs::copy(downloaded, &beside_target).map_err(UpdateError::Install)?;
+        beside_target
+    } else {
+        downloaded.to_path_buf()
+    };
     let previous = beside(executable, "old");
     remove(&previous).map_err(UpdateError::Install)?;
     fs::rename(executable, &previous).map_err(UpdateError::Install)?;
-    fs::rename(downloaded, executable)
+    let swapped = fs::rename(&staged, executable)
         .and_then(|()| make_executable(executable))
         .map_err(|error| {
             if let Err(error) = fs::rename(&previous, executable) {
                 log::error!("cannot put the previous version back: {error}");
             }
             UpdateError::Install(error)
-        })
+        });
+    if swapped.is_ok() && cross_dir {
+        let _ = remove(downloaded);
+    }
+    swapped
 }
 
 #[cfg(target_os = "macos")]
@@ -492,6 +624,23 @@ fn install_app(downloaded: &Path, executable: &Path) -> Result<(), UpdateError> 
     replace_bundle(&staged, &bundle)
 }
 
+/// Copies a macOS `.app` bundle preserving symlinks, permissions and code-signature xattrs.
+#[cfg(target_os = "macos")]
+fn ditto_copy(from: &Path, to: &Path) -> io::Result<()> {
+    let output = std::process::Command::new("/usr/bin/ditto")
+        .arg(from)
+        .arg(to)
+        .output()?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other(format!(
+            "ditto: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )))
+    }
+}
+
 /// Mounts the image read only, copies the app inside it into the data folder and unmounts it.
 #[cfg(target_os = "macos")]
 fn unpack_image(image: &Path, staged: &Path) -> Result<(), UpdateError> {
@@ -500,7 +649,7 @@ fn unpack_image(image: &Path, staged: &Path) -> Result<(), UpdateError> {
     let mount = std::env::temp_dir().join(format!("resonance-update-{}", std::process::id()));
     let _ = fs::remove_dir_all(&mount);
     fs::create_dir_all(&mount).map_err(UpdateError::Install)?;
-    let attached = Command::new("hdiutil")
+    let attached = Command::new("/usr/bin/hdiutil")
         .args(["attach", "-nobrowse", "-readonly", "-mountpoint"])
         .arg(&mount)
         .arg(image)
@@ -520,9 +669,9 @@ fn unpack_image(image: &Path, staged: &Path) -> Result<(), UpdateError> {
             .find(|path| path.extension().is_some_and(|extension| extension == "app"))
             .ok_or_else(|| io::Error::other("the image holds no app bundle"))?;
         remove_all(staged)?;
-        crate::storage::copy_dir(&app, staged)
+        ditto_copy(&app, staged)
     });
-    let _ = Command::new("hdiutil")
+    let _ = Command::new("/usr/bin/hdiutil")
         .args(["detach", "-quiet"])
         .arg(&mount)
         .status();
@@ -536,7 +685,7 @@ fn replace_bundle(new: &Path, current: &Path) -> Result<(), UpdateError> {
     let previous = beside(current, "old");
     remove_all(&previous).map_err(UpdateError::Install)?;
     fs::rename(current, &previous).map_err(UpdateError::Install)?;
-    match crate::storage::copy_dir(new, current) {
+    match ditto_copy(new, current) {
         // the old app stays until the next start, in case the new one does not come up
         Ok(()) => Ok(()),
         Err(error) => {
@@ -648,11 +797,10 @@ pub fn remove_previous() {
         log::warn!("the previous version stays on the disk: {error}");
     }
     if let Ok(current) = Version::parse(VERSION) {
-        if cfg!(windows) {
-            cleanup_windows_downloads(&executable, &current);
-        } else {
-            cleanup_updates_dir(&crate::storage::data_dir().join("updates"), &current);
-        }
+        #[cfg(target_os = "macos")]
+        cleanup_updates_dir(&crate::storage::data_dir().join("updates"), &current);
+        #[cfg(not(target_os = "macos"))]
+        cleanup_windows_downloads(&running_file(&executable), &current);
     }
 }
 

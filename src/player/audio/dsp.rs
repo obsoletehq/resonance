@@ -41,6 +41,9 @@ struct Resampler {
 
 impl Resampler {
     fn process(&mut self, input: &[[f32; 2]], ratio: f64, out: &mut Vec<[f32; 2]>) {
+        if !ratio.is_finite() || ratio <= 0.0 {
+            return;
+        }
         if self.buffer.is_empty() {
             self.buffer.push(input.first().copied().unwrap_or_default());
             self.pos = 1.0;
@@ -87,6 +90,9 @@ impl Stretch {
         rate: f64,
         out: &mut Vec<[f32; 2]>,
     ) {
+        if !rate.is_finite() || rate <= 0.0 {
+            return;
+        }
         let hop = (sample_rate as usize / 50).max(16);
         let search = hop * 3 / 4;
         if self.window.len() != hop * 2 {
@@ -441,8 +447,8 @@ impl Chain {
                 .reverb
                 .get_or_insert_with(|| Reverb::new(self.output_rate));
             reverb.set_wet(wet);
-        } else {
-            self.reverb = None;
+        } else if let Some(reverb) = self.reverb.as_mut() {
+            reverb.set_wet(0.0);
         }
         self.equalizer.set(params.eq_enabled, &params.eq_gains);
         self.params = params;
@@ -459,8 +465,15 @@ impl Chain {
 
     /// Appends the processed frames to `out`.
     pub fn process(&mut self, input: &[[f32; 2]], out: &mut Vec<[f32; 2]>) {
+        if self.source_rate == 0 || self.output_rate == 0 {
+            out.extend_from_slice(input);
+            return;
+        }
         let from = out.len();
         let rate = f64::from(self.params.rate);
+        if !rate.is_finite() || rate <= 0.0 {
+            return;
+        }
         let base = f64::from(self.source_rate) / f64::from(self.output_rate);
         if !self.params.pitch_linked && (rate - 1.0).abs() > 0.001 {
             self.stretched.clear();
@@ -584,9 +597,41 @@ mod tests {
             reverb_level: 0.5,
             ..DspParams::default()
         });
-        assert!(chain.reverb.is_some());
+        let mut out = Vec::new();
+        chain.process(&vec![[0.1; 2]; 1024], &mut out);
+        assert!(chain.reverb.as_ref().unwrap().is_active());
         chain.set_params(DspParams::default());
-        assert!(chain.reverb.is_none());
+        // Reverb fades out smoothly instead of snapping off, then frees its convolver.
+        assert!(chain.reverb.as_ref().unwrap().is_active());
+        for _ in 0..48 {
+            out.clear();
+            chain.process(&vec![[0.0; 2]; 1024], &mut out);
+        }
+        assert!(
+            !chain.reverb.as_ref().unwrap().is_active(),
+            "convolver must drop once wet fades to zero"
+        );
+    }
+
+    #[test]
+    fn non_positive_or_nan_rate_does_not_loop_forever() {
+        for rate in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+            let mut chain = Chain::new(
+                48_000,
+                48_000,
+                DspParams {
+                    rate,
+                    ..Default::default()
+                },
+            );
+            let mut out = Vec::new();
+            chain.process(&[[0.1; 2]; 64], &mut out);
+            assert!(out.is_empty());
+        }
+        let mut zero_src = Chain::new(0, 48_000, DspParams::default());
+        let mut out = Vec::new();
+        zero_src.process(&[[0.1; 2]; 16], &mut out);
+        assert_eq!(out.len(), 16);
     }
 
     #[test]

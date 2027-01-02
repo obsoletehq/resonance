@@ -79,7 +79,7 @@ pub enum ProfileImage {
 
 /// `file://` address of a picture on disk.
 pub fn file_url(path: &Path) -> String {
-    format!("file://{}", path.display())
+    crate::util::cover::file_url(path)
 }
 
 /// The signed-in YouTube Music account, when that is the service the app shows. Somebody who

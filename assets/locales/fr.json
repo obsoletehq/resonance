@@ -63,6 +63,7 @@
     "account": "Compte",
     "coming_soon": "Bientôt disponible",
     "play_all": "Tout lire",
+    "pause": "Pause",
     "add_to_queue": "Ajouter à la file d'attente",
     "remove_from_queue": "Retirer de la file d'attente",
     "remove_from_cache": "Retirer du cache",
@@ -679,7 +680,8 @@
       "overlay": "Overlay",
       "privacy": "Confidentialité",
       "discord": "Discord RPC",
-      "youtube": "YouTube"
+      "youtube": "YouTube",
+      "listenbrainz": "ListenBrainz"
     },
     "playback": {
       "description": "Comportement de la file d'attente, actions au clic et sortie audio."
@@ -1395,6 +1397,39 @@
       "restore": "Restaurer",
       "count_one": "{count} titre masqué",
       "count_other": "{count} titres masqués"
+    },
+    "listenbrainz": {
+      "description": "Scrobblez votre historique d'écoute et affichez le titre en cours sur votre profil ListenBrainz.",
+      "connect": "Connecter",
+      "connecting": "Connexion...",
+      "disconnect": "Déconnecter",
+      "connected": "Connecté",
+      "listen_count": "{count} écoutes",
+      "signed_out_title": "Non connecté",
+      "signed_out_description": "Copiez votre jeton utilisateur depuis les paramètres ListenBrainz et collez-le ci-dessous.",
+      "open_in_browser": "Ouvrir dans le navigateur",
+      "token_placeholder": "Collez votre jeton utilisateur ListenBrainz",
+      "queue_pending": "{count} écoutes en attente de synchronisation",
+      "sync_now": "Synchroniser",
+      "syncing": "Synchronisation...",
+      "section_scrobbling": "Scrobbling",
+      "enable": {
+        "title": "Activer ListenBrainz",
+        "description": "Activez ou désactivez l'intégration ListenBrainz sans déconnecter votre compte."
+      },
+      "scrobble": {
+        "title": "Envoyer les écoutes",
+        "description": "Scrobble les titres après la moitié ou 4 minutes d'écoute (titres de plus de 30 secondes)."
+      },
+      "now_playing": {
+        "title": "Afficher la lecture en cours",
+        "description": "Affiche le morceau en cours de lecture sur votre profil ListenBrainz."
+      },
+      "error_empty_token": "Veuillez coller votre jeton utilisateur ListenBrainz.",
+      "error_invalid_token": "Jeton invalide. Copiez-le depuis votre page de paramètres ListenBrainz.",
+      "error_connect": "Impossible de joindre ListenBrainz. Veuillez réessayer.",
+      "toast_connected": "Connecté à ListenBrainz en tant que {user}",
+      "toast_token_expired": "Le jeton ListenBrainz n'est plus valide. Veuillez vous reconnecter dans les paramètres."
     }
   },
   "toast": {

@@ -68,7 +68,6 @@ src/
 └── util/       # image loading, covers, formatting, easing
 assets/         # icons, images, fonts and translations
 scripts/        # macOS bundle, test and walkthrough helpers
-docs/           # porting notes and API/design documentation
 ```
 
 ## Contributing

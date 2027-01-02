@@ -60,6 +60,18 @@ impl Ring {
         self.head().saturating_sub(self.played())
     }
 
+    pub fn free(&self) -> usize {
+        let used = self
+            .head
+            .load(Ordering::Relaxed)
+            .saturating_sub(self.tail.load(Ordering::Acquire));
+        self.frames.len().saturating_sub(used as usize)
+    }
+
+    pub fn has_pending_flush(&self) -> bool {
+        self.flush_to.load(Ordering::Acquire) > self.tail.load(Ordering::Acquire)
+    }
+
     /// Returns how many frames fitted.
     pub fn push(&self, frames: &[[f32; 2]]) -> usize {
         let head = self.head.load(Ordering::Relaxed);
@@ -147,7 +159,7 @@ impl Render {
                 tail = flush_to;
             }
             if let [mono] = output {
-                *mono = T::from_sample((frame[0] + frame[1]) * 0.5);
+                *mono = T::from_sample(((frame[0] + frame[1]) * 0.5).clamp(-1.0, 1.0));
                 continue;
             }
             for (channel, sample) in output.iter_mut().enumerate() {

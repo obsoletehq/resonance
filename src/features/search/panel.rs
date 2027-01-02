@@ -56,8 +56,6 @@ pub struct SearchPanel {
     /// The row chosen with the arrow keys.
     pub(super) selected: Option<usize>,
     pub(super) scroll: ScrollHandle,
-    /// Looking up a release before opening it.
-    pub(super) release: Option<Task<()>>,
     request: Option<Task<()>>,
     suggest: Option<Task<()>>,
     forget: Option<Task<()>>,
@@ -113,7 +111,6 @@ impl SearchPanel {
             loading: false,
             selected: None,
             scroll: ScrollHandle::new(),
-            release: None,
             request: None,
             suggest: None,
             forget: None,
@@ -151,13 +148,11 @@ impl SearchPanel {
         if open {
             self.visit += 1;
             self.forget = None;
-            self.release = None;
             self.input.update(cx, |input, cx| {
                 input.focus(window, cx);
                 input.select_everything(cx);
             });
         } else {
-            self.release = None;
             self.forget = Some(cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(KEEP_QUERY).await;
                 let _ = this.update(cx, |this, cx| this.replace_query(String::new(), cx));

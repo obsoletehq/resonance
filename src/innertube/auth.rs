@@ -446,8 +446,7 @@ pub async fn sign_out() -> Result<()> {
     if let Some(tokens) = previous {
         let revoked = http()
             .post(REVOKE_URL)
-            .query(&[("token", tokens.refresh_token.as_str())])
-            .header(reqwest::header::CONTENT_LENGTH, 0)
+            .form(&[("token", tokens.refresh_token.as_str())])
             .timeout(TIMEOUT)
             .send()
             .await;

@@ -82,6 +82,7 @@ pub enum SignOutChoice {
 struct SyncMemory {
     attempts: HashMap<String, u32>,
     given_up: HashMap<String, i64>,
+    kept_services: HashSet<MusicService>,
     network_day: i64,
     network_count: u32,
 }
@@ -251,6 +252,10 @@ impl SavedTracks {
     pub fn set_sign_out_choice(&mut self, choice: SignOutChoice, cx: &mut Context<Self>) {
         self.sign_out_choice = choice;
         storage::save(SIGN_OUT_CHOICE_KEY, &choice);
+        if choice == SignOutChoice::Remove && !self.memory.kept_services.is_empty() {
+            self.memory.kept_services.clear();
+            self.save_memory();
+        }
         cx.notify();
     }
 
@@ -331,26 +336,68 @@ impl SavedTracks {
         }));
     }
 
+    /// Which downloaded records should be deleted on reconcile.
+    /// Services kept after sign-out are exempt until the listener reconnects or chooses `Remove`.
+    fn stale_ids_to_remove(
+        records: &[SavedTrackRecord],
+        wanted: &HashSet<&str>,
+        kept_services: &HashSet<MusicService>,
+        playing: Option<&str>,
+    ) -> Vec<String> {
+        records
+            .iter()
+            .map(|r| &r.track.id)
+            .filter(|id| !wanted.contains(id.as_str()) && Some(id.as_str()) != playing)
+            .filter(|id| !kept_services.contains(&MusicService::of(id)))
+            .cloned()
+            .collect()
+    }
+
     /// Deletes what is no longer liked and queues what is missing.
     fn reconcile(&mut self, cx: &mut Context<Self>) {
         let liked = liked_for_download(cx);
         let wanted: HashSet<&str> = liked.iter().map(|t| t.id.as_str()).collect();
         let connected = connected_services(cx);
-        let signed_out = self.sign_out_choice != SignOutChoice::Remove
-            && self.connected.iter().any(|service| !connected.contains(service));
-        self.connected = connected;
-        // an unreadable library file or a sign-out must not delete the downloads
-        if storage::load::<Value>("resonance_library_v1").is_some() && !signed_out {
-            let stale: Vec<String> = self
-                .records
-                .iter()
-                .map(|r| r.track.id.clone())
-                .filter(|id| !wanted.contains(id.as_str()) && Some(id) != self.playing.as_ref())
-                .collect();
-            if !stale.is_empty() {
-                self.library.lock().remove(&stale);
-                self.refresh(cx);
+        let mut kept_changed = false;
+        if self.sign_out_choice == SignOutChoice::Remove {
+            kept_changed = !self.memory.kept_services.is_empty();
+            self.memory.kept_services.clear();
+        } else {
+            for service in &self.connected {
+                if !connected.contains(service) {
+                    kept_changed |= self.memory.kept_services.insert(*service);
+                }
             }
+            for service in &connected {
+                kept_changed |= self.memory.kept_services.remove(service);
+            }
+        }
+        if kept_changed {
+            self.save_memory();
+        }
+        self.connected = connected;
+        let stale = Self::stale_ids_to_remove(
+            &self.records,
+            &wanted,
+            &self.memory.kept_services,
+            self.playing.as_deref(),
+        );
+        if !stale.is_empty() {
+            let library = self.library.clone();
+            let work = cx.background_spawn(async move {
+                // an unreadable library file must not delete the downloads
+                if storage::load::<Value>("resonance_library_v1").is_none() {
+                    return false;
+                }
+                library.lock().remove(&stale);
+                true
+            });
+            cx.spawn(async move |this, cx| {
+                if work.await {
+                    let _ = this.update(cx, |this, cx| this.refresh(cx));
+                }
+            })
+            .detach();
         }
         let now = now_ms();
         self.queue = liked
@@ -670,5 +717,32 @@ mod tests {
             let ids: Vec<String> = liked_for_download(cx).into_iter().map(|t| t.id).collect();
             assert_eq!(ids, ["local", "yt", "sc:1"]);
         });
+    }
+
+    #[test]
+    fn sign_out_keep_preserves_signed_out_service_downloads() {
+        let rec = |id: &str| SavedTrackRecord {
+            track: track(id),
+            audio_file: format!("{id}.m4a"),
+            cover_file: None,
+            byte_size: 10,
+            saved_at: 0,
+            lyrics: None,
+        };
+        let records = vec![rec("yt1"), rec("sc:1")];
+        let wanted = HashSet::new();
+
+        // Never signed in (kept_services empty): unliked tracks from both services are pruned.
+        assert_eq!(
+            SavedTracks::stale_ids_to_remove(&records, &wanted, &HashSet::new(), None),
+            vec!["yt1", "sc:1"]
+        );
+
+        // Signed out of YouTube with Keep: YouTube stays, SoundCloud is still pruned.
+        let kept = HashSet::from([MusicService::Youtube]);
+        assert_eq!(
+            SavedTracks::stale_ids_to_remove(&records, &wanted, &kept, None),
+            vec!["sc:1"]
+        );
     }
 }

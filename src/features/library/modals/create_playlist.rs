@@ -443,7 +443,7 @@ impl CreatePlaylist {
         let cover = self
             .cover
             .as_ref()
-            .map(|path| format!("file://{}", path.display()));
+            .map(|path| crate::util::cover::file_url(path));
         let extras = div()
             .flex()
             .flex_col()

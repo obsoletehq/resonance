@@ -16,13 +16,13 @@ use crate::{
     features::player::SongCard,
     i18n::{t, t_with},
     models::Track,
-    player::Player,
+    player::{Player, PlayerStatus},
     state::{Modals, PageBackdrop, page_backdrop::BackdropOptions},
     theme::{ActiveTheme as _, radius, text},
     ui::{
         Button, DropdownMenu, EntityHero, HeroMeta, HeroSubtitle, IconButton, LibraryCover,
-        LibraryCoverKind, MenuAlign, MenuItem, PlayIcon, TextInput, TextInputEvent, hero_button,
-        hero_glass, hero_glass_colors, hero_title,
+        LibraryCoverKind, MenuAlign, MenuItem, PauseIcon, PlayIcon, TextInput, TextInputEvent,
+        hero_button, hero_glass, hero_glass_colors, hero_title,
     },
     util::format,
 };
@@ -77,6 +77,7 @@ pub struct TrackPage<K> {
     /// Indices into `queue` that pass the search.
     shown: Vec<usize>,
     list: ListState,
+    playback: (Option<SharedString>, PlayerStatus),
     _subscriptions: Vec<Subscription>,
 }
 
@@ -89,6 +90,19 @@ impl<K: PageKind> TrackPage<K> {
                 .text_size(text::LABEL)
         });
         let (kind, mut subscriptions) = K::create(window, cx);
+        let player = Player::global(cx);
+        let playback = {
+            let state = player.read(cx).state();
+            (state.context.clone(), state.status)
+        };
+        subscriptions.push(cx.observe(&player, |this: &mut Self, player, cx| {
+            let state = player.read(cx).state();
+            let next = (state.context.clone(), state.status);
+            if next != this.playback {
+                this.playback = next;
+                cx.notify();
+            }
+        }));
         subscriptions.push(cx.subscribe_in(&search, window, Self::on_search));
         // Cmd/Ctrl+F focuses the search, like find-in-page everywhere else
         subscriptions.push(cx.observe_keystrokes(|this, event, window, cx| {
@@ -115,6 +129,7 @@ impl<K: PageKind> TrackPage<K> {
             queue: Rc::default(),
             shown: Vec::new(),
             list: ListState::new(0, ListAlignment::Top, px(600.)),
+            playback,
             _subscriptions: subscriptions,
         };
         page.recompute(true, cx);
@@ -191,11 +206,20 @@ impl<K: PageKind> TrackPage<K> {
         if queue.is_empty() {
             return;
         }
-        let context = Some(t(K::TITLE));
+        let context = Some(K::TITLE.into());
         Player::global(cx).update(cx, |player, cx| {
             player.clear_queue(cx);
             player.play_queue(queue, 0, context, None, cx);
         });
+    }
+
+    fn toggle_play(&mut self, cx: &mut Context<Self>) {
+        let active = Player::global(cx).read(cx).state().is_context_active(K::TITLE);
+        if active {
+            Player::global(cx).update(cx, |player, cx| player.toggle_play_pause(cx));
+        } else {
+            self.play_all(cx);
+        }
     }
 
     fn shuffle(&mut self, cx: &mut Context<Self>) {
@@ -203,7 +227,7 @@ impl<K: PageKind> TrackPage<K> {
         if queue.is_empty() {
             return;
         }
-        let context = Some(t(K::TITLE));
+        let context = Some(K::TITLE.into());
         Player::global(cx).update(cx, |player, cx| {
             player.clear_queue(cx);
             player.play_shuffled(queue, context, None, None, cx);
@@ -288,12 +312,31 @@ impl<K: PageKind> TrackPage<K> {
         if !empty && let Some(extra) = K::extra_meta(&self.queue, cx) {
             meta = meta.text(extra);
         }
+        let is_playing = Player::global(cx)
+            .read(cx)
+            .state()
+            .is_playing_context(K::TITLE);
         let play_button = hero_button(Button::new("play-all"))
+            .min_w(px(132.))
             .px(px(22.))
             .disabled(empty)
-            .child(PlayIcon::new().size(px(16.)).color(colors.btn_primary_text))
-            .child(t("common.play_all"))
-            .on_click(cx.listener(|this, _, _, cx| this.play_all(cx)));
+            .child(if is_playing {
+                PauseIcon::new()
+                    .size(px(16.))
+                    .color(colors.btn_primary_text)
+                    .into_any_element()
+            } else {
+                PlayIcon::new()
+                    .size(px(16.))
+                    .color(colors.btn_primary_text)
+                    .into_any_element()
+            })
+            .child(t(if is_playing {
+                "common.pause"
+            } else {
+                "common.play_all"
+            }))
+            .on_click(cx.listener(|this, _, _, cx| this.toggle_play(cx)));
         let shuffle_button = square_button("shuffle", "icons/lu/lu-shuffle.svg", 18., cx)
             .tooltip(t("common.shuffle"))
             .disabled(empty)
@@ -421,9 +464,9 @@ impl<K: PageKind> Render for TrackPage<K> {
 }
 
 /// Starts `track` with the whole page as its queue.
-fn play(track: Track, queue: &[Track], title: &str, cx: &mut App) {
+fn play(track: Track, queue: &[Track], title: &'static str, cx: &mut App) {
     let queue = queue.to_vec();
-    let context = Some(t(title));
+    let context = Some(title.into());
     Player::global(cx).update(cx, |player, cx| {
         player.play_track(track, queue, context, None, cx);
     });

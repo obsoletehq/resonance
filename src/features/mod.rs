@@ -6,6 +6,7 @@ pub mod discord;
 pub mod friends;
 pub mod home;
 pub mod library;
+pub mod listenbrainz;
 pub mod lyrics;
 pub mod notifications;
 pub mod overlay;

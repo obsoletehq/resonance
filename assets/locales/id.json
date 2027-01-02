@@ -67,6 +67,7 @@
     "account": "Akun",
     "coming_soon": "Segera hadir",
     "play_all": "Putar semua",
+    "pause": "Jeda",
     "add_to_queue": "Tambah ke antrean",
     "shuffle": "Acak",
     "remove_from_library": "Hapus dari pustaka",
@@ -558,7 +559,8 @@
       "overlay": "Overlay",
       "discord": "Discord RPC",
       "youtube": "YouTube",
-      "privacy": "Privasi"
+      "privacy": "Privasi",
+      "listenbrainz": "ListenBrainz"
     },
     "playback": {
       "description": "Perilaku antrean, aksi klik, dan keluaran audio."
@@ -1267,6 +1269,39 @@
       "artist": "Artis",
       "restore": "Pulihkan",
       "count_other": "{count} lagu disembunyikan"
+    },
+    "listenbrainz": {
+      "description": "Scrobble riwayat mendengarkan dan tampilkan Sedang Diputar di profil ListenBrainz Anda.",
+      "connect": "Hubungkan",
+      "connecting": "Menghubungkan...",
+      "disconnect": "Putuskan",
+      "connected": "Terhubung",
+      "listen_count": "{count} pemutaran",
+      "signed_out_title": "Belum terhubung",
+      "signed_out_description": "Salin token pengguna dari pengaturan ListenBrainz lalu tempel di bawah.",
+      "open_in_browser": "Buka di browser",
+      "token_placeholder": "Tempel token pengguna ListenBrainz",
+      "queue_pending": "{count} pemutaran menunggu sinkronisasi",
+      "sync_now": "Sinkronkan",
+      "syncing": "Menyinkronkan...",
+      "section_scrobbling": "Scrobbling",
+      "enable": {
+        "title": "Aktifkan ListenBrainz",
+        "description": "Aktifkan atau nonaktifkan integrasi ListenBrainz tanpa memutuskan akun."
+      },
+      "scrobble": {
+        "title": "Kirim riwayat dengar",
+        "description": "Scrobble lagu setelah mendengar minimal separuh lagu atau 4 menit (lagu di atas 30 detik)."
+      },
+      "now_playing": {
+        "title": "Perbarui Sedang Diputar",
+        "description": "Tampilkan lagu yang sedang diputar di profil ListenBrainz Anda."
+      },
+      "error_empty_token": "Silakan tempel token pengguna ListenBrainz Anda.",
+      "error_invalid_token": "Token tidak valid. Salin dari halaman pengaturan ListenBrainz Anda.",
+      "error_connect": "Tidak dapat menghubungi ListenBrainz. Silakan coba lagi.",
+      "toast_connected": "Terhubung ke ListenBrainz sebagai {user}",
+      "toast_token_expired": "Token ListenBrainz tidak lagi valid. Silakan hubungkan ulang di Pengaturan."
     }
   },
   "toast": {

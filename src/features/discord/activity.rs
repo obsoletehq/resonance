@@ -28,6 +28,7 @@ pub struct Listening {
     pub artist_image_url: Option<String>,
     pub position_ms: u64,
     pub duration_ms: u64,
+    pub playback_rate: f32,
 }
 
 fn text(value: &str) -> Option<String> {
@@ -183,6 +184,7 @@ mod tests {
             artist_image_url: Some("https://yt3.ggpht.com/a=s544".into()),
             position_ms: 10_000,
             duration_ms: 200_000,
+            playback_rate: 1.0,
         }
     }
 

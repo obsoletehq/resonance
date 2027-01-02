@@ -63,6 +63,7 @@
     "account": "Hesap",
     "coming_soon": "Yakında",
     "play_all": "Tümünü çal",
+    "pause": "Duraklat",
     "add_to_queue": "Sıraya ekle",
     "remove_from_queue": "Sıradan kaldır",
     "remove_from_cache": "Önbellekten kaldır",
@@ -555,7 +556,8 @@
       "overlay": "Katman",
       "discord": "Discord RPC",
       "youtube": "YouTube",
-      "privacy": "Gizlilik"
+      "privacy": "Gizlilik",
+      "listenbrainz": "ListenBrainz"
     },
     "playback": {
       "description": "Sıra davranışı, tıklama eylemleri ve ses çıkışı."
@@ -1265,6 +1267,39 @@
       "restore": "Geri al",
       "count_one": "{count} şarkı gizlendi",
       "count_other": "{count} şarkı gizlendi"
+    },
+    "listenbrainz": {
+      "description": "Dinleme geçmişini scrobble et ve Şimdi Çalıyor durumunu ListenBrainz profilinde göster.",
+      "connect": "Bağlan",
+      "connecting": "Bağlanılıyor...",
+      "disconnect": "Bağlantıyı kes",
+      "connected": "Bağlandı",
+      "listen_count": "{count} dinleme",
+      "signed_out_title": "Bağlı değil",
+      "signed_out_description": "ListenBrainz ayarlarından kullanıcı belirtecini kopyalayıp aşağıya yapıştır.",
+      "open_in_browser": "Tarayıcıda aç",
+      "token_placeholder": "ListenBrainz kullanıcı belirtecini yapıştır",
+      "queue_pending": "Eşitlenmeyi bekleyen {count} dinleme",
+      "sync_now": "Şimdi eşitle",
+      "syncing": "Eşitleniyor...",
+      "section_scrobbling": "Scrobbling",
+      "enable": {
+        "title": "ListenBrainz'i etkinleştir",
+        "description": "Hesabının bağlantısını kesmeden ListenBrainz entegrasyonunu aç veya kapat."
+      },
+      "scrobble": {
+        "title": "Dinlemeleri gönder",
+        "description": "Parçanın en az yarısı veya 4 dakikası dinlendiğinde scrobble et (30 saniyeden uzun parçalar)."
+      },
+      "now_playing": {
+        "title": "Şimdi Çalıyor'u güncelle",
+        "description": "Şu anda dinlediğin şarkıyı ListenBrainz profilinde göster."
+      },
+      "error_empty_token": "Lütfen ListenBrainz kullanıcı belirtecini yapıştır.",
+      "error_invalid_token": "Geçersiz belirteç. ListenBrainz ayarlar sayfasından kopyala.",
+      "error_connect": "ListenBrainz'e ulaşılamadı. Lütfen tekrar dene.",
+      "toast_connected": "{user} olarak ListenBrainz'e bağlandı",
+      "toast_token_expired": "ListenBrainz belirteci artık geçerli değil. Lütfen Ayarlar'dan yeniden bağlan."
     }
   },
   "toast": {

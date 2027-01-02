@@ -44,9 +44,15 @@ struct Inner {
 }
 
 impl Inner {
-    /// The first missing segment from the reader on.
+    /// The first missing segment from the reader on, wrapping to 0 when retaining the full track.
     fn next_missing(&self) -> Option<usize> {
-        (self.want..self.parts.len()).find(|ix| self.parts[*ix].is_none())
+        (self.want..self.parts.len())
+            .find(|ix| self.parts[*ix].is_none())
+            .or_else(|| {
+                self.retain
+                    .then(|| (0..self.want).find(|ix| self.parts[*ix].is_none()))
+                    .flatten()
+            })
     }
 
     /// The bytes the progressive cache has not seen yet, in file order.
@@ -310,24 +316,30 @@ async fn download<F>(
         }
     }
     if let Some(on_complete) = on_complete {
-        let bytes: Vec<u8> = {
+        let complete_bytes: Option<Vec<u8>> = {
             let mut inner = buffer.inner.lock();
-            let total: usize = inner
-                .init
-                .iter()
-                .chain(inner.parts.iter().flatten())
-                .map(|part| part.len())
-                .sum();
-            let mut bytes = Vec::with_capacity(total);
-            if let Some(init) = inner.init.take() {
-                bytes.extend_from_slice(&init);
+            if !inner.parts.iter().all(Option::is_some) {
+                None
+            } else {
+                let total: usize = inner
+                    .init
+                    .iter()
+                    .chain(inner.parts.iter().flatten())
+                    .map(|part| part.len())
+                    .sum();
+                let mut bytes = Vec::with_capacity(total);
+                if let Some(init) = inner.init.take() {
+                    bytes.extend_from_slice(&init);
+                }
+                for part in std::mem::take(&mut inner.parts).into_iter().flatten() {
+                    bytes.extend_from_slice(&part);
+                }
+                Some(bytes)
             }
-            for part in std::mem::take(&mut inner.parts).into_iter().flatten() {
-                bytes.extend_from_slice(&part);
-            }
-            bytes
         };
-        tokio::task::spawn_blocking(move || on_complete(bytes));
+        if let Some(bytes) = complete_bytes {
+            tokio::task::spawn_blocking(move || on_complete(bytes));
+        }
     }
 }
 

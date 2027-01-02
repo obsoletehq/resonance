@@ -83,7 +83,7 @@ impl Sidebar {
             let custom = playlist
                 .cover_path
                 .as_ref()
-                .map(|path| vec![format!("file://{}", path.display())]);
+                .map(|path| vec![crate::util::cover::file_url(path)]);
             let urls = custom.unwrap_or_else(|| {
                 playlist
                     .cover_urls()

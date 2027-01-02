@@ -100,6 +100,11 @@ pub fn restore(session: Option<&Value>, resume: Option<&Value>) -> PlayerState {
     read(raw, "autoplaySimilar", &mut state.autoplay_similar);
     read(raw, "trackDoubleClickBehavior", &mut state.double_click);
     read(raw, "playbackRate", &mut state.playback_rate);
+    state.playback_rate = if state.playback_rate.is_finite() {
+        state.playback_rate.clamp(0.25, 4.0)
+    } else {
+        1.0
+    };
     read(raw, "pitchSemitones", &mut state.pitch_semitones);
     read(raw, "isPitchLinked", &mut state.pitch_linked);
     read(

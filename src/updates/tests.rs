@@ -1,18 +1,25 @@
 use super::*;
 
 fn release(tag: &str, files: &[&str]) -> Release {
+    let assets = if files.is_empty() {
+        Vec::new()
+    } else {
+        files
+            .iter()
+            .copied()
+            .chain(std::iter::once(CHECKSUMS_ASSET))
+            .map(|name| Asset {
+                name: name.to_owned(),
+                browser_download_url: format!("https://example.com/{tag}/{name}"),
+                size: 0,
+            })
+            .collect()
+    };
     Release {
         tag_name: tag.to_owned(),
         body: Some("Notes".to_owned()),
         draft: false,
-        assets: files
-            .iter()
-            .map(|name| Asset {
-                name: (*name).to_owned(),
-                browser_download_url: format!("https://example.com/{tag}/{name}"),
-                size: 0,
-            })
-            .collect(),
+        assets,
     }
 }
 
@@ -29,12 +36,38 @@ fn legacy(version: &str) -> Release {
 }
 
 fn find(releases: Vec<Release>) -> Option<Update> {
-    newest(
-        releases,
+    newest(releases, &Version::new(2, 2, 0), windows_file_name, |v| {
+        Some(legacy_windows_file_name(v))
+    })
+}
+
+#[test]
+fn non_windows_ignores_legacy_windows_only_release() {
+    let found = newest(
+        vec![legacy("2.3.0")],
         &Version::new(2, 2, 0),
-        windows_file_name,
-        legacy_windows_file_name,
-    )
+        |v| format!("Resonance_{v}_macos-arm64.dmg"),
+        |_| None,
+    );
+    assert_eq!(found, None);
+}
+
+#[test]
+fn parses_sha256sums_and_rejects_untrusted_hosts() {
+    let hash = "a".repeat(64);
+    let sums = format!("{hash}  Resonance_2.5.0_macos-arm64.dmg\n");
+    assert_eq!(
+        parse_expected_sha256(&sums, "Resonance_2.5.0_macos-arm64.dmg").as_deref(),
+        Some(hash.as_str())
+    );
+    assert_eq!(parse_expected_sha256(&sums, "other.dmg"), None);
+    assert!(check_url("https://github.com/obsoletehq/resonance/releases").is_ok());
+    assert!(check_url("https://evil.example.com/update.dmg").is_err());
+    assert!(check_url("http://github.com/obsoletehq/resonance/releases").is_err());
+
+    let mut without_sums = resonance("2.6.0");
+    without_sums.assets.retain(|a| a.name != CHECKSUMS_ASSET);
+    assert_eq!(find(vec![without_sums]), None);
 }
 
 #[test]
@@ -165,13 +198,18 @@ fn a_newer_preview_is_offered_and_the_same_one_is_not() {
         newest_release(),
         &current,
         windows_file_name,
-        legacy_windows_file_name,
+        |v| Some(legacy_windows_file_name(v)),
     )
     .expect("a newer preview");
     assert_eq!(found.version, "2.0.0-preview.4");
     let same = Version::parse("2.0.0-preview.4").unwrap();
     assert_eq!(
-        newest(newest_release(), &same, windows_file_name, legacy_windows_file_name),
+        newest(
+            newest_release(),
+            &same,
+            windows_file_name,
+            |v| Some(legacy_windows_file_name(v))
+        ),
         None
     );
 }

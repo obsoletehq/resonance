@@ -1,6 +1,7 @@
 //! Cover addresses at the wanted size, and the local playlist cover (`playlistCover.ts`).
 
 use std::{
+    borrow::Cow,
     path::{Path, PathBuf},
     sync::LazyLock,
 };
@@ -14,6 +15,28 @@ pub const COVER_MAX_PICK_BYTES: u64 = 40 * 1024 * 1024;
 
 static BOX_SIZE: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"=w(\d+)-h(\d+)").ok());
 static SQUARE_SIZE: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"=s(\d+)").ok());
+
+/// Percent-encoded `file://` URL for a local path (safe for `#`, `?`, `%`, and Windows drives).
+pub fn file_url(path: &Path) -> String {
+    url::Url::from_file_path(path).map_or_else(|()| format!("file://{}", path.display()), Into::into)
+}
+
+/// Decodes a `file://` URL (or raw path) back to a local filesystem path.
+pub fn file_path(raw: &str) -> Option<PathBuf> {
+    if raw.starts_with("file://") {
+        url::Url::parse(raw)
+            .ok()
+            .filter(|url| url.query().is_none() && url.fragment().is_none())
+            .and_then(|url| url.to_file_path().ok())
+            .or_else(|| {
+                cfg!(not(windows))
+                    .then(|| raw.strip_prefix("file://").map(PathBuf::from))
+                    .flatten()
+            })
+    } else {
+        Some(PathBuf::from(raw))
+    }
+}
 
 /// Asks Google's image server for `px` pixels of width; the aspect ratio is kept.
 /// Other addresses are returned unchanged.
@@ -35,6 +58,34 @@ pub fn sized(url: &str, px: u32) -> String {
     match SQUARE_SIZE.as_ref() {
         Some(regex) => regex.replace(url, format!("=s{px}").as_str()).into_owned(),
         None => url.to_owned(),
+    }
+}
+
+/// Strips volatile YouTube signing query params (`sqp`, `rs`) on `i.ytimg.com` URLs so
+/// memory and disk caches reuse the same image when YouTube rotates tokens between requests.
+pub fn canonical_cache_url(url: &str) -> Cow<'_, str> {
+    if !url.contains("i.ytimg.com/") {
+        return Cow::Borrowed(url);
+    }
+    let Some((base, query)) = url.split_once('?') else {
+        return Cow::Borrowed(url);
+    };
+    let mut kept = Vec::new();
+    let mut stripped = false;
+    for pair in query.split('&') {
+        if pair.starts_with("sqp=") || pair.starts_with("rs=") {
+            stripped = true;
+        } else if !pair.is_empty() {
+            kept.push(pair);
+        }
+    }
+    if !stripped {
+        return Cow::Borrowed(url);
+    }
+    if kept.is_empty() {
+        Cow::Owned(base.to_owned())
+    } else {
+        Cow::Owned(format!("{base}?{}", kept.join("&")))
     }
 }
 
@@ -154,5 +205,39 @@ mod tests {
         );
         assert_eq!(output_side_of(center_crop_of(4000, 4000)), 1024);
         assert_eq!(output_side_of(center_crop_of(120, 120)), 200);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn file_urls_preserve_hash_and_question_mark_paths() {
+        let original = Path::new("/tmp/Album #1/what?/cover.png");
+        let encoded = file_url(original);
+        assert_eq!(file_path(&encoded).as_deref(), Some(original));
+        assert_eq!(
+            file_path("file:///tmp/Album #1/cover.png").as_deref(),
+            Some(Path::new("/tmp/Album #1/cover.png"))
+        );
+        assert_eq!(
+            file_path("file:///tmp/what?/cover.png").as_deref(),
+            Some(Path::new("/tmp/what?/cover.png"))
+        );
+    }
+
+    #[test]
+    fn canonical_cache_url_strips_volatile_ytimg_signing_params() {
+        let a = "https://i.ytimg.com/pl_c/PL123/studio_square_thumbnail.jpg?sqp=AAA&rs=111";
+        let b = "https://i.ytimg.com/pl_c/PL123/studio_square_thumbnail.jpg?sqp=BBB&rs=222";
+        assert_eq!(
+            canonical_cache_url(a),
+            "https://i.ytimg.com/pl_c/PL123/studio_square_thumbnail.jpg"
+        );
+        assert_eq!(canonical_cache_url(a), canonical_cache_url(b));
+        let other = "https://i.ytimg.com/vi/abc/hqdefault.jpg?v=2&sqp=AAA&rs=111";
+        assert_eq!(
+            canonical_cache_url(other),
+            "https://i.ytimg.com/vi/abc/hqdefault.jpg?v=2"
+        );
+        let google = "https://lh3.googleusercontent.com/abc=w384-h384";
+        assert_eq!(canonical_cache_url(google), google);
     }
 }

@@ -66,6 +66,7 @@
     "account": "Акаунт",
     "coming_soon": "Незабаром",
     "play_all": "Слухати все",
+    "pause": "Пауза",
     "add_to_queue": "Додати в чергу",
     "remove_from_queue": "Видалити з черги",
     "remove_from_cache": "Видалити з кешу",
@@ -748,7 +749,8 @@
       "overlay": "Оверлей",
       "discord": "Discord RPC",
       "youtube": "YouTube",
-      "privacy": "Конфіденційність"
+      "privacy": "Конфіденційність",
+      "listenbrainz": "ListenBrainz"
     },
     "playback": {
       "description": "Поведінка черги, дії за кліком та виведення звуку."
@@ -1487,6 +1489,39 @@
         "title": "Лише закріплені плейлисти",
         "description": "Показувати лише закріплені плейлисти. Вподобання залишаються завжди."
       }
+    },
+    "listenbrainz": {
+      "description": "Скроббліть історію прослуховувань і показуйте поточний трек у профілі ListenBrainz.",
+      "connect": "Підключити",
+      "connecting": "Підключення...",
+      "disconnect": "Відключити",
+      "connected": "Підключено",
+      "listen_count": "{count} прослуховувань",
+      "signed_out_title": "Не підключено",
+      "signed_out_description": "Скопіюйте токен користувача в налаштуваннях ListenBrainz і вставте його нижче.",
+      "open_in_browser": "Відкрити у браузері",
+      "token_placeholder": "Вставте токен користувача ListenBrainz",
+      "queue_pending": "У черзі на синхронізацію: {count}",
+      "sync_now": "Синхронізувати",
+      "syncing": "Синхронізація...",
+      "section_scrobbling": "Скробблінг",
+      "enable": {
+        "title": "Увімкнути ListenBrainz",
+        "description": "Вмикайте або вимикайте інтеграцію з ListenBrainz без відключення облікового запису."
+      },
+      "scrobble": {
+        "title": "Надсилати прослуховування",
+        "description": "Скробблити треки після половини тривалості або 4 хвилин (для треків понад 30 секунд)."
+      },
+      "now_playing": {
+        "title": "Оновлювати «Зараз грає»",
+        "description": "Показувати трек, який зараз грає, у вашому профілі ListenBrainz."
+      },
+      "error_empty_token": "Вставте токен користувача ListenBrainz.",
+      "error_invalid_token": "Невірний токен. Скопіюйте його на сторінці налаштувань ListenBrainz.",
+      "error_connect": "Не вдалося зв'язатися з ListenBrainz. Спробуйте ще раз.",
+      "toast_connected": "Підключено до ListenBrainz як {user}",
+      "toast_token_expired": "Токен ListenBrainz більше недійсний. Підключіть обліковий запис знову в налаштуваннях."
     }
   },
   "toast": {

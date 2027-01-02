@@ -10,6 +10,7 @@ use super::{
 };
 use crate::{
     models::{SearchResult, Track, TrackArtist},
+    router::{CollectionKind, Route, Router},
     shell::AppFrame,
     snapshot::Snapshot,
     state::{Modals, SearchHistory},
@@ -17,6 +18,19 @@ use crate::{
 };
 
 const SETTLED: Duration = Duration::from_millis(600);
+
+fn album() -> Hit {
+    Hit::new(SearchResult::Album {
+        id: "MPREb_test_album".into(),
+        title: "xx".into(),
+        artists: vec![TrackArtist {
+            id: None,
+            name: "The xx".into(),
+        }],
+        year: Some(2009),
+        cover: None,
+    })
+}
 
 fn song() -> Hit {
     Hit::new(SearchResult::Track(Track {
@@ -46,6 +60,31 @@ fn history_keeps_what_reopens_a_result() {
     let hit = Hit::remembered(&item).expect("a song");
     assert_eq!(hit.kind, HitKind::Track);
     assert_eq!(hit.track, song().track);
+}
+
+#[test]
+fn opening_an_album_from_search_survives_closing_the_panel() {
+    let mut stage = Stage::open(1100., 705., ThemeMode::Dark);
+    stage.press("/");
+    assert!(stage.search_open());
+
+    stage.change(|panel, cx| panel.open_hit(album(), cx));
+    assert!(!stage.search_open());
+
+    let current = stage
+        .shot
+        .update(|_, cx| Router::global(cx).read(cx).current().clone());
+    assert!(
+        matches!(
+            current,
+            Route::Collection {
+                kind: CollectionKind::Album,
+                ref id,
+                ..
+            } if id.as_ref() == "MPREb_test_album"
+        ),
+        "expected album route after closing search, got {current:?}"
+    );
 }
 
 struct Stage {
