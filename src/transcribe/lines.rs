@@ -6,10 +6,20 @@ const LONGEST_WORD_MS: i64 = 2_000;
 /// A first word held longer than this has an instrumental part glued onto it.
 const STRETCHED_MS: i64 = 2_500;
 const FIRST_WORD_MS: i64 = 600;
-const PAUSE_MS: i64 = 1_800;
-const WORDS_PER_LINE: usize = 9;
-/// So few words before the end of a phrase stay on its line.
-const LEFTOVER_WORDS: usize = 2;
+/// Consecutive identical lines beyond this count are treated as Whisper hallucination loops.
+/// Pop/rock choruses often repeat 3-4 times, so only 6+ consecutive repeats are dropped.
+const MAX_CONSECUTIVE_REPEATS: usize = 5;
+
+/// Cost-based line breaking thresholds.
+const HARD_GAP_MS: i64 = 1_200;
+const MED_GAP_MS: i64 = 850;
+const SOFT_GAP_MS: i64 = 450;
+const HELD_WORD_MS: i64 = 600;
+const HELD_GAP_MS: i64 = 250;
+const MIN_SOFT_WORDS: usize = 4;
+const TARGET_WORDS: usize = 8;
+const TARGET_CHARS: usize = 46;
+const MAX_WORDS_ORPHAN_SAFE: usize = 12;
 
 /// All times are in hundredths of a second.
 pub struct Token {
@@ -53,8 +63,13 @@ fn ends_sentence(word: &str) -> bool {
     word.trim_end().ends_with(['.', '!', '?', '…'])
 }
 
+fn has_soft_punct(word: &str) -> bool {
+    word.trim_end().ends_with([',', ';', ':'])
+}
+
 struct Word {
     start: i64,
+    token_end: i64,
     text: String,
 }
 
@@ -67,7 +82,10 @@ fn words(segment: &Segment) -> Vec<Word> {
             continue;
         }
         match words.last_mut() {
-            Some(word) if !text.starts_with(' ') => word.text.push_str(text),
+            Some(word) if !text.starts_with(' ') => {
+                word.text.push_str(text);
+                word.token_end = word.token_end.max(token.end * 10);
+            }
             previous => {
                 if let Some(word) = previous {
                     word.text.push(' ');
@@ -77,8 +95,11 @@ fn words(segment: &Segment) -> Vec<Word> {
                 } else {
                     token.start
                 };
+                let start_ms = start.max(segment.start) * 10;
+                let end_ms = (token.end * 10).max(start_ms + 1);
                 words.push(Word {
-                    start: start.max(segment.start) * 10,
+                    start: start_ms,
+                    token_end: end_ms,
                     text: text.trim_start().to_owned(),
                 });
             }
@@ -108,10 +129,10 @@ pub fn build(segments: &[Segment]) -> Vec<LyricLine> {
         if is_noise(&text) {
             continue;
         }
-        // in silence a phrase is repeated over and over; a third time in a row is not sung
-        if let [.., a, b] = heard.as_slice()
-            && *a == text
-            && *b == text
+        if heard.len() >= MAX_CONSECUTIVE_REPEATS
+            && heard[heard.len() - MAX_CONSECUTIVE_REPEATS..]
+                .iter()
+                .all(|prev| prev == &text)
         {
             continue;
         }
@@ -121,27 +142,60 @@ pub fn build(segments: &[Segment]) -> Vec<LyricLine> {
         {
             first.start = second.start - FIRST_WORD_MS;
         }
+        let n = words.len();
         let starts: Vec<i64> = words.iter().map(|word| word.start).collect();
         let ends: Vec<bool> = words.iter().map(|word| ends_sentence(&word.text)).collect();
+        let soft_punct: Vec<bool> = words.iter().map(|word| has_soft_punct(&word.text)).collect();
+        let gaps: Vec<i64> = (0..n)
+            .map(|i| {
+                starts
+                    .get(i + 1)
+                    .map_or(0, |&next| (next - words[i].token_end).max(0))
+            })
+            .collect();
+        let durs: Vec<i64> = (0..n)
+            .map(|i| {
+                let cap = starts.get(i + 1).copied().unwrap_or(segment.end * 10);
+                (words[i].token_end.min(cap) - words[i].start).clamp(1, LONGEST_WORD_MS)
+            })
+            .collect();
+        // Hard break positions used to compute remaining words and avoid 1-word orphans.
+        let is_hard_after = |idx: usize, row_len: usize| -> bool {
+            ends[idx]
+                || gaps[idx] >= HARD_GAP_MS
+                || (gaps[idx] >= MED_GAP_MS && row_len >= MIN_SOFT_WORDS)
+        };
+
         let mut row: Vec<LyricWord> = Vec::new();
+        let mut row_chars: usize = 0;
         for (index, word) in words.into_iter().enumerate() {
             let next = starts.get(index + 1).copied();
             let until = next.unwrap_or(segment.end * 10);
             let length = (until - word.start).clamp(1, LONGEST_WORD_MS);
-            let left = &ends[index + 1..];
-            let left = left
-                .iter()
-                .position(|end| *end)
-                .map_or(left.len(), |at| at + 1);
-            let full = row.len() + 1 >= WORDS_PER_LINE && left > LEFTOVER_WORDS;
-            let pause = next.is_some_and(|next| next - word.start > PAUSE_MS);
+            row_chars += word.text.chars().count();
             row.push(LyricWord {
                 start_ms: word.start.max(0) as u64,
                 end_ms: (word.start + length).max(0) as u64,
                 text: word.text,
             });
-            if ends[index] || full || (pause && row.len() >= 2) {
+
+            let hard_break = is_hard_after(index, row.len());
+            // Count words remaining until the next sentence end or >= 1.2s gap.
+            let left = (index + 1..n)
+                .position(|k| ends[k] || gaps[k] >= HARD_GAP_MS)
+                .map_or(n.saturating_sub(index + 1), |at| at + 1);
+            let would_orphan = left == 1;
+
+            let held_phrase_end = durs[index] > HELD_WORD_MS && gaps[index] >= HELD_GAP_MS;
+            let soft_signal = gaps[index] >= SOFT_GAP_MS || soft_punct[index] || held_phrase_end;
+            let at_target = row.len() >= TARGET_WORDS || row_chars >= TARGET_CHARS;
+            let soft_break = !would_orphan
+                && ((row.len() >= MIN_SOFT_WORDS && soft_signal) || at_target);
+            let forced_cap = row.len() >= MAX_WORDS_ORPHAN_SAFE;
+
+            if hard_break || soft_break || forced_cap {
                 lines.extend(line(std::mem::take(&mut row)));
+                row_chars = 0;
             }
         }
         lines.extend(line(row));
@@ -218,19 +272,37 @@ mod tests {
     }
 
     #[test]
-    fn a_long_phrase_leaves_no_stray_words() {
+    fn cost_breaker_splits_at_breaths_and_avoids_one_word_orphans() {
+        // 9 short words with no pause: breaking at 8 would leave a 1-word orphan, so keep 9.
         let count = |words: i64| -> Vec<usize> {
             let tokens = (0..words).map(|at| token(" la", at * 10, at * 10 + 10));
             let lines = build(&[segment(0, words * 10, tokens.collect())]);
             lines.iter().map(|line| line.words.len()).collect()
         };
+        assert_eq!(count(8), [8]);
         assert_eq!(count(9), [9]);
-        assert_eq!(count(11), [11]);
-        assert_eq!(count(12), [9, 3]);
+        assert_eq!(count(10), [8, 2]);
+        assert_eq!(count(12), [8, 4]);
+
+        // 0.6s sung breath after 4 words triggers a soft break without waiting for 1.8s.
+        let breath_tokens = vec![
+            token(" hold", 0, 20),
+            token(" on", 25, 40),
+            token(" to", 45, 60),
+            token(" me", 65, 80),
+            // 600ms gap (80 -> 140 in centiseconds)
+            token(" right", 140, 160),
+            token(" through", 165, 180),
+            token(" the", 185, 200),
+            token(" night", 205, 230),
+        ];
+        let lines = build(&[segment(0, 250, breath_tokens)]);
+        let texts: Vec<_> = lines.iter().map(|line| line.text.as_str()).collect();
+        assert_eq!(texts, ["hold on to me", "right through the night"]);
     }
 
     #[test]
-    fn music_silence_and_loops_are_left_out() {
+    fn chorus_repeated_four_times_is_kept_six_times_is_filtered() {
         let said = |at: i64, text: &str, silence: f32| Segment {
             silence,
             ..segment(at, at + 100, vec![token(&format!(" {text}"), at, at + 50)])
@@ -239,12 +311,15 @@ mod tests {
             said(0, "[Music]", 0.1),
             said(100, "♪", 0.1),
             said(200, "real line", 0.9),
-            said(300, "again", 0.1),
-            said(400, "again", 0.1),
-            said(500, "again", 0.1),
-            said(600, "end", 0.1),
+            said(300, "yeah", 0.1),
+            said(400, "yeah", 0.1),
+            said(500, "yeah", 0.1),
+            said(600, "yeah", 0.1),
+            said(700, "yeah", 0.1),
+            said(800, "yeah", 0.1), // 6th consecutive repeat -> dropped
+            said(900, "end", 0.1),
         ]);
         let texts: Vec<_> = lines.iter().map(|line| line.text.as_str()).collect();
-        assert_eq!(texts, ["again", "again", "end"]);
+        assert_eq!(texts, ["yeah", "yeah", "yeah", "yeah", "yeah", "end"]);
     }
 }

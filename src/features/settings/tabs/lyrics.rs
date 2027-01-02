@@ -9,7 +9,10 @@ use crate::{
         settings::controls::{SegmentedControl, SettingRow, SettingSection},
     },
     i18n::{t, t_with},
-    transcribe::{self, Load, models::Model},
+    transcribe::{
+        self, Load,
+        models::{Asset, Model, VOCALS_MEGABYTES},
+    },
     ui::{Button, ToggleSwitch},
 };
 
@@ -36,18 +39,22 @@ fn description_key(model: Model) -> &'static str {
         Model::Base => "recognition.model_base",
         Model::Small => "recognition.model_small",
         Model::Medium => "recognition.model_medium",
+        Model::Turbo => "recognition.model_turbo",
     }
 }
 
-fn model_row(model: Model, recognition: &Recognition, cx: &App) -> SettingRow {
-    let size = model.megabytes().to_string();
-    let title = t_with(
-        "recognition.model_name",
-        &[("model", model.name()), ("size", &size)],
-    );
-    let id = |action: &str| gpui::SharedString::from(format!("{action}-{}", model.name()));
+fn asset_row(
+    asset: Asset,
+    title: gpui::SharedString,
+    title_key: &'static str,
+    desc_key: &'static str,
+    id_suffix: &str,
+    recognition: &Recognition,
+    cx: &App,
+) -> SettingRow {
+    let id = |action: &str| gpui::SharedString::from(format!("{action}-{id_suffix}"));
     let control = match recognition.downloading() {
-        Some((busy, percent)) if busy == model => gpui::div()
+        Some((busy, percent)) if busy == asset => gpui::div()
             .flex()
             .items_center()
             .gap(px(12.))
@@ -61,14 +68,14 @@ fn model_row(model: Model, recognition: &Recognition, cx: &App) -> SettingRow {
                         Recognition::global(cx).update(cx, |this, cx| this.cancel_download(cx));
                     }),
             ),
-        busy if !recognition.is_installed(model) => gpui::div().child(
+        busy if !recognition.is_asset_installed(asset) => gpui::div().child(
             Button::new(id("download"))
                 .secondary()
                 .sm()
                 .disabled(busy.is_some())
                 .label(t("recognition.download"))
                 .on_click(move |_, _, cx| {
-                    Recognition::global(cx).update(cx, |this, cx| this.download(model, cx));
+                    Recognition::global(cx).update(cx, |this, cx| this.download(asset, cx));
                 }),
         ),
         _ => gpui::div().child(
@@ -77,15 +84,46 @@ fn model_row(model: Model, recognition: &Recognition, cx: &App) -> SettingRow {
                 .sm()
                 .label(t("common.delete"))
                 .on_click(move |_, _, cx| {
-                    Recognition::global(cx).update(cx, |this, cx| this.delete(model, cx));
+                    Recognition::global(cx).update(cx, |this, cx| this.delete(asset, cx));
                 }),
         ),
     };
     SettingRow::new(title)
-        .title_key("recognition.model")
-        .description(t(description_key(model)))
-        .desc_key(description_key(model))
+        .title_key(title_key)
+        .description(t(desc_key))
+        .desc_key(desc_key)
         .control(control)
+}
+
+fn model_row(model: Model, recognition: &Recognition, cx: &App) -> SettingRow {
+    let size = model.megabytes().to_string();
+    let title = t_with(
+        "recognition.model_name",
+        &[("model", model.name()), ("size", &size)],
+    );
+    asset_row(
+        Asset::Whisper(model),
+        title,
+        "recognition.model",
+        description_key(model),
+        model.name(),
+        recognition,
+        cx,
+    )
+}
+
+fn vocals_row(recognition: &Recognition, cx: &App) -> SettingRow {
+    let size = VOCALS_MEGABYTES.to_string();
+    let title = t_with("recognition.model_vocals_name", &[("size", &size)]);
+    asset_row(
+        Asset::Vocals,
+        title,
+        "recognition.isolate_vocals",
+        "recognition.model_vocals",
+        "vocals",
+        recognition,
+        cx,
+    )
 }
 
 impl Render for LyricsTab {
@@ -106,6 +144,7 @@ impl Render for LyricsTab {
         for model in Model::ALL {
             models = models.row(model_row(model, recognition, cx));
         }
+        models = models.row(vocals_row(recognition, cx));
 
         let mut chosen = SegmentedControl::new("recognition-model", prefs.model);
         for model in Model::ALL {
@@ -127,6 +166,16 @@ impl Render for LyricsTab {
                 SettingRow::keyed("recognition.auto", "recognition.auto_hint").control(
                     ToggleSwitch::new("recognition-auto", prefs.auto)
                         .on_change(|on, _, cx| change(cx, |prefs| prefs.auto = on)),
+                ),
+            )
+            .row(
+                SettingRow::keyed(
+                    "recognition.isolate_vocals",
+                    "recognition.isolate_vocals_hint",
+                )
+                .control(
+                    ToggleSwitch::new("recognition-isolate-vocals", prefs.isolate_vocals)
+                        .on_change(|on, _, cx| change(cx, |prefs| prefs.isolate_vocals = on)),
                 ),
             )
             .row(

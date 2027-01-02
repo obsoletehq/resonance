@@ -103,8 +103,8 @@ jobs:
       - name: Set up Windows
         if: runner.os == 'Windows'
         run: |
-          # one executable that needs no Visual C++ runtime on the listener's computer
-          echo 'RUSTFLAGS=-C target-feature=+crt-static' >> "$GITHUB_ENV"
+          # ort's prebuilt Windows static libraries are compiled with /MD (dynamic CRT), so
+          # +crt-static (/MT) would fail with LNK2038
           # bindgen, where a dependency uses it, needs the preinstalled LLVM
           echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
       - run: rustup toolchain install

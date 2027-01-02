@@ -3,9 +3,12 @@
 
 mod lines;
 pub mod models;
+mod preprocess;
+mod vad;
+mod vocals;
 mod worker;
 
-pub use worker::{Job, run, unload};
+pub use worker::{AudioInput, Job, SamplingMode, run, unload};
 
 /// How much of the processor recognition may take.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
