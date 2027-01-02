@@ -11,11 +11,12 @@ use gpui::{
 
 use self::{accent_picker::AccentPicker, font_picker::FontPicker, theme_picker::ThemePicker};
 use crate::{
-    window_state,
     features::settings::controls::{SettingBlock, SettingRow, SettingSection},
     i18n::{self, t},
+    icons::{self, IconPack},
     state::{self, MotionPrefs, SidebarPrefs},
     ui::{MenuIcon, MenuSelect, SelectOption, ToggleSwitch},
+    window_state,
 };
 
 /// Language, theme, accent, font, motion and what the sidebar shows.
@@ -83,6 +84,10 @@ impl Render for AppearanceTab {
         let languages = i18n::LOCALES.map(|(code, name, flag)| {
             SelectOption::new(code, name).icon(MenuIcon::Text(flag.into()))
         });
+        let icon_packs = IconPack::ALL.map(|pack| {
+            SelectOption::new(pack, pack.label())
+                .icon(MenuIcon::SvgPreview(icons::preview_paths(pack)))
+        });
         let popup_morph = MotionPrefs::global(cx).read(cx).popup_morph();
         // the modal, less its sidebar, card margin, page padding and row padding
         let picker_width =
@@ -112,6 +117,18 @@ impl Render for AppearanceTab {
             .row(
                 SettingRow::keyed("settings.font.title", "settings.font.description")
                     .control(self.font.clone()),
+            )
+            .row(
+                SettingRow::keyed("settings.icon_pack.title", "settings.icon_pack.description")
+                    .control(
+                        MenuSelect::new("icon-pack", icons::pack())
+                            .options(icon_packs)
+                            .on_change(|pack, _, cx| {
+                                icons::set_pack(*pack);
+                                cx.refresh_windows();
+                            })
+                            .min_w(px(230.)),
+                    ),
             )
             .row(
                 SettingRow::keyed(

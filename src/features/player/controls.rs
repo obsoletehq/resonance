@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use gpui::{
     App, ClickEvent, ElementId, FontWeight, Hsla, IntoElement, MouseButton, Pixels, RenderOnce,
-    SharedString, Window, div, prelude::*, px, svg,
+    SharedString, Window, div, prelude::*, px,
 };
 
 pub use morph::{MorphIcon, MorphShape};
@@ -186,8 +186,7 @@ impl RenderOnce for ControlButton {
             .relative()
             .flex()
             .child(
-                svg()
-                    .path(self.icon)
+                crate::icons::svg(self.icon)
                     .size(self.icon_size)
                     .text_color(color)
                     .group_hover(group.clone(), move |s| s.text_color(hover_color)),

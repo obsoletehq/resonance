@@ -3,7 +3,6 @@
 use gpui::{
     App, Entity, Focusable as _, FontWeight, InteractiveElement as _, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
-    svg,
 };
 
 use crate::{
@@ -118,8 +117,7 @@ pub fn search_field(
         .rounded(px(9.))
         .bg(hero_glass(cx))
         .child(
-            svg()
-                .path("icons/mingcute/search2-line.svg")
+            crate::icons::svg("icons/mingcute/search2-line.svg")
                 .size(px(16.))
                 .flex_none()
                 .text_color(colors.text_secondary),
@@ -147,8 +145,7 @@ pub fn search_field(
                     .mr(px(-2.))
                     .cursor_pointer()
                     .child(
-                        svg()
-                            .path("icons/mingcute/close-circle-fill.svg")
+                        crate::icons::svg("icons/mingcute/close-circle-fill.svg")
                             .size(px(15.))
                             .text_color(colors.text_tertiary)
                             .group_hover("track-search-clear", move |icon| {
@@ -188,8 +185,7 @@ pub fn search_empty(
         .gap(px(10.))
         .min_h(window.viewport_size().height * 0.4)
         .child(
-            svg()
-                .path("icons/mingcute/search2-line.svg")
+            crate::icons::svg("icons/mingcute/search2-line.svg")
                 .size(px(32.))
                 .text_color(colors.text_tertiary.opacity(0.32)),
         )

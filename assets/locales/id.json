@@ -996,6 +996,11 @@
       "title": "Warna aksen",
       "description": "Tombol, penggeser, dan sorotan."
     },
+    "icon_pack": {
+      "title": "Paket ikon",
+      "description": "Pilih gaya ikon yang digunakan di aplikasi.",
+      "default": "Bawaan"
+    },
     "branding": {
       "title": "Branding",
       "description": "Pilih warna aksen logo.",

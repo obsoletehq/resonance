@@ -4,7 +4,7 @@ use std::{cell::Cell, rc::Rc};
 
 use gpui::{
     AnimationExt as _, App, ElementId, Hsla, IntoElement, PathBuilder, Pixels, RenderOnce,
-    SpringAnimation, SpringConfig, Window, canvas, div, point, prelude::*, px, svg,
+    SpringAnimation, SpringConfig, Window, canvas, div, point, prelude::*, px,
 };
 
 use super::morph_paths;
@@ -256,23 +256,29 @@ impl RenderOnce for MorphIcon {
         });
         if state.read(cx).shape != shape {
             state.update(cx, |state, _| {
-                let from = if state.progress.get() < 1. && !state.pairs.is_empty() {
-                    blend(&state.pairs, state.progress.get())
+                if crate::icons::pack() == crate::icons::IconPack::Default {
+                    let from = if state.progress.get() < 1. && !state.pairs.is_empty() {
+                        blend(&state.pairs, state.progress.get())
+                    } else {
+                        state.shape.outlines()
+                    };
+                    let split = matches!(shape, MorphShape::Play | MorphShape::Pause);
+                    state.pairs = Rc::new(pair(&from, &shape.outlines(), split));
+                    state.progress.set(0.);
+                    state.generation += 1;
                 } else {
-                    state.shape.outlines()
-                };
-                let split = matches!(shape, MorphShape::Play | MorphShape::Pause);
-                state.pairs = Rc::new(pair(&from, &shape.outlines(), split));
+                    state.pairs = Rc::new(Vec::new());
+                    state.progress.set(1.);
+                    state.generation = 0;
+                }
                 state.shape = shape;
-                state.progress.set(0.);
-                state.generation += 1;
             });
         }
         let state = state.read(cx);
         let (size, color, asset) = (self.size, self.color, shape.asset());
-        let still = move || svg().path(asset).size(size).text_color(color);
+        let still = move || crate::icons::svg(asset).size(size).text_color(color);
         let holder = div().flex_none().size(size);
-        if state.generation == 0 {
+        if state.generation == 0 || crate::icons::pack() != crate::icons::IconPack::Default {
             return holder.child(still()).into_any_element();
         }
         let pairs = state.pairs.clone();

@@ -6,7 +6,7 @@ use futures::stream::{self, StreamExt as _};
 use gpui::{
     Anchor, Animation, AnimationExt as _, AnyElement, App, Bounds, Context, Entity, Focusable as _,
     FontWeight, IntoElement, Pixels, Point, Render, SharedString, Subscription, Task,
-    Transformation, Window, anchored, canvas, deferred, div, point, prelude::*, px, radians, svg,
+    Transformation, Window, anchored, canvas, deferred, div, point, prelude::*, px, radians,
 };
 
 use crate::{
@@ -60,8 +60,7 @@ impl FontPicker {
                 .placeholder(t("settings.font.search_placeholder"))
                 .input_size(InputSize::Sm)
                 .prefix(|_, cx| {
-                    svg()
-                        .path("icons/mingcute/search2-line.svg")
+                    crate::icons::svg("icons/mingcute/search2-line.svg")
                         .size(px(14.))
                         .flex_shrink_0()
                         .text_color(cx.colors().text_tertiary)
@@ -349,8 +348,7 @@ impl FontPicker {
                             ),
                     )
                     .children(is_active.then(|| {
-                        svg()
-                            .path("icons/mingcute/check-line.svg")
+                        crate::icons::svg("icons/mingcute/check-line.svg")
                             .size(px(14.))
                             .flex_shrink_0()
                             .text_color(colors.text_primary)
@@ -407,8 +405,7 @@ impl FontPicker {
                             .child(family),
                     )
                     .children(is_active.then(|| {
-                        svg()
-                            .path("icons/mingcute/check-line.svg")
+                        crate::icons::svg("icons/mingcute/check-line.svg")
                             .size(px(14.))
                             .flex_shrink_0()
                             .text_color(colors.text_primary)
@@ -426,7 +423,7 @@ impl FontPicker {
                                 remove_picker
                                     .update(cx, |this, cx| this.uninstall(fam_remove.clone(), cx));
                             })
-                            .child(svg().path("icons/mingcute/delete2-line.svg").size(px(13.))),
+                            .child(crate::icons::svg("icons/mingcute/delete2-line.svg").size(px(13.))),
                     )
                     .into_any_element(),
             );
@@ -562,8 +559,7 @@ impl FontPicker {
                                     .color(colors.text_tertiary)
                                     .into_any_element()
                             } else {
-                                svg()
-                                    .path("icons/mingcute/download2-line.svg")
+                                crate::icons::svg("icons/mingcute/download2-line.svg")
                                     .size(px(14.))
                                     .flex_shrink_0()
                                     .text_color(colors.text_tertiary)
@@ -608,7 +604,7 @@ impl FontPicker {
                     .on_click(move |_, _, cx| {
                         clear_picker.update(cx, |this, cx| this.clear_search(cx));
                     })
-                    .child(svg().path("icons/mingcute/close-line.svg").size(px(13.)))
+                    .child(crate::icons::svg("icons/mingcute/close-line.svg").size(px(13.)))
             }));
 
         let list = div()
@@ -723,8 +719,7 @@ impl Render for FontPicker {
             .on_click(cx.listener(|this, _, _, cx| this.toggle(cx)))
             .child(div().flex_1().min_w_0().truncate().child(active_label))
             .child(
-                svg()
-                    .path("icons/mingcute/down-line.svg")
+                crate::icons::svg("icons/mingcute/down-line.svg")
                     .size(px(14.))
                     .flex_shrink_0()
                     .text_color(colors.text_tertiary)

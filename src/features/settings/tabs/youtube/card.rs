@@ -31,8 +31,7 @@ fn chevron(open: bool, cx: &App) -> impl IntoElement {
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
         .child(
-            svg()
-                .path("icons/mingcute/down-line.svg")
+            crate::icons::svg("icons/mingcute/down-line.svg")
                 .size(px(16.))
                 .text_color(colors.text_secondary)
                 .with_transformation(Transformation::rotate(radians(if open {

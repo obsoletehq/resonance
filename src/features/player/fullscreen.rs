@@ -14,7 +14,7 @@ use gpui::{
     Animation, AnimationExt as _, AnyElement, App, AppContext as _, Bounds, Context, Entity,
     FontWeight, Hsla, InteractiveElement as _, IntoElement, MouseMoveEvent, ParentElement as _,
     PathBuilder, Pixels, Render, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
-    Window, canvas, div, fill, point, prelude::FluentBuilder as _, px, size, svg,
+    Window, canvas, div, fill, point, prelude::FluentBuilder as _, px, size,
 };
 
 use self::{backdrop::Backdrop, controls::Bar};
@@ -278,8 +278,7 @@ impl FullscreenPlayer {
             .tooltip(crate::ui::tooltip(t("player.close_fullscreen")))
             .on_click(|_, _, cx| close(cx))
             .child(
-                svg()
-                    .path("icons/mingcute/down-line.svg")
+                crate::icons::svg("icons/mingcute/down-line.svg")
                     .size(px(16.))
                     .text_color(white(0.7)),
             );
@@ -313,8 +312,7 @@ impl FullscreenPlayer {
                         .justify_center()
                         .size(px(26.))
                         .child(
-                            svg()
-                                .path("icons/mingcute/music-fill.svg")
+                            crate::icons::svg("icons/mingcute/music-fill.svg")
                                 .size(px(16.))
                                 .text_color(white(0.7)),
                         ),

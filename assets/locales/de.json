@@ -998,6 +998,11 @@
       "title": "Akzentfarbe",
       "description": "Schaltflächen, Regler und Hervorhebungen."
     },
+    "icon_pack": {
+      "title": "Icon-Paket",
+      "description": "Wähle den Stil der Symbole in der App.",
+      "default": "Standard"
+    },
     "branding": {
       "title": "Branding",
       "description": "Wähle die Akzentfarbe des Logos.",

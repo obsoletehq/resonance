@@ -5,7 +5,6 @@ use gpui::{
     AnyElement, App, Context, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
     MouseButton, ParentElement as _, Pixels, SharedString, Stateful,
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px, relative,
-    svg,
 };
 
 use super::{
@@ -367,8 +366,7 @@ fn badge(item: &Item, cx: &App) -> Option<AnyElement> {
     }
     (item.kind == Kind::Playlist && SidebarPrefs::global(cx).read(cx).is_pinned(&item.id)).then(
         || {
-            svg()
-                .path("icons/mingcute/pin-fill.svg")
+            crate::icons::svg("icons/mingcute/pin-fill.svg")
                 .flex_none()
                 .size(px(12.))
                 .text_color(cx.colors().text_tertiary)
@@ -403,8 +401,7 @@ fn item_cover(item: &Item, side: Pixels, round: bool, glyph: Pixels, cx: &App) -
         .items_center()
         .justify_center()
         .child(
-            svg()
-                .path("icons/mingcute/playlist-fill.svg")
+            crate::icons::svg("icons/mingcute/playlist-fill.svg")
                 .size(glyph)
                 .text_color(cx.colors().border_alpha_33),
         )
@@ -511,8 +508,7 @@ fn item_row(item: &Item, cx: &mut Context<LibraryPage>) -> AnyElement {
             .opacity(0.7)
             .hover(|s| s.opacity(1.))
             .child(
-                svg()
-                    .path("icons/mingcute/more2-fill.svg")
+                crate::icons::svg("icons/mingcute/more2-fill.svg")
                     .size(px(22.))
                     .text_color(colors.text_primary),
             )

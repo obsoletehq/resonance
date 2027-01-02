@@ -993,6 +993,11 @@
       "title": "Colore d’accento",
       "description": "Pulsanti, cursori ed evidenziazioni."
     },
+    "icon_pack": {
+      "title": "Pacchetto icone",
+      "description": "Scegli lo stile delle icone usate nell'app.",
+      "default": "Predefinito"
+    },
     "branding": {
       "title": "Branding",
       "description": "Scegli il colore d'accento del logo.",

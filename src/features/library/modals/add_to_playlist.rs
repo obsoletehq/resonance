@@ -4,7 +4,7 @@ use std::{cell::Cell, rc::Rc};
 
 use gpui::{
     AppContext as _, Context, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
-    UniformListScrollHandle, Window, div, linear_color_stop, linear_gradient, prelude::*, px, svg,
+    UniformListScrollHandle, Window, div, linear_color_stop, linear_gradient, prelude::*, px,
     uniform_list,
 };
 
@@ -68,8 +68,7 @@ impl AddToPlaylist {
                 .placeholder(t("library.search_playlists"))
                 .input_size(InputSize::Sm)
                 .prefix(|_, cx| {
-                    svg()
-                        .path("icons/mingcute/search2-line.svg")
+                    crate::icons::svg("icons/mingcute/search2-line.svg")
                         .size(px(16.))
                         .flex_none()
                         .text_color(cx.colors().text_secondary)
@@ -348,8 +347,7 @@ impl AddToPlaylist {
                             .rounded_full()
                             .group_hover(group.clone(), |s| s.bg(colors.border_alpha_14))
                             .child(
-                                svg()
-                                    .path("icons/mingcute/add-line.svg")
+                                crate::icons::svg("icons/mingcute/add-line.svg")
                                     .size(px(18.))
                                     .text_color(colors.text_tertiary)
                                     .group_hover(group, |s| s.text_color(colors.text_primary)),
@@ -371,14 +369,12 @@ impl AddToPlaylist {
         let trailing = if playlist.pending || playlist.loading {
             Spinner::new().size(px(16.)).into_any_element()
         } else if playlist.checked {
-            svg()
-                .path("icons/mingcute/check-line.svg")
+            crate::icons::svg("icons/mingcute/check-line.svg")
                 .size(px(18.))
                 .text_color(colors.accent_brand_text)
                 .into_any_element()
         } else {
-            svg()
-                .path("icons/mingcute/add-line.svg")
+            crate::icons::svg("icons/mingcute/add-line.svg")
                 .size(px(18.))
                 .text_color(colors.text_tertiary)
                 .into_any_element()
@@ -681,8 +677,7 @@ impl Render for AddToPlaylist {
                         .rounded_full()
                         .bg(colors.bg_elevated)
                         .child(
-                            svg()
-                                .path("icons/mingcute/playlist-fill.svg")
+                            crate::icons::svg("icons/mingcute/playlist-fill.svg")
                                 .size(px(18.))
                                 .text_color(colors.text_tertiary),
                         ),

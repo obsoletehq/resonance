@@ -6,7 +6,7 @@ use gpui::{
     Animation, AnimationExt as _, AppContext as _, Context, Entity, Focusable as _, FontWeight,
     InteractiveElement as _, IntoElement, ParentElement as _, Render, ScrollHandle, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, div, point,
-    prelude::FluentBuilder as _, px, svg,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -743,8 +743,7 @@ impl CollectionPage {
             .hover_bg(glass_hover)
             .disabled(empty)
             .child(
-                svg()
-                    .path(icon)
+                crate::icons::svg(icon)
                     .size(px(16.))
                     .flex_none()
                     .text_color(icon_color),

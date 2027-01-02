@@ -72,8 +72,7 @@ impl Render for AboutTab {
         let checking = Updater::global(cx).read(cx).status == UpdaterStatus::Checking;
         let dark = cx.theme().is_dark;
         let colors = cx.colors().clone();
-        let spinner = svg()
-            .path("icons/mingcute/refresh1-line.svg")
+        let spinner = crate::icons::svg("icons/mingcute/refresh1-line.svg")
             .size(px(18.))
             .text_color(colors.bg_primary);
         let spinner = if checking {

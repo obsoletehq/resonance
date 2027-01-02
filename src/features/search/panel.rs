@@ -6,7 +6,7 @@ use gpui::{
     Animation, AnimationExt as _, AppContext as _, Context, Entity, InteractiveElement as _,
     IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Render, ScrollHandle,
     StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, div,
-    prelude::FluentBuilder as _, px, svg,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::model::{Filter, Hit, query_item};
@@ -297,8 +297,7 @@ impl SearchPanel {
                 .color(colors.text_secondary)
                 .into_any_element()
         } else {
-            svg()
-                .path("icons/mingcute/search3-line.svg")
+            crate::icons::svg("icons/mingcute/search3-line.svg")
                 .size(px(19.))
                 .text_color(colors.text_tertiary)
                 .into_any_element()
@@ -315,8 +314,7 @@ impl SearchPanel {
                     this.input.update(cx, |input, cx| input.focus(window, cx));
                 }))
                 .child(
-                    svg()
-                        .path("icons/mingcute/close-circle-fill.svg")
+                    crate::icons::svg("icons/mingcute/close-circle-fill.svg")
                         .size(px(18.))
                         .text_color(colors.text_tertiary)
                         .group_hover("search-clear", move |s| s.text_color(ink)),

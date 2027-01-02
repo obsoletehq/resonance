@@ -4,7 +4,7 @@ use std::{collections::HashSet, rc::Rc};
 
 use gpui::{
     AnyElement, Context, FontWeight, IntoElement, ListAlignment, ListState, Render, SharedString,
-    Subscription, Window, div, list, prelude::*, px, svg,
+    Subscription, Window, div, list, prelude::*, px,
 };
 
 use super::close;
@@ -178,8 +178,7 @@ impl ImportReviewDialog {
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(colors.text_secondary)
                         .child(
-                            svg()
-                                .path("icons/mingcute/information-line.svg")
+                            crate::icons::svg("icons/mingcute/information-line.svg")
                                 .size(px(12.))
                                 .text_color(colors.text_secondary),
                         )
@@ -272,8 +271,7 @@ impl ImportReviewDialog {
                         d.opacity(0.).group_hover("review-cover", |s| s.opacity(1.))
                     })
                     .child(
-                        svg()
-                            .path(if playing {
+                        crate::icons::svg(if playing {
                                 "icons/mingcute/pause-fill.svg"
                             } else {
                                 "icons/mingcute/play-fill.svg"
@@ -311,7 +309,7 @@ impl ImportReviewDialog {
                     }
                     cx.notify();
                 }))
-                .child(svg().path(icon).size(px(14.)).text_color(color))
+                .child(crate::icons::svg(icon).size(px(14.)).text_color(color))
                 .child(t(label))
         };
         let approve = decision(true, "icons/mingcute/check-line.svg", "import.approve", cx);
@@ -362,8 +360,7 @@ impl ImportReviewDialog {
                                             .items_center()
                                             .gap(px(2.))
                                             .child(
-                                                svg()
-                                                    .path("icons/mingcute/time-line.svg")
+                                                crate::icons::svg("icons/mingcute/time-line.svg")
                                                     .size(px(10.))
                                                     .text_color(colors.text_tertiary),
                                             )
@@ -544,8 +541,7 @@ impl Render for ImportReviewDialog {
                 .gap(px(10.))
                 .text_color(colors.text_tertiary)
                 .child(
-                    svg()
-                        .path("icons/mingcute/playlist-fill.svg")
+                    crate::icons::svg("icons/mingcute/playlist-fill.svg")
                         .size(px(28.))
                         .text_color(colors.text_tertiary.opacity(0.7)),
                 )

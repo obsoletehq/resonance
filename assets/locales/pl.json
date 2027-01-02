@@ -997,6 +997,11 @@
       "title": "Kolor akcentu",
       "description": "Przyciski, suwaki i wyróżnienia."
     },
+    "icon_pack": {
+      "title": "Zestaw ikon",
+      "description": "Wybierz styl ikon używanych w aplikacji.",
+      "default": "Domyślny"
+    },
     "branding": {
       "title": "Logo",
       "description": "Wybierz kolor akcentu logo.",

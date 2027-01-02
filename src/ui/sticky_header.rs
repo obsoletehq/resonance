@@ -135,8 +135,7 @@ impl RenderOnce for StickyHeader {
                         .relative()
                         .group_hover("sticky-back", |style| style.left(px(-2.)))
                         .child(
-                            svg()
-                                .path("icons/mingcute/arrow-left-line.svg")
+                            crate::icons::svg("icons/mingcute/arrow-left-line.svg")
                                 .size(px(16.))
                                 .text_color(colors.text_primary),
                         ),

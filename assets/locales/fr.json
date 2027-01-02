@@ -1022,6 +1022,11 @@
       "title": "Couleur d’accentuation",
       "description": "Boutons, curseurs et surlignages."
     },
+    "icon_pack": {
+      "title": "Pack d'icônes",
+      "description": "Choisissez le style des icônes de l'application.",
+      "default": "Par défaut"
+    },
     "branding": {
       "title": "Logo",
       "description": "Choisis la couleur d'accent du logo.",

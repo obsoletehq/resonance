@@ -4,8 +4,7 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, ElementId, FontWeight, Hsla, IntoElement, Refineable, RenderOnce,
-    SharedString, SpringConfig, StyleRefinement, Window, div, prelude::*, px, svg,
-};
+    SharedString, SpringConfig, StyleRefinement, Window, div, prelude::*, px, };
 
 use super::{measure_item, measure_track, sliding_pill, use_pill_track};
 use crate::theme::{self, ActiveTheme};
@@ -228,8 +227,7 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for PillTabs<T> {
                             .items_center()
                             .gap(px(6.))
                             .children(tab.icon.map(|path| {
-                                svg()
-                                    .path(path)
+                                crate::icons::svg(path)
                                     .size(px(14.))
                                     .flex_shrink_0()
                                     .text_color(color)

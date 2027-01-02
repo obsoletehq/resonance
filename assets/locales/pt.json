@@ -1005,6 +1005,11 @@
       "title": "Cor de destaque",
       "description": "Botões, controles deslizantes e destaques."
     },
+    "icon_pack": {
+      "title": "Pacote de ícones",
+      "description": "Escolha o estilo dos ícones usados no app.",
+      "default": "Padrão"
+    },
     "branding": {
       "title": "Marca",
       "description": "Escolha a cor de destaque da logo.",
