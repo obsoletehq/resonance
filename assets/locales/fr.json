@@ -634,6 +634,7 @@
     "min": "min",
     "sec": "s",
     "empty_title": "Cette playlist est vide",
+    "station_empty": "Aucun titre lisible trouvé pour cette station",
     "empty_subtitle": "Recherche des titres à ajouter",
     "likes_empty": "Aucun titre aimé pour l'instant",
     "likes_load_failed": "Impossible de charger tes titres aimés",

@@ -417,6 +417,21 @@ fn a_station_never_wraps_and_asks_for_more_at_its_end() {
 }
 
 #[test]
+fn a_playlist_station_turns_repeat_all_off_and_refills() {
+    let mut core = Core::default();
+    core.set_repeat(Repeat::All);
+    core.start_station(vec![track("a"), track("b")], "radio:playlist:pl1".into());
+    assert_eq!(core.state.repeat, Repeat::Off);
+    assert!(core.extension_due());
+    let request = core.extension().unwrap();
+    assert_eq!(
+        core.apply_extension(&request, vec![track("c"), track("a")], not_hidden),
+        1
+    );
+    assert_eq!(ids(&core.state.queue), ["a", "b", "c"]);
+}
+
+#[test]
 fn removing_the_last_upcoming_track_asks_for_similar_ones() {
     let mut core = started(2, 0);
     assert!(!core.extension_due());

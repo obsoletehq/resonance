@@ -15,7 +15,18 @@ use crate::{innertube, models::Track, runtime, sources};
 use std::time::Duration;
 
 impl Player {
+    pub(super) fn cancel_station(&mut self) -> bool {
+        self.station_token = self.station_token.wrapping_add(1);
+        let had = self.station_task.take().is_some();
+        if had && self.current_track().is_none() && self.core.state.status == PlayerStatus::Loading
+        {
+            self.core.state.status = PlayerStatus::Idle;
+        }
+        had
+    }
+
     pub(super) fn start(&mut self, cx: &mut Context<Self>) {
+        self.cancel_station();
         self.load(0, false, cx);
         self.after_change(cx);
     }
@@ -86,6 +97,7 @@ impl Player {
         if track.is_local() {
             return;
         }
+        self.cancel_station();
         self.drop_extension();
         let context = format!("{}{}", super::radio::RADIO_CONTEXT_PREFIX, track.id);
         self.core.start_station(vec![track], context);
@@ -100,6 +112,7 @@ impl Player {
             return false;
         }
         let seed = seeds[rand::random_range(0..seeds.len())].id.clone();
+        self.cancel_station();
         self.drop_extension();
         self.unload();
         self.core.session += 1;
@@ -147,6 +160,118 @@ impl Player {
         true
     }
 
+    /// An endless station seeded by a playlist.
+    /// YouTube playlists try native `RDAMPL` radio first, falling back to a multi-seed blend.
+    /// Keeps current playback untouched until a non-empty station queue is ready.
+    pub fn start_playlist_station(
+        &mut self,
+        playlist_id: String,
+        remote_id: Option<String>,
+        tracks: Vec<Track>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if remote_id.is_none() && !super::radio::has_station_seed(&tracks) {
+            return false;
+        }
+        self.cancel_station();
+        let token = self.station_token;
+        if self.current_track().is_none() {
+            self.core.state.status = PlayerStatus::Loading;
+            self.commit(cx);
+        }
+        let context = format!("{}playlist:{playlist_id}", super::radio::RADIO_CONTEXT_PREFIX);
+        self.station_task = Some(cx.spawn(async move |this, cx| {
+            let mut first_error: Option<innertube::Error> = None;
+            let try_native = remote_id
+                .as_deref()
+                .filter(|id| !crate::soundcloud::account::is_soundcloud_id(id))
+                .map(str::to_owned);
+            if let Some(yt_id) = try_native {
+                let result =
+                    runtime::io(async move { innertube::catalog::playlist_radio(&yt_id).await })
+                        .await;
+                let keep_going = this.update(cx, |this, cx| {
+                    if this.station_token != token {
+                        return None;
+                    }
+                    let result = result.map_err(innertube::Error::from).and_then(|r| r);
+                    match super::radio::classify_native_station(
+                        result,
+                        hooks::is_hidden,
+                        super::radio::RADIO_QUEUE_SIZE,
+                    ) {
+                        super::radio::NativeOutcome::Start(queue) => {
+                            this.station_task = None;
+                            this.drop_extension();
+                            this.core.start_station(queue, context.clone());
+                            this.start(cx);
+                            None
+                        }
+                        super::radio::NativeOutcome::Fallback(error) => Some(error),
+                        super::radio::NativeOutcome::Abort(error) => {
+                            this.finish_station_failure(error.message_key(), cx);
+                            None
+                        }
+                    }
+                });
+                match keep_going {
+                    Ok(Some(error)) => first_error = error,
+                    Ok(None) | Err(_) => return,
+                }
+            }
+
+            let fallback = runtime::io(super::radio::collect_fallback_station(
+                remote_id,
+                tracks,
+                first_error,
+                |id| async move { sources::playlist(&id).await.map(|details| details.tracks) },
+                |seed| async move { sources::radio(&seed).await },
+            ))
+            .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.station_token != token {
+                    return;
+                }
+                match fallback.map_err(innertube::Error::from).and_then(|r| r) {
+                    Ok(data) => {
+                        let queue = super::radio::blend_radio_batches(
+                            data.batches,
+                            &data.exclude_ids,
+                            hooks::is_hidden,
+                            super::radio::RADIO_QUEUE_SIZE,
+                        );
+                        if !queue.is_empty() {
+                            this.station_task = None;
+                            this.drop_extension();
+                            this.core.start_station(queue, context);
+                            this.start(cx);
+                        } else {
+                            let key =
+                                super::radio::empty_station_title_key(data.first_error.as_ref());
+                            this.finish_station_failure(key, cx);
+                        }
+                    }
+                    Err(error) => this.finish_station_failure(error.message_key(), cx),
+                }
+            });
+        }));
+        true
+    }
+
+    fn finish_station_failure(&mut self, title_key: &'static str, cx: &mut Context<Self>) {
+        self.station_task = None;
+        if self.current_track().is_none() && self.core.state.status == PlayerStatus::Loading {
+            self.core.state.status = PlayerStatus::Idle;
+        }
+        cx.emit(PlayerEvent::Error(Failure {
+            title_key,
+            description_key: None,
+            description: None,
+            skip: false,
+        }));
+        self.commit(cx);
+    }
+
     /// Call after a track or artist was hidden.
     pub fn drop_hidden(&mut self, cx: &mut Context<Self>) {
         if self.core.drop_hidden(hooks::is_hidden) {
@@ -177,7 +302,11 @@ impl Player {
     }
 
     pub fn pause(&mut self, cx: &mut Context<Self>) {
+        let cancelled = self.cancel_station();
         if self.current_track().is_none() {
+            if cancelled {
+                self.commit(cx);
+            }
             return;
         }
         if self.load_task.is_some() {
@@ -334,6 +463,7 @@ impl Player {
 
     /// Stops and forgets the listening session (sign out).
     pub fn stop_and_clear(&mut self, cx: &mut Context<Self>) {
+        self.cancel_station();
         self.drop_extension();
         self.unload();
         self.preload_task = None;

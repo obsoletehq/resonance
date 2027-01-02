@@ -519,6 +519,7 @@
     "min": "Min.",
     "sec": "Sek.",
     "empty_title": "Diese Playlist ist leer",
+    "station_empty": "Keine abspielbaren Titel für diese Station gefunden",
     "empty_subtitle": "Suche nach Titeln, die du hinzufügen möchtest"
   },
   "search": {
