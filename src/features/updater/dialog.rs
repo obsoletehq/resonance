@@ -55,12 +55,13 @@ fn reset(cx: &mut gpui::App) {
     Updater::global(cx).update(cx, |updater, cx| updater.reset(cx));
 }
 
-/// Closing the toast of a downloaded update drops the update. The "Install" button closes the
-/// toast as well, but by then the update is no longer waiting.
-fn drop_downloaded(cx: &mut gpui::App) {
-    if Updater::global(cx).read(cx).status == UpdaterStatus::Downloaded {
-        reset(cx);
-    }
+/// Closing the toast of a downloaded update hides the prompt while keeping the file cached.
+fn dismiss_downloaded(cx: &mut gpui::App) {
+    Updater::global(cx).update(cx, |updater, cx| updater.close_dialog(cx));
+}
+
+fn clear_error(cx: &mut gpui::App) {
+    Updater::global(cx).update(cx, |updater, cx| updater.clear_error(cx));
 }
 
 fn sync_toast(cx: &mut gpui::App) {
@@ -69,13 +70,14 @@ fn sync_toast(cx: &mut gpui::App) {
         .update_info
         .as_ref()
         .map_or_else(String::new, |info| info.version.clone());
+    let version_label = if version.is_empty() {
+        String::new()
+    } else {
+        format!("v{version}")
+    };
     match updater.status {
         UpdaterStatus::Downloading => {
-            let mut description = if version.is_empty() {
-                String::new()
-            } else {
-                format!("v{version}")
-            };
+            let mut description = version_label;
             if let Some(progress) = updater.download_progress.filter(|p| p.total > 0) {
                 if !description.is_empty() {
                     description.push_str(" · ");
@@ -99,27 +101,43 @@ fn sync_toast(cx: &mut gpui::App) {
             );
         }
         UpdaterStatus::Downloaded => {
+            if updater.is_dialog_open {
+                ui::dismiss(cx, TOAST_ID);
+            } else {
+                ui::show(
+                    cx,
+                    i18n::t("updater.downloaded_title"),
+                    ToastVariant::Checkmark,
+                    ToastOptions::default()
+                        .id(TOAST_ID)
+                        .description(i18n::t_with(
+                            "updater.downloaded_desc",
+                            &[("version", &version)],
+                        ))
+                        .persistent()
+                        .action(ToastAction::new(
+                            i18n::t("updater.install_button"),
+                            // deferred: the toast closes after this handler, and an error must stay
+                            |_, cx| {
+                                cx.defer(|cx| {
+                                    Updater::global(cx)
+                                        .update(cx, |updater, cx| updater.install(cx));
+                                });
+                            },
+                        ))
+                        .on_dismiss(dismiss_downloaded),
+                );
+            }
+        }
+        UpdaterStatus::Installing => {
             ui::show(
                 cx,
-                i18n::t("updater.downloaded_title"),
-                ToastVariant::Checkmark,
+                i18n::t("updater.install_button"),
+                ToastVariant::Loader,
                 ToastOptions::default()
                     .id(TOAST_ID)
-                    .description(i18n::t_with(
-                        "updater.downloaded_desc",
-                        &[("version", &version)],
-                    ))
-                    .persistent()
-                    .action(ToastAction::new(
-                        i18n::t("updater.install_button"),
-                        // deferred: the toast closes after this handler, and an error must stay
-                        |_, cx| {
-                            cx.defer(|cx| {
-                                Updater::global(cx).update(cx, |updater, cx| updater.install(cx));
-                            });
-                        },
-                    ))
-                    .on_dismiss(drop_downloaded),
+                    .description(version_label)
+                    .persistent(),
             );
         }
         UpdaterStatus::Error => {
@@ -132,7 +150,7 @@ fn sync_toast(cx: &mut gpui::App) {
                         .id(TOAST_ID)
                         .description(error)
                         .duration(std::time::Duration::from_secs(6))
-                        .on_dismiss(reset),
+                        .on_dismiss(clear_error),
                 );
             }
         }
@@ -151,6 +169,7 @@ impl Render for UpdateDialog {
             .map(|info| info.version.clone());
         let open = version.is_some()
             && (updater.is_dialog_open || Modals::global(cx).read(cx).open == Some(Modal::Update));
+        let is_downloaded = updater.status == UpdaterStatus::Downloaded;
         let version = version.unwrap_or_default();
         let url = release_url(&version);
         let colors = cx.colors();
@@ -235,9 +254,19 @@ impl Render for UpdateDialog {
                             .child(
                                 DialogButton::new("update-now")
                                     .primary()
-                                    .label(i18n::t("updater.update_button"))
-                                    .on_click(|_, _, cx| {
-                                        answer(cx, |updater, cx| updater.download(cx));
+                                    .label(i18n::t(if is_downloaded {
+                                        "updater.install_button"
+                                    } else {
+                                        "updater.update_button"
+                                    }))
+                                    .on_click(move |_, _, cx| {
+                                        answer(cx, move |updater, cx| {
+                                            if is_downloaded {
+                                                updater.install(cx);
+                                            } else {
+                                                updater.download(cx);
+                                            }
+                                        });
                                     }),
                             ),
                     ),

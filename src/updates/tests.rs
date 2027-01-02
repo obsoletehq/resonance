@@ -10,6 +10,7 @@ fn release(tag: &str, files: &[&str]) -> Release {
             .map(|name| Asset {
                 name: (*name).to_owned(),
                 browser_download_url: format!("https://example.com/{tag}/{name}"),
+                size: 0,
             })
             .collect(),
     }
@@ -254,6 +255,116 @@ fn unpacks_the_app_out_of_the_image_and_swaps_it_in() {
         fs::read_to_string(beside(&current, "old").join("Contents/MacOS/resonance")).unwrap(),
         "current"
     );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn writes_download_atomically_and_checks_cached_size() {
+    let dir = folder("cached-size");
+    let executable = dir.join("resonance.exe");
+    let update = Update::sample_with_size("9.9.1", 5);
+    let target = download_path(&executable, &update);
+    let _ = remove(&target);
+
+    assert_eq!(downloaded_path(&update, &executable), None);
+
+    write_download(&target, b"12345").unwrap();
+    assert!(!beside(&target, "part").exists());
+    assert_eq!(downloaded_path(&update, &executable), Some(target.clone()));
+
+    let wrong_size = Update::sample_with_size("9.9.1", 6);
+    assert_eq!(downloaded_path(&wrong_size, &executable), None);
+
+    write_download(&target, b"").unwrap();
+    let unknown_size = Update::sample_with_size("9.9.1", 0);
+    assert_eq!(downloaded_path(&unknown_size, &executable), None);
+
+    let _ = remove(&target);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn cleans_up_stale_updates_and_preserves_newer_and_unrelated_files() {
+    let dir = folder("cleanup");
+    let current = Version::new(2, 1, 0);
+
+    let updates_dir = dir.join("updates");
+    fs::create_dir_all(updates_dir.join("Resonance.app/Contents")).unwrap();
+    fs::write(updates_dir.join("Resonance_2.0.0_macos-arm64.dmg"), "old").unwrap();
+    fs::write(updates_dir.join("Resonance_2.1.0_macos-arm64.dmg"), "same").unwrap();
+    fs::write(updates_dir.join("Resonance_2.2.0_macos-arm64.dmg"), "new").unwrap();
+    fs::write(
+        updates_dir.join("Resonance_2.2.0_macos-arm64.dmg.part"),
+        "part",
+    )
+    .unwrap();
+    fs::write(updates_dir.join("notes.txt"), "keep").unwrap();
+
+    cleanup_updates_dir(&updates_dir, &current);
+
+    assert!(!updates_dir.join("Resonance.app").exists());
+    assert!(!updates_dir.join("Resonance_2.0.0_macos-arm64.dmg").exists());
+    assert!(!updates_dir.join("Resonance_2.1.0_macos-arm64.dmg").exists());
+    assert!(updates_dir.join("Resonance_2.2.0_macos-arm64.dmg").exists());
+    assert!(!updates_dir.join("Resonance_2.2.0_macos-arm64.dmg.part").exists());
+    assert!(updates_dir.join("notes.txt").exists());
+
+    let win_dir = dir.join("win");
+    fs::create_dir_all(&win_dir).unwrap();
+    let exe = win_dir.join("resonance.exe");
+    fs::write(&exe, "exe").unwrap();
+    fs::write(win_dir.join("resonance.exe.2.0.0.new"), "old").unwrap();
+    fs::write(win_dir.join("resonance.exe.2.1.0.new"), "same").unwrap();
+    fs::write(win_dir.join("resonance.exe.2.2.0.new"), "new").unwrap();
+    fs::write(win_dir.join("resonance.exe.2.2.0.new.part"), "part").unwrap();
+    fs::write(win_dir.join("resonance.exe.new"), "legacy").unwrap();
+    fs::write(win_dir.join("resonance.exe.config"), "keep").unwrap();
+    fs::write(win_dir.join("other.2.0.0.new"), "keep").unwrap();
+
+    cleanup_windows_downloads(&exe, &current);
+
+    assert!(!win_dir.join("resonance.exe.2.0.0.new").exists());
+    assert!(!win_dir.join("resonance.exe.2.1.0.new").exists());
+    assert!(win_dir.join("resonance.exe.2.2.0.new").exists());
+    assert!(!win_dir.join("resonance.exe.2.2.0.new.part").exists());
+    assert!(!win_dir.join("resonance.exe.new").exists());
+    assert!(win_dir.join("resonance.exe.config").exists());
+    assert!(win_dir.join("other.2.0.0.new").exists());
+
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn relaunch_command_passes_dummy_zero_arg_before_pid_and_target() {
+    let command = relaunch_command(4242, Path::new("/Applications/Resonance.app"));
+    assert_eq!(command.get_program(), "/bin/sh");
+    let args: Vec<_> = command.get_args().collect();
+    assert_eq!(
+        args,
+        vec![
+            "-c",
+            RELAUNCH_SCRIPT,
+            "_",
+            "4242",
+            "/Applications/Resonance.app"
+        ]
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn corrupt_image_is_removed_when_install_app_fails() {
+    let dir = folder("corrupt-dmg");
+    let bundle = dir.join("Resonance.app");
+    let executable = bundle.join("Contents/MacOS/resonance");
+    fs::create_dir_all(executable.parent().unwrap()).unwrap();
+    fs::write(&executable, "current").unwrap();
+    let corrupt_dmg = dir.join("Resonance_2.9.0_macos-arm64.dmg");
+    fs::write(&corrupt_dmg, b"not a valid disk image").unwrap();
+
+    assert!(install_app(&corrupt_dmg, &executable).is_err());
+    assert!(!corrupt_dmg.exists());
     fs::remove_dir_all(dir).unwrap();
 }
 

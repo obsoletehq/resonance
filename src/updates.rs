@@ -81,6 +81,8 @@ struct Release {
 struct Asset {
     name: String,
     browser_download_url: String,
+    #[serde(default)]
+    size: u64,
 }
 
 /// A newer release with a file for this system.
@@ -90,17 +92,23 @@ pub struct Update {
     pub notes: Option<String>,
     file: String,
     url: String,
+    size: u64,
 }
 
 #[cfg(test)]
 impl Update {
     pub fn sample(version: &str) -> Self {
-        let file = windows_file_name(version);
+        Self::sample_with_size(version, 0)
+    }
+
+    pub fn sample_with_size(version: &str, size: u64) -> Self {
+        let file = file_name(version).unwrap_or_else(|| windows_file_name(version));
         Self {
             version: version.to_owned(),
             notes: None,
             url: format!("https://example.com/{file}"),
             file,
+            size,
         }
     }
 }
@@ -158,16 +166,16 @@ fn newest(
                     .assets
                     .iter()
                     .find(|asset| asset.name == name)
-                    .map(|asset| asset.browser_download_url.clone())
+                    .map(|asset| (asset.browser_download_url.clone(), asset.size))
             };
             let version_text = version.to_string();
             let file = file_name(&version_text);
-            let (file, url) = match find(&file) {
-                Some(url) => (file, url),
+            let (file, url, size) = match find(&file) {
+                Some((url, size)) => (file, url, size),
                 None => {
                     let legacy = legacy_file_name(&version_text);
-                    let url = find(&legacy)?;
-                    (legacy, url)
+                    let (url, size) = find(&legacy)?;
+                    (legacy, url, size)
                 }
             };
             let update = Update {
@@ -175,6 +183,7 @@ fn newest(
                 url,
                 notes: release.body.filter(|body| !body.trim().is_empty()),
                 file,
+                size,
             };
             Some((version, update))
         })
@@ -212,7 +221,7 @@ fn newest_for_this_system(releases: Vec<Release>, current: &Version) -> Option<U
     )
 }
 
-/// Downloads an update and puts it beside the running executable.
+/// Downloads an update and puts it beside the running executable (or in the updates folder).
 /// `progress` hears the bytes so far and the whole size (0 when unknown).
 pub async fn download(
     update: &Update,
@@ -221,27 +230,63 @@ pub async fn download(
 ) -> Result<PathBuf, UpdateError> {
     let answer = HTTP.get(&update.url).send().await?.error_for_status()?;
     let bytes = read(answer, progress).await?;
-    let target = download_path(executable, &update.file);
+    let target = download_path(executable, update);
     // writing tens of megabytes would hold up the network threads
-    tokio::task::spawn_blocking(move || {
-        if let Some(folder) = target.parent() {
-            fs::create_dir_all(folder).map_err(UpdateError::Folder)?;
-        }
-        fs::write(&target, &bytes).map_err(UpdateError::Folder)?;
-        make_executable(&target).map_err(UpdateError::Folder)?;
-        Ok(target)
-    })
-    .await
-    .map_err(|error| UpdateError::Install(io::Error::other(error)))?
+    tokio::task::spawn_blocking(move || write_download(&target, &bytes))
+        .await
+        .map_err(|error| UpdateError::Install(io::Error::other(error)))?
+}
+
+/// Writes `bytes` to a sibling `.part` file and renames it into place so `target` is never partial.
+fn write_download(target: &Path, bytes: &[u8]) -> Result<PathBuf, UpdateError> {
+    if let Some(folder) = target.parent() {
+        fs::create_dir_all(folder).map_err(UpdateError::Folder)?;
+    }
+    let part = beside(target, "part");
+    let written = fs::write(&part, bytes)
+        .and_then(|()| make_executable(&part))
+        .and_then(|()| {
+            if cfg!(windows) {
+                let _ = remove(target);
+            }
+            fs::rename(&part, target)
+        });
+    if let Err(error) = written {
+        let _ = remove(&part);
+        return Err(UpdateError::Folder(error));
+    }
+    Ok(target.to_path_buf())
+}
+
+/// Returns the cached download for `update` if a complete file is already on disk.
+pub fn downloaded_path(update: &Update, executable: &Path) -> Option<PathBuf> {
+    let path = download_path(executable, update);
+    let meta = fs::metadata(&path).ok()?;
+    if !meta.is_file() {
+        return None;
+    }
+    let valid_size = if update.size > 0 {
+        meta.len() == update.size
+    } else {
+        meta.len() > 0
+    };
+    valid_size.then_some(path)
+}
+
+#[cfg(test)]
+pub(crate) fn seed_download(update: &Update, executable: &Path, bytes: &[u8]) -> PathBuf {
+    let target = download_path(executable, update);
+    write_download(&target, bytes).expect("seed test download")
 }
 
 /// Where the downloaded file waits. Windows renames it over the running executable, so it goes
-/// beside it; an app bundle must not be written into, so the others unpack from the data folder.
-fn download_path(executable: &Path, file: &str) -> PathBuf {
+/// beside it keyed by version; an app bundle must not be written into, so the others unpack from
+/// the data folder.
+fn download_path(executable: &Path, update: &Update) -> PathBuf {
     if cfg!(windows) {
-        beside(executable, "new")
+        beside(executable, &format!("{}.new", update.version))
     } else {
-        crate::storage::data_dir().join("updates").join(file)
+        crate::storage::data_dir().join("updates").join(&update.file)
     }
 }
 
@@ -391,6 +436,47 @@ fn app_bundle(executable: &Path) -> Result<PathBuf, UpdateError> {
         })
 }
 
+#[cfg(target_os = "macos")]
+const RELAUNCH_SCRIPT: &str = r#"
+pid="$1"
+target="$2"
+while kill -0 "$pid" 2>/dev/null; do
+    /bin/sleep 0.1
+done
+/bin/sleep 0.2
+case "$target" in
+    *.app) /usr/bin/open -n "$target" ;;
+    *) "$target" ;;
+esac
+"#;
+
+#[cfg(target_os = "macos")]
+fn relaunch_command(pid: u32, target: &Path) -> std::process::Command {
+    use std::{os::unix::process::CommandExt as _, process::Stdio};
+
+    let mut command = std::process::Command::new("/bin/sh");
+    command
+        .arg("-c")
+        .arg(RELAUNCH_SCRIPT)
+        .arg("_")
+        .arg(pid.to_string())
+        .arg(target)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0);
+    command
+}
+
+/// Spawns a detached helper that waits for this process to exit and launches `target`.
+#[cfg(target_os = "macos")]
+pub fn relaunch(target: &Path) -> Result<(), UpdateError> {
+    relaunch_command(std::process::id(), target)
+        .spawn()
+        .map(|_| ())
+        .map_err(UpdateError::Install)
+}
+
 /// Unpacks the app out of the disk image the release ships, then swaps it in.
 #[cfg(target_os = "macos")]
 fn install_app(downloaded: &Path, executable: &Path) -> Result<(), UpdateError> {
@@ -398,7 +484,11 @@ fn install_app(downloaded: &Path, executable: &Path) -> Result<(), UpdateError> 
     let staged = crate::storage::data_dir()
         .join("updates")
         .join("Resonance.app");
-    unpack_image(downloaded, &staged)?;
+    if let Err(error) = unpack_image(downloaded, &staged) {
+        // drop corrupt or unmountable images so retries re-download cleanly
+        let _ = remove(downloaded);
+        return Err(error);
+    }
     replace_bundle(&staged, &bundle)
 }
 
@@ -475,7 +565,75 @@ pub fn remove(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Deletes the version that the last update replaced.
+/// Parses the version from a cached updater filename (`Resonance_<ver>_*` or `Liner_<ver>_*`).
+fn cached_file_version(name: &str) -> Option<Version> {
+    let rest = name
+        .strip_prefix("Resonance_")
+        .or_else(|| name.strip_prefix("Liner_"))?;
+    let version = rest.split('_').next()?;
+    Version::parse(version).ok()
+}
+
+/// Removes stale cached updates (`<= current`), partial `.part` files, and the macOS staging dir
+/// without touching unrelated files or cached downloads for newer versions.
+fn cleanup_updates_dir(dir: &Path, current: &Version) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        if name == "Resonance.app" && path.is_dir() {
+            let _ = fs::remove_dir_all(&path);
+            continue;
+        }
+        let is_updater_part = name.ends_with(".part")
+            && (name.starts_with("Resonance_") || name.starts_with("Liner_"));
+        if is_updater_part || cached_file_version(&name).is_some_and(|version| version <= *current)
+        {
+            let _ = remove(&path);
+        }
+    }
+}
+
+/// Removes stale Windows `<exe>.<ver>.new` (`<= current`), legacy `<exe>.new`, and `.part` files
+/// beside `executable`, leaving newer cached updates and unrelated files intact.
+fn cleanup_windows_downloads(executable: &Path, current: &Version) {
+    let (Some(parent), Some(exe_name)) = (
+        executable.parent(),
+        executable.file_name().and_then(|name| name.to_str()),
+    ) else {
+        return;
+    };
+    let prefix = format!("{exe_name}.");
+    let Ok(entries) = fs::read_dir(parent) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        let Some(rest) = name.strip_prefix(&prefix) else {
+            continue;
+        };
+        let stale = if rest == "new" || rest == "new.part" {
+            true
+        } else if let Some(version) = rest.strip_suffix(".new.part") {
+            Version::parse(version).is_ok()
+        } else if let Some(version) = rest.strip_suffix(".new") {
+            Version::parse(version).is_ok_and(|version| version <= *current)
+        } else {
+            false
+        };
+        if stale {
+            let _ = remove(&entry.path());
+        }
+    }
+}
+
+/// Deletes the version that the last update replaced, plus stale cached downloads.
 pub fn remove_previous() {
     let Ok(executable) = std::env::current_exe() else {
         return;
@@ -488,6 +646,13 @@ pub fn remove_previous() {
     let removed = remove(&beside(&running_file(&executable), "old")).map_err(UpdateError::Install);
     if let Err(error) = removed {
         log::warn!("the previous version stays on the disk: {error}");
+    }
+    if let Ok(current) = Version::parse(VERSION) {
+        if cfg!(windows) {
+            cleanup_windows_downloads(&executable, &current);
+        } else {
+            cleanup_updates_dir(&crate::storage::data_dir().join("updates"), &current);
+        }
     }
 }
 
