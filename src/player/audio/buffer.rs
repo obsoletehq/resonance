@@ -82,10 +82,16 @@ impl Inner {
 
     /// The next range to fetch: at the reader first, then whatever is left before it.
     fn next_gap(&self) -> Option<(u64, u64)> {
-        let start = self.covered_to(self.want);
+        let mut start = self.covered_to(self.want);
         if self.len.is_some_and(|len| start >= len) {
-            // the reader is at the end; a seek wakes the downloader again
-            return None;
+            if !self.retain {
+                // the reader is at the end; a seek wakes the downloader again
+                return None;
+            }
+            start = self.covered_to(0);
+            if self.len.is_some_and(|len| start >= len) {
+                return None;
+            }
         }
         let next_piece = self.pieces.range(start + 1..).next().map(|(s, _)| *s);
         let end = [Some(start + CHUNK), next_piece, self.len]
@@ -399,12 +405,31 @@ async fn download(
         }
         match result {
             Ok(bytes) => {
+                let empty_before_known_len = bytes.is_empty()
+                    && buffer.inner.lock().len.is_some_and(|len| start < len);
+                if empty_before_known_len {
+                    failures += 1;
+                    if failures > RETRIES {
+                        let error = innertube::Error::Network(format!(
+                            "chunk {start}-{} returned 0 bytes",
+                            end - 1
+                        ));
+                        log::warn!("audio download failed: {error}");
+                        buffer.inner.lock().error = Some(error);
+                        buffer.arrived.notify_all();
+                        return;
+                    }
+                    tokio::time::sleep(Duration::from_millis(400 << failures)).await;
+                    continue;
+                }
                 (failures, swaps) = (0, 0);
                 let (take, total, covered) = {
                     let mut inner = buffer.inner.lock();
                     let take = bytes.len().min((end - start) as usize);
                     if take == 0 {
-                        inner.len = Some(start);
+                        if inner.len.is_none() {
+                            inner.len = Some(start);
+                        }
                     } else {
                         // without a known length a short answer marks the end
                         if inner.len.is_none() && (take as u64) + 1 < end - start {
@@ -460,18 +485,25 @@ async fn download(
         }
     }
     if let Some(on_complete) = on_complete {
-        let bytes: Vec<u8> = {
+        let complete_bytes: Option<Vec<u8>> = {
             let mut inner = buffer.inner.lock();
             let total: usize = inner.pieces.values().map(Vec::len).sum();
-            let pieces = std::mem::take(&mut inner.pieces);
-            let mut bytes = Vec::with_capacity(total);
-            for piece in pieces.into_values() {
-                bytes.extend_from_slice(&piece);
+            let intact = inner.len.is_none_or(|len| total as u64 == len);
+            if !intact {
+                None
+            } else {
+                let pieces = std::mem::take(&mut inner.pieces);
+                let mut bytes = Vec::with_capacity(total);
+                for piece in pieces.into_values() {
+                    bytes.extend_from_slice(&piece);
+                }
+                Some(bytes)
             }
-            bytes
         };
-        progressive.finish(true);
-        tokio::task::spawn_blocking(move || on_complete(bytes));
+        progressive.finish(complete_bytes.is_some());
+        if let Some(bytes) = complete_bytes {
+            tokio::task::spawn_blocking(move || on_complete(bytes));
+        }
     } else {
         progressive.finish(true);
     }
@@ -852,5 +884,21 @@ mod tests {
         let bytes = read_all(&source).unwrap();
         assert_eq!(bytes, vec![7u8; 2500]);
         innertube::audio::clear_state();
+    }
+
+    #[test]
+    fn retain_next_gap_wraps_to_download_missing_middle() {
+        let mut inner = Inner {
+            len: Some(3 * CHUNK),
+            want: 2 * CHUNK,
+            retain: true,
+            ..Default::default()
+        };
+        inner.pieces.insert(2 * CHUNK, vec![1u8; CHUNK as usize]);
+        assert_eq!(inner.next_gap(), Some((0, CHUNK)));
+        inner.pieces.insert(0, vec![1u8; CHUNK as usize]);
+        assert_eq!(inner.next_gap(), Some((CHUNK, 2 * CHUNK)));
+        inner.pieces.insert(CHUNK, vec![1u8; CHUNK as usize]);
+        assert_eq!(inner.next_gap(), None);
     }
 }

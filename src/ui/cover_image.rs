@@ -1,7 +1,11 @@
 //! `features/covers/ui/{CoverImage,AppImage}.tsx` and `lib/coverArt.ts`: artwork with placeholder,
 //! retries, the `hqdefault` fallback and the letterbox crop.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    hash::{Hash, Hasher},
+    sync::Arc,
+    time::Duration,
+};
 
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, AppContext as _, Asset, Corners, Div, Hsla,
@@ -18,11 +22,45 @@ use crate::{
 const RETRY_DELAYS: [u64; 3] = [1, 5, 20];
 const DEFAULT_DISPLAY: f32 = 140.;
 
-#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 struct CoverKey {
+    /// Canonical cache key with volatile `i.ytimg.com` signing params stripped.
+    cache_key: SharedString,
+    /// Full URL passed to HTTP fetch on a cache miss.
     url: SharedString,
     square: bool,
     max_side: u32,
+}
+
+impl CoverKey {
+    fn new(raw_url: &str, square: bool, max_side: u32) -> Self {
+        let sized = cover::sized(raw_url, max_side);
+        let cache_key = cover::canonical_cache_url(&sized).into_owned().into();
+        Self {
+            cache_key,
+            url: sized.into(),
+            square,
+            max_side,
+        }
+    }
+}
+
+impl PartialEq for CoverKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.cache_key == other.cache_key
+            && self.square == other.square
+            && self.max_side == other.max_side
+    }
+}
+
+impl Eq for CoverKey {}
+
+impl Hash for CoverKey {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.cache_key.hash(state);
+        self.square.hash(state);
+        self.max_side.hash(state);
+    }
 }
 
 enum CoverAsset {}
@@ -38,6 +76,19 @@ impl Asset for CoverAsset {
     }
 }
 
+/// Snaps pixel sizes to shared cache tiers so sidebar, row, hero, and card covers reuse
+/// the same downloaded and decoded asset instead of fetching separate sizes (64/128/192/320/384).
+fn cover_tier(pixels: f32) -> u32 {
+    let needed = pixels.ceil().max(1.) as u32;
+    if needed <= 128 {
+        128
+    } else if needed <= 384 {
+        384
+    } else {
+        needed.div_ceil(128) * 128
+    }
+}
+
 fn hq_fallback(url: &str) -> Option<String> {
     ["/maxresdefault.jpg", "/sddefault.jpg"]
         .iter()
@@ -45,12 +96,12 @@ fn hq_fallback(url: &str) -> Option<String> {
         .map(|name| url.replace(name, "/hqdefault.jpg"))
 }
 
-async fn fetch(mut url: String) -> anyhow::Result<bytes::Bytes> {
+async fn fetch(mut url: String, use_cache: bool) -> anyhow::Result<(String, bytes::Bytes, bool)> {
     let remote = url.starts_with("http");
     let mut attempt = 0;
     loop {
-        let error = match blur::load_bytes(url.clone()).await {
-            Ok(bytes) => return Ok(bytes),
+        let error = match blur::load_bytes_tracked(url.clone(), use_cache).await {
+            Ok((bytes, from_cache)) => return Ok((url, bytes, from_cache)),
             Err(error) => error,
         };
         let refused = error
@@ -70,8 +121,16 @@ async fn fetch(mut url: String) -> anyhow::Result<bytes::Bytes> {
 }
 
 async fn load_cover(key: CoverKey) -> anyhow::Result<Arc<RenderImage>> {
-    let bytes = fetch(key.url.to_string()).await?;
-    let mut image = blur::decode(bytes).await?;
+    let (fetched_url, bytes, from_cache) = fetch(key.url.to_string(), true).await?;
+    let mut image = match blur::decode(bytes).await {
+        Ok(image) => image,
+        Err(_) if from_cache => {
+            blur::evict_disk_cache_now(&fetched_url).await;
+            let (_, fresh, _) = fetch(fetched_url, false).await?;
+            blur::decode(fresh).await?
+        }
+        Err(error) => return Err(error),
+    };
     blur::blocking(move || {
         let (width, height) = (image.width(), image.height());
         // a 4:3 video thumbnail has black bars: take the centre square inside them (`scale(1.34)`)
@@ -266,16 +325,30 @@ impl RenderOnce for CoverImage {
         }
 
         let scale = window.scale_factor().clamp(1., 2.);
-        let max_side = ((self.display * scale).ceil().max(1.) as u32).div_ceil(64) * 64;
-        let key = CoverKey {
-            url: cover::sized(&self.url, max_side).into(),
-            square: self.square,
-            max_side,
-        };
-        let id = SharedString::from(format!("cover-{}-{}", key.url, max_side));
+        let max_side = cover_tier(self.display * scale);
+        let key = CoverKey::new(&self.url, self.square, max_side);
+        let id = SharedString::from(format!("cover-{}-{}", key.cache_key, max_side));
         let waited = window.use_keyed_state(id.clone(), cx, |_, _| false);
         match window.use_asset::<CoverAsset>(&key, cx) {
             None => {
+                // Show an already-cached 128px thumbnail immediately while the larger tier loads
+                // (for example when opening a playlist page from the sidebar).
+                let preview = (max_side > 128)
+                    .then(|| {
+                        let preview_key = CoverKey::new(&self.url, self.square, 128);
+                        match cx.fetch_asset::<CoverAsset>(&preview_key) {
+                            Some(Ok(image)) => Some(image),
+                            _ => None,
+                        }
+                    })
+                    .flatten();
+                if let Some(image) = preview {
+                    let picture = rounded(img(image), corners)
+                        .size_full()
+                        .object_fit(ObjectFit::Cover)
+                        .grayscale(self.grayscale);
+                    return base.child(picture).children(overlay);
+                }
                 waited.update(cx, |waited, _| *waited = true);
                 let color = self.placeholder.unwrap_or(colors.bg_panel);
                 let block = rounded(div(), corners).size_full().bg(color);
@@ -337,5 +410,17 @@ mod tests {
             Some("https://i.ytimg.com/vi/x/hqdefault.jpg")
         );
         assert_eq!(hq_fallback("https://i.ytimg.com/vi/x/hqdefault.jpg"), None);
+    }
+
+    #[test]
+    fn cover_tier_snaps_to_shared_cache_sizes() {
+        assert_eq!(cover_tier(40.), 128);
+        assert_eq!(cover_tier(80.), 128);
+        assert_eq!(cover_tier(128.), 128);
+        assert_eq!(cover_tier(140.), 384);
+        assert_eq!(cover_tier(280.), 384);
+        assert_eq!(cover_tier(360.), 384);
+        assert_eq!(cover_tier(384.), 384);
+        assert_eq!(cover_tier(450.), 512);
     }
 }

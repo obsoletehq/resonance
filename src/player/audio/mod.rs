@@ -276,7 +276,8 @@ impl Worker {
         let Some((_, ring)) = &self.output else {
             return false;
         };
-        let room = ring.queued() < (RING_SECONDS * self.sample_rate() as f32 * 0.9) as u64;
+        let room = ring.queued() < (RING_SECONDS * self.sample_rate() as f32 * 0.9) as u64
+            && ring.free() > 0;
         room && (!current.eof || current.sent < current.pending.len())
     }
 
@@ -459,7 +460,7 @@ impl Worker {
             self.restart(seconds);
             return;
         }
-        if self.shared.playing.load(Ordering::Acquire) {
+        if self.shared.playing.load(Ordering::Acquire) || ring.has_pending_flush() {
             self.idle_since = None;
             output.set_running(true);
         } else if self.idle_since.get_or_insert_with(Instant::now).elapsed() > IDLE_SUSPEND {
@@ -502,7 +503,12 @@ impl Worker {
             current.pushed += count as u64;
             let left = (current.pending.len() - current.sent) as f64;
             let seconds_per_frame = current.chain.seconds_per_frame();
-            self.shared.markers.lock().push_back(Marker {
+            let played = ring.played();
+            let mut markers = self.shared.markers.lock();
+            while markers.front().is_some_and(|m| m.end_frame < played) {
+                markers.pop_front();
+            }
+            markers.push_back(Marker {
                 end_frame: ring.head(),
                 end_seconds: current.seconds - left * seconds_per_frame,
                 seconds_per_frame,

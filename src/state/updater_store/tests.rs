@@ -1,4 +1,4 @@
-use gpui::{AppContext as _, Entity, TestAppContext};
+use gpui::{Entity, TestAppContext};
 
 use super::*;
 

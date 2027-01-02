@@ -280,7 +280,7 @@ impl AddToPlaylist {
                     .first()
                     .map_or_else(String::new, |url| (*url).to_owned())
             },
-            |path| format!("file://{}", path.display()),
+            |path| crate::util::cover::file_url(path),
         );
         let id = playlist.id.clone();
         let title = playlist.title.clone();

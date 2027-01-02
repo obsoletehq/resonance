@@ -6,3 +6,4 @@ pub mod cover;
 pub mod ease;
 pub mod format;
 pub mod image_cache;
+pub mod sha256;

@@ -21,8 +21,9 @@ use crate::{
     theme::{ActiveTheme as _, black, font, text, white},
     ui::{
         Button, CoverBanner, CoverCollage, CoverImage, DropdownMenu, HeroMeta, LibraryCover,
-        LibraryCoverKind, MenuAlign, MenuItem, PlayIcon, Spinner, ToastOptions, ToastVariant,
-        banner_title, hero_button, hero_glass, hero_glass_colors, hero_subtitle_line, show_toast,
+        LibraryCoverKind, MenuAlign, MenuItem, PauseIcon, PlayIcon, Spinner, ToastOptions,
+        ToastVariant, banner_title, hero_button, hero_glass, hero_glass_colors, hero_subtitle_line,
+        show_toast,
     },
     util::format,
 };
@@ -35,7 +36,7 @@ static LIKES_SWATCH: LazyLock<Option<SharedString>> = LazyLock::new(|| {
         .and_then(|()| swatch.save(&path).map_err(std::io::Error::other))
         .inspect_err(|error| log::warn!("likes banner swatch: {error}"))
         .ok()?;
-    Some(format!("file://{}", path.display()).into())
+    Some(crate::util::cover::file_url(&path).into())
 });
 
 const ADDED_FOR: Duration = Duration::from_millis(1200);
@@ -213,7 +214,7 @@ impl PlaylistPage {
                 editor
                     .w(px(420.))
                     .max_w_full()
-                    .text_size(text::HEADING)
+                    .text_size(text::LABEL)
                     .line_height(relative(1.3))
                     .text_color(cx.colors().text_secondary)
                     .into_any_element(),
@@ -366,12 +367,31 @@ impl PlaylistPage {
             self.cover_url()
         };
         let (rest, hover) = hero_glass_colors(cx);
+        let is_playing = Player::global(cx)
+            .read(cx)
+            .state()
+            .is_playing_context(&self.queue_context());
         let play = hero_button(Button::new("playlist-play"))
+            .min_w(px(132.))
             .px(px(22.))
             .disabled(empty)
-            .child(PlayIcon::new().size(px(16.)).color(colors.btn_primary_text))
-            .label(t("common.play_all"))
-            .on_click(cx.listener(|this, _, _, cx| this.play_all(cx)));
+            .child(if is_playing {
+                PauseIcon::new()
+                    .size(px(16.))
+                    .color(colors.btn_primary_text)
+                    .into_any_element()
+            } else {
+                PlayIcon::new()
+                    .size(px(16.))
+                    .color(colors.btn_primary_text)
+                    .into_any_element()
+            })
+            .label(t(if is_playing {
+                "common.pause"
+            } else {
+                "common.play_all"
+            }))
+            .on_click(cx.listener(|this, _, _, cx| this.toggle_play(cx)));
         let shuffle = glass_square("playlist-shuffle", "icons/lu/lu-shuffle.svg", cx)
             .icon_size(px(18.))
             .disabled(empty)

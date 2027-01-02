@@ -28,7 +28,7 @@ pub fn hero_title(title: impl Into<SharedString>, cx: &App) -> Div {
 pub fn hero_subtitle_line(subtitle: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .min_w_0()
-        .text_size(text::HEADING)
+        .text_size(text::LABEL)
         .font_weight(FontWeight::NORMAL)
         .line_height(relative(1.3))
         .text_color(cx.colors().text_secondary)
@@ -55,7 +55,7 @@ impl HeroSubtitle {
 impl RenderOnce for HeroSubtitle {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         ScrollableText::new(self.id, self.text)
-            .text_size(text::HEADING)
+            .text_size(text::LABEL)
             .font_weight(FontWeight::NORMAL)
             .line_height(relative(1.3))
             .text_color(cx.colors().text_secondary)

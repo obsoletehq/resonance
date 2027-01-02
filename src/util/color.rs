@@ -98,11 +98,6 @@ pub fn parse_hex(hex: &str) -> Option<[u8; 3]> {
     Some([(value >> 16) as u8, (value >> 8) as u8, value as u8])
 }
 
-/// Whether `value` is `#rrggbb`.
-pub fn is_hex_color(value: &str) -> bool {
-    parse_hex(value).is_some()
-}
-
 /// `#RRGGBB`.
 pub fn hsv_to_hex(Hsv { h, s, v }: Hsv) -> String {
     let hue = h.rem_euclid(360.);
@@ -139,58 +134,10 @@ pub fn hex_to_hsv(hex: &str) -> Hsv {
     }
 }
 
-/// WCAG relative luminance of `#rrggbb`.
-pub fn relative_luminance(hex: &str) -> f32 {
-    let linear = |channel: u8| {
-        let c = f32::from(channel) / 255.;
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    let [r, g, b] = parse_hex(hex).unwrap_or_default();
-    0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
-}
-
 fn square(image: &DynamicImage, side: u32) -> RgbaImage {
     image
         .resize_exact(side, side, FilterType::Triangle)
         .to_rgba8()
-}
-
-/// The most vivid mid-tone of the image, darkened to a deep fill (`extractDarkDominantRgb`).
-pub fn extract_dark_dominant(image: &DynamicImage) -> [u8; 3] {
-    let pixels = square(image, 32);
-    let mut sum = [0u32; 3];
-    let mut count = 0u32;
-    let mut best = [35u8, 35, 42];
-    let mut best_score = -1.0f32;
-    for pixel in pixels.pixels() {
-        let [r, g, b, a] = pixel.0;
-        if a < 128 {
-            continue;
-        }
-        let diff = f32::from(r.max(g).max(b) - r.min(g).min(b));
-        let lum = 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
-        if !(15. ..=240.).contains(&lum) {
-            continue;
-        }
-        let score = diff * (1. - (lum - 128.).abs() / 140.);
-        if score > best_score {
-            best_score = score;
-            best = [r, g, b];
-        }
-        sum[0] += u32::from(r);
-        sum[1] += u32::from(g);
-        sum[2] += u32::from(b);
-        count += 1;
-    }
-    if best_score <= 8. && count > 0 {
-        best = sum.map(|channel| (f64::from(channel) / f64::from(count)).round() as u8);
-    }
-    let (h, s, _) = rgb_to_hsl(best[0], best[1], best[2]);
-    hsl_to_rgb(h, (s * 1.15).clamp(0.4, 0.85), 0.17)
 }
 
 const HUE_BUCKETS: usize = 24;
@@ -299,13 +246,6 @@ pub fn tone_from_pixels(data: &[u8]) -> ImageTone {
     }
 }
 
-/// How lively a tinted surface should be for this tone, 0..1.
-pub fn vividness(tone: ImageTone) -> f32 {
-    let brightness = ((tone.luminance - 0.18) / 0.3).clamp(0., 1.);
-    let color = (tone.colorfulness / 0.4).clamp(0., 1.);
-    brightness * (0.35 + 0.65 * color)
-}
-
 /// A header fill in both themes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BannerColors {
@@ -313,20 +253,8 @@ pub struct BannerColors {
     pub light: [u8; 3],
 }
 
-static DOMINANT: LazyLock<Mutex<Lru<String, [u8; 3]>>> = LazyLock::new(|| Mutex::new(Lru::new(64)));
 static BANNER: LazyLock<Mutex<Lru<String, BannerColors>>> =
     LazyLock::new(|| Mutex::new(Lru::new(64)));
-
-/// [`extract_dark_dominant`] of the image at `url`, cached.
-pub async fn dominant(url: String) -> anyhow::Result<[u8; 3]> {
-    if let Some(found) = DOMINANT.lock().get(&url) {
-        return Ok(found);
-    }
-    let image = load_image(url.clone()).await?;
-    let color = blocking(move || extract_dark_dominant(&image)).await?;
-    DOMINANT.lock().insert(url, color);
-    Ok(color)
-}
 
 /// Banner colors already read for `url`.
 pub fn cached_banner(url: &str) -> Option<BannerColors> {
@@ -375,14 +303,6 @@ mod tests {
         for hex in ["#FF0000", "#DCF4CA", "#000000", "#4D71FF"] {
             assert_eq!(hsv_to_hex(hex_to_hsv(hex)), hex);
         }
-        assert!(!is_hex_color("#fff"));
-        assert!((relative_luminance("#FFFFFF") - 1.).abs() < 1e-4);
-    }
-
-    #[test]
-    fn dominant_is_a_dark_tone_of_the_same_hue() {
-        let [r, g, b] = extract_dark_dominant(&solid([200, 40, 40]));
-        assert!(r > g && r > b && r < 100, "{r} {g} {b}");
     }
 
     #[test]

@@ -20,7 +20,7 @@ use crate::{
     i18n::t,
     innertube::{self, catalog},
     models::{CollectionDetails, Track, TrackArtist},
-    player::Player,
+    player::{Player, PlayerStatus},
     router::{self, CollectionKind, Preview, Route, Router},
     runtime,
     soundcloud::account::is_soundcloud_id,
@@ -33,8 +33,8 @@ use crate::{
     theme::{ActiveTheme as _, radius, text},
     ui::{
         Button, CoverBanner, CoverImage, DropdownMenu, HeroMeta, HeroSubtitle, ListPanel,
-        MenuAlign, MenuItem, OverlayScrollbar, PlayIcon, TextInput, TextInputEvent, ToastOptions,
-        ToastVariant, banner_title, hero_subtitle_line, show_toast,
+        MenuAlign, MenuItem, OverlayScrollbar, PauseIcon, PlayIcon, TextInput, TextInputEvent,
+        ToastOptions, ToastVariant, banner_title, hero_subtitle_line, show_toast,
     },
     util::format,
 };
@@ -73,7 +73,8 @@ pub struct CollectionPage {
     added: Option<Task<()>>,
     /// The data arrived after the skeleton: fade it in.
     faded: bool,
-    _subscriptions: [Subscription; 4],
+    playback: (Option<SharedString>, PlayerStatus),
+    _subscriptions: [Subscription; 5],
 }
 
 impl CollectionPage {
@@ -90,11 +91,24 @@ impl CollectionPage {
                 CollectionKind::Playlist => "track_search.placeholder_playlist",
             }))
         });
+        let player = Player::global(cx);
+        let playback = {
+            let state = player.read(cx).state();
+            (state.context.clone(), state.status)
+        };
         let page = cx.weak_entity();
         let subscriptions = [
             cx.observe(&Library::global(cx), |_, _, cx| cx.notify()),
             cx.observe(&YoutubeLibrary::global(cx), |this: &mut Self, _, cx| {
                 this.apply_youtube_library(cx);
+            }),
+            cx.observe(&player, |this: &mut Self, player, cx| {
+                let state = player.read(cx).state();
+                let next = (state.context.clone(), state.status);
+                if next != this.playback {
+                    this.playback = next;
+                    cx.notify();
+                }
             }),
             cx.subscribe_in(
                 &input,
@@ -171,6 +185,7 @@ impl CollectionPage {
             album_artists: None,
             added: None,
             faded: false,
+            playback,
             _subscriptions: subscriptions,
         };
         page.reload(cx);
@@ -460,6 +475,16 @@ impl CollectionPage {
         });
     }
 
+    fn toggle_play(&self, cx: &mut Context<Self>) {
+        let context = self.context();
+        let active = Player::global(cx).read(cx).state().is_context_active(&context);
+        if active {
+            Player::global(cx).update(cx, |player, cx| player.toggle_play_pause(cx));
+        } else {
+            self.play_all(cx);
+        }
+    }
+
     fn shuffle(&self, cx: &mut Context<Self>) {
         let tracks: Vec<Track> = self.tracks.iter().map(|t| self.with_cover(t)).collect();
         let (context, cover) = (self.context(), self.cover_url());
@@ -630,20 +655,26 @@ impl CollectionPage {
                     name.child(div().ml(px(2.)).text_color(colors.text_tertiary).child(","))
                 })
             });
-            let avatar = ArtistAvatar::new(data.artists.clone(), px(20.));
             return Some(
                 div()
                     .flex()
                     .items_center()
-                    .gap_x(px(4.))
                     .min_w_0()
                     .overflow_hidden()
                     .whitespace_nowrap()
-                    .text_size(text::HEADING)
+                    .text_size(text::LABEL)
                     .line_height(gpui::relative(1.3))
                     .text_color(colors.text_secondary)
-                    .child(div().flex_none().mr(px(4.)).child(avatar))
-                    .children(names)
+                    .child(ArtistAvatar::new(data.artists.clone(), px(20.)).trailing_gap(px(8.)))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_x(px(4.))
+                            .min_w_0()
+                            .overflow_hidden()
+                            .children(names),
+                    )
                     .into_any_element(),
             );
         }
@@ -667,12 +698,31 @@ impl CollectionPage {
         let empty = self.tracks.is_empty();
         let cover = self.cover_url();
 
+        let is_playing = Player::global(cx)
+            .read(cx)
+            .state()
+            .is_playing_context(&self.context());
         let play = hero_sized(Button::new("collection-play"))
+            .min_w(px(132.))
             .px(px(22.))
             .disabled(empty)
-            .child(PlayIcon::new().size(px(16.)).color(colors.btn_primary_text))
-            .child(t("common.play_all"))
-            .on_click(cx.listener(|page, _, _, cx| page.play_all(cx)));
+            .child(if is_playing {
+                PauseIcon::new()
+                    .size(px(16.))
+                    .color(colors.btn_primary_text)
+                    .into_any_element()
+            } else {
+                PlayIcon::new()
+                    .size(px(16.))
+                    .color(colors.btn_primary_text)
+                    .into_any_element()
+            })
+            .child(t(if is_playing {
+                "common.pause"
+            } else {
+                "common.play_all"
+            }))
+            .on_click(cx.listener(|page, _, _, cx| page.toggle_play(cx)));
         let shuffle = glass_action("collection-shuffle", "icons/lu/lu-shuffle.svg", 18., cx)
             .disabled(empty)
             .tooltip(t("common.shuffle"))

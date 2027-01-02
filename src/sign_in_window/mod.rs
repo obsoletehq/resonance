@@ -52,7 +52,20 @@ impl Service {
 
     /// The cookies of its pages. Each service has its own, so signing out of one keeps the other.
     fn browser_dir(self) -> PathBuf {
-        storage::data_dir().join("sign-in").join(self.slug())
+        let dir = storage::data_dir().join("sign-in").join(self.slug());
+        if let Err(error) = std::fs::create_dir_all(&dir) {
+            log::warn!("sign-in directory: {error}");
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            if let Err(error) =
+                std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))
+            {
+                log::warn!("sign-in directory permissions: {error}");
+            }
+        }
+        dir
     }
 }
 

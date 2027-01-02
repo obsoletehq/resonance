@@ -70,6 +70,7 @@
     "account": "Account",
     "coming_soon": "Coming soon",
     "play_all": "Play all",
+    "pause": "Pause",
     "add_to_queue": "Add to queue",
     "remove_from_queue": "Remove from queue",
     "remove_from_cache": "Remove from cache",

@@ -82,7 +82,8 @@ pub fn run() -> anyhow::Result<()> {
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 if keeps_running_without_windows(std::env::consts::OS) {
-                    crate::util::image_cache::trim_to(0, cx);
+                    // Keep the most recent ~24 MB warm so reopening the window shows Home artwork instantly.
+                    crate::util::image_cache::trim_to(24 * 1024 * 1024, cx);
                     crate::util::blur::clear_caches();
                     crate::features::collection::clear_stale_collections();
                     cx.defer(|_| crate::util::image_cache::release_unused_memory());

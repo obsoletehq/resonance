@@ -25,6 +25,11 @@ const PLAYER_CACHE_TTL: Duration = Duration::from_secs(6 * 3600);
 const SOLVE_TIMEOUT: Duration = Duration::from_secs(10);
 const QJS_EVAL_DEADLINE: Duration = Duration::from_secs(8);
 const QJS_PREPROCESS_DEADLINE: Duration = Duration::from_secs(30);
+const QJS_MEMORY_LIMIT: usize = 128 * 1024 * 1024;
+const QJS_PREPROCESS_MEMORY_LIMIT: usize = 512 * 1024 * 1024;
+const QJS_STACK_LIMIT: usize = 1024 * 1024;
+const PLAYER_JS_FETCH_TIMEOUT: Duration = Duration::from_secs(20);
+const PLAYER_JS_MAX_BYTES: usize = 16 * 1024 * 1024;
 /// Release QuickJS runtime and compiled player script after inactivity.
 const QJS_IDLE_UNLOAD: Duration = Duration::from_secs(60);
 
@@ -290,6 +295,8 @@ fn ensure_loaded_qjs<'a>(
         .is_none_or(|state| state.player_id != player_id)
     {
         let rt = QjsRuntime::new().map_err(|e| format!("QuickJS runtime failed: {e}"))?;
+        rt.set_memory_limit(QJS_MEMORY_LIMIT);
+        rt.set_max_stack_size(QJS_STACK_LIMIT);
         let deadline = EvalDeadline::attach(&rt);
         let ctx = QjsContext::full(&rt).map_err(|e| format!("QuickJS context failed: {e}"))?;
         deadline.arm(QJS_EVAL_DEADLINE);
@@ -364,30 +371,35 @@ fn solve_on_worker_thread(
     solved
 }
 
+async fn read_limited_text(response: reqwest::Response, label: &str) -> Result<String, String> {
+    let bytes = crate::soundcloud::read_limited(response, PLAYER_JS_MAX_BYTES)
+        .await
+        .map_err(|e| format!("Failed to read {label}: {e}"))?;
+    String::from_utf8(bytes).map_err(|e| format!("Invalid UTF-8 in {label}: {e}"))
+}
+
 async fn fetch_current_player_js(http: &Client) -> Result<(String, u64, String), String> {
-    let iframe_js = http
+    let iframe_resp = http
         .get(IFRAME_API_URL)
+        .timeout(PLAYER_JS_FETCH_TIMEOUT)
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .map_err(|e| format!("Failed to fetch iframe_api: {e}"))?
-        .text()
-        .await
-        .map_err(|e| format!("Failed to read iframe_api: {e}"))?;
+        .map_err(|e| format!("Failed to fetch iframe_api: {e}"))?;
+    let iframe_js = read_limited_text(iframe_resp, "iframe_api").await?;
 
     let player_id = extract_player_id(&iframe_js)
         .ok_or_else(|| "Could not extract YouTube player ID from iframe_api".to_string())?;
 
     let base_url = format!("https://www.youtube.com/s/player/{player_id}/player_ias.vflset/en_US/base.js");
-    let base_js = http
+    let base_resp = http
         .get(&base_url)
+        .timeout(PLAYER_JS_FETCH_TIMEOUT)
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .map_err(|e| format!("Failed to fetch player base.js: {e}"))?
-        .text()
-        .await
-        .map_err(|e| format!("Failed to read player base.js: {e}"))?;
+        .map_err(|e| format!("Failed to fetch player base.js: {e}"))?;
+    let base_js = read_limited_text(base_resp, "player base.js").await?;
 
     let sts = extract_sts(&base_js)
         .ok_or_else(|| "Could not extract signatureTimestamp from base.js".to_string())?;
@@ -435,6 +447,8 @@ async fn preprocess_player_js(base_js: String) -> Result<String, String> {
 
 fn preprocess_via_quickjs(base_js: &str) -> Result<String, String> {
     let rt = QjsRuntime::new().map_err(|e| format!("QuickJS runtime error: {e}"))?;
+    rt.set_memory_limit(QJS_PREPROCESS_MEMORY_LIMIT);
+    rt.set_max_stack_size(QJS_STACK_LIMIT);
     let deadline = EvalDeadline::attach(&rt);
     let ctx = QjsContext::full(&rt).map_err(|e| format!("QuickJS context error: {e}"))?;
     deadline.arm(QJS_PREPROCESS_DEADLINE);
@@ -511,7 +525,10 @@ fn load_latest_disk_bundle(cache_dir: &Path) -> Option<CachedPlayerBundle> {
             }
         }
     }
-    let (_, pid) = best?;
+    let (mtime, pid) = best?;
+    if mtime.elapsed().ok().is_none_or(|age| age >= PLAYER_CACHE_TTL) {
+        return None;
+    }
     load_disk_bundle(cache_dir, &pid)
 }
 
@@ -538,6 +555,19 @@ mod tests {
         assert_eq!(extract_player_id(iframe).as_deref(), Some("fad7e4e9"));
         let base = r#"foo({signatureTimestamp:20767,bar:1})"#;
         assert_eq!(extract_sts(base), Some(20767));
+    }
+
+    #[test]
+    fn quickjs_deadline_interrupts_infinite_loop() {
+        let rt = QjsRuntime::new().unwrap();
+        rt.set_memory_limit(QJS_MEMORY_LIMIT);
+        rt.set_max_stack_size(QJS_STACK_LIMIT);
+        let deadline = EvalDeadline::attach(&rt);
+        let ctx = QjsContext::full(&rt).unwrap();
+        deadline.arm(Duration::from_millis(50));
+        let res: Result<(), _> = ctx.with(|ctx| ctx.eval("while (true) {}"));
+        deadline.disarm();
+        assert!(res.is_err());
     }
 
     #[tokio::test]

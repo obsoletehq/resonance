@@ -63,7 +63,7 @@ pub fn load_optional_fonts(cx: &App) {
     }
 }
 
-/// Loads cover art for GPUI's `img()`.
+/// Loads cover art for GPUI's `img()`, sharing `blur::load_bytes` and its disk cache.
 pub struct ImageHttpClient;
 
 impl ImageHttpClient {
@@ -89,18 +89,9 @@ impl HttpClient for ImageHttpClient {
         let url = request.uri().to_string();
         async move {
             anyhow::ensure!(method == "GET", "only GET is supported for images");
-            let (status, body) = crate::runtime::io(async move {
-                let response = crate::innertube::http()
-                    .get(url)
-                    .timeout(std::time::Duration::from_secs(20))
-                    .send()
-                    .await?;
-                let status = response.status().as_u16();
-                anyhow::Ok((status, response.bytes().await?))
-            })
-            .await??;
+            let body = crate::util::blur::load_bytes(url).await?;
             Ok(Response::builder()
-                .status(status)
+                .status(200)
                 .body(AsyncBody::from(body.to_vec()))?)
         }
         .boxed()
