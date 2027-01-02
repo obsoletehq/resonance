@@ -6,7 +6,7 @@ use chrono::Utc;
 use gpui::{
     Animation, AnimationExt as _, AnyElement, Context, Entity, FontWeight, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px, relative, rgb, svg,
+    Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px, relative, rgb,
 };
 
 use super::parts::{
@@ -188,8 +188,7 @@ impl FriendsModal {
                     .rounded(radius::CONTROL)
                     .cursor_pointer()
                     .child(
-                        svg()
-                            .path("icons/mingcute/more2-fill.svg")
+                        crate::icons::svg("icons/mingcute/more2-fill.svg")
                             .size(px(18.))
                             .text_color(colors.text_tertiary)
                             .group_hover("more", |s| s.text_color(colors.text_primary)),

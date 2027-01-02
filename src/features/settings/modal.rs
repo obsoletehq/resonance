@@ -8,7 +8,7 @@ use std::{
 
 use gpui::{
     Animation, AnimationExt, AnyView, AppContext as _, Context, Entity, IntoElement, Render,
-    ScrollHandle, SharedString, Subscription, Window, div, prelude::*, px, relative, svg,
+    ScrollHandle, SharedString, Subscription, Window, div, prelude::*, px, relative,
 };
 
 use super::{
@@ -59,8 +59,7 @@ impl SettingsModal {
                 .placeholder(t("settings.search_placeholder"))
                 .input_size(InputSize::Sm)
                 .prefix(|_, cx| {
-                    svg()
-                        .path("icons/mingcute/search2-line.svg")
+                    crate::icons::svg("icons/mingcute/search2-line.svg")
                         .size(px(14.))
                         .text_color(cx.colors().text_tertiary)
                         .into_any_element()
@@ -77,8 +76,7 @@ impl SettingsModal {
                         .group("settings-search-clear")
                         .cursor_pointer()
                         .child(
-                            svg()
-                                .path("icons/mingcute/close-circle-fill.svg")
+                            crate::icons::svg("icons/mingcute/close-circle-fill.svg")
                                 .size(px(14.))
                                 .text_color(rest)
                                 .group_hover("settings-search-clear", move |style| {
@@ -219,8 +217,7 @@ impl SettingsModal {
             .cursor_pointer()
             .hover(move |style| style.bg(fill))
             .child(
-                svg()
-                    .path("icons/mingcute/close-line.svg")
+                crate::icons::svg("icons/mingcute/close-line.svg")
                     .size(px(17.))
                     .text_color(rest)
                     .group_hover("settings-close", move |style| style.text_color(hover)),

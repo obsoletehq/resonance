@@ -4,8 +4,7 @@ use std::{rc::Rc, time::Duration};
 
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, ElementId, FontWeight, IntoElement, RenderOnce,
-    SharedString, Window, div, prelude::*, px, relative, rgb, rgba, svg,
-};
+    SharedString, Window, div, prelude::*, px, relative, rgb, rgba, };
 
 use crate::{
     theme::{self, ActiveTheme as _, radius},
@@ -77,8 +76,7 @@ pub fn tile(icon: &'static str, cx: &App) -> impl IntoElement {
         .rounded(radius::CONTROL)
         .bg(colors.fill)
         .child(
-            svg()
-                .path(icon)
+            crate::icons::svg(icon)
                 .size(px(18.))
                 .text_color(colors.text_secondary),
         )

@@ -5,7 +5,7 @@ mod library;
 use gpui::{
     Context, Entity, FontWeight, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, Point, Render, StatefulInteractiveElement as _, Styled as _, Subscription,
-    UniformListScrollHandle, Window, div, prelude::FluentBuilder as _, px, svg,
+    UniformListScrollHandle, Window, div, prelude::FluentBuilder as _, px,
 };
 
 use crate::{
@@ -85,8 +85,7 @@ fn nav_button(
         .tooltip(tooltip_box(t(label_key), false))
         .tooltip_show_delay(TOOLTIP_DELAY)
         .child(
-            svg()
-                .path(icon)
+            crate::icons::svg(icon)
                 .size(px(26.))
                 .text_color(tint(if active { 1. } else { 0.65 }))
                 .when(!active, |glyph| {

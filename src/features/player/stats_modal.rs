@@ -5,7 +5,7 @@ use std::time::Duration;
 use gpui::{
     AnyElement, ClipboardItem, Context, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Subscription, Task, Window, div, prelude::FluentBuilder as _, px, relative, rgb, svg,
+    Subscription, Task, Window, div, prelude::FluentBuilder as _, px, relative, rgb,
 };
 
 use crate::{
@@ -390,7 +390,7 @@ impl StatsModal {
                 .cursor_pointer()
                 .tooltip(crate::ui::tooltip(t("player.stats.copy_id")))
                 .on_click(cx.listener(move |this, _, _, cx| this.copy_id(id.clone(), cx)))
-                .child(svg().path(path).size(px(12.)).text_color(color))
+                .child(crate::icons::svg(path).size(px(12.)).text_color(color))
         });
         let video = div()
             .flex()

@@ -4,7 +4,7 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 use gpui::{
     AnyElement, App, Bounds, ElementId, Entity, FontWeight, Hsla, IntoElement, MouseButton,
     MouseDownEvent, Pixels, Point, RenderOnce, SharedString, Task, Window, canvas, div, point,
-    prelude::*, px, svg,
+    prelude::*, px,
 };
 
 use super::song_menu::{
@@ -399,8 +399,7 @@ impl RenderOnce for SongCard {
                 .cursor_pointer()
                 .rounded(radius::CONTROL)
                 .child(
-                    svg()
-                        .path("icons/mingcute/more2-fill.svg")
+                    crate::icons::svg("icons/mingcute/more2-fill.svg")
                         .size(px(20.))
                         .text_color(colors.text_tertiary)
                         .group_hover(group, |s| s.text_color(colors.text_primary)),

@@ -6,7 +6,7 @@ use std::rc::Rc;
 use gpui::{
     AnimationExt as _, App, ElementId, FontWeight, Hsla, IntoElement, MouseButton, Pixels,
     RenderOnce, ScrollDelta, ScrollEvent, SpringAnimation, SpringConfig, Window, div, prelude::*,
-    px, svg,
+    px,
 };
 
 use super::{
@@ -228,8 +228,7 @@ impl RenderOnce for VolumeControl {
                 MorphIcon::new(key("icon"), shape, look.icon_size, look.icon_color)
                     .into_any_element()
             } else {
-                svg()
-                    .path(outline)
+                crate::icons::svg(outline)
                     .size(look.icon_size)
                     .text_color(look.icon_color)
                     .group_hover(group, move |s| s.text_color(look.icon_hover_color))

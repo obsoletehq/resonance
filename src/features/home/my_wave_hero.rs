@@ -3,7 +3,7 @@
 use gpui::{
     App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
     PathBuilder, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
-    Window, canvas, deferred, div, point, prelude::FluentBuilder as _, px, relative, svg,
+    Window, canvas, deferred, div, point, prelude::FluentBuilder as _, px, relative,
 };
 
 use super::{
@@ -244,8 +244,7 @@ impl Render for MyWaveHero {
             .gap(px(7.))
             .when(starting, |label| label.opacity(0.3))
             .child(
-                svg()
-                    .path(if pause {
+                crate::icons::svg(if pause {
                         "icons/mingcute/pause-fill.svg"
                     } else {
                         "icons/mingcute/play-fill.svg"

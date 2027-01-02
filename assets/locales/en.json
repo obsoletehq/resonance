@@ -1192,6 +1192,11 @@
       "title": "Accent color",
       "description": "Buttons, sliders and highlights."
     },
+    "icon_pack": {
+      "title": "Icon pack",
+      "description": "Choose the style of icons used across the app.",
+      "default": "Default"
+    },
     "branding": {
       "title": "Branding",
       "description": "Choose the logo accent color.",

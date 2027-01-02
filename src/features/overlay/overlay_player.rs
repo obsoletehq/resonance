@@ -10,7 +10,7 @@ use gpui::{
     IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, ParentElement as _, Pixels, Render,
     RenderImage, ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled as _,
     StyledImage as _, Subscription, Task, Window, div, img, prelude::FluentBuilder as _, px,
-    relative, rgb, svg,
+    relative, rgb,
 };
 
 use super::{
@@ -427,7 +427,7 @@ impl OverlayPlayer {
                 })
         };
         let icon = |path: &'static str, size: f32, color: gpui::Hsla| {
-            svg().path(path).size(px(size)).text_color(color)
+            crate::icons::svg(path).size(px(size)).text_color(color)
         };
         // the glyphs are painted, so hover swaps between two layers
         let skip = |id: &'static str, back: bool| {

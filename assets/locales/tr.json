@@ -992,6 +992,11 @@
       "title": "Vurgu rengi",
       "description": "Düğmeler, kaydırıcılar ve vurgular."
     },
+    "icon_pack": {
+      "title": "Simge paketi",
+      "description": "Uygulamada kullanılan simge stilini seçin.",
+      "default": "Varsayılan"
+    },
     "branding": {
       "title": "Marka",
       "description": "Logonun vurgu rengini seç.",

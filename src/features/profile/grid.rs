@@ -7,7 +7,7 @@ use gpui::{
     AnyElement, App, AppContext as _, Bounds, Context, DragMoveEvent, Empty, FontWeight,
     InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Pixels,
     Point, StatefulInteractiveElement as _, Styled as _, Task, anchored, canvas, deferred, div,
-    prelude::FluentBuilder as _, px, svg,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -382,8 +382,7 @@ impl ProfileModal {
                                 .items_center()
                                 .gap(px(8.))
                                 .child(
-                                    svg()
-                                        .path("icons/ph/eye-slash.svg")
+                                    crate::icons::svg("icons/ph/eye-slash.svg")
                                         .size(px(20.))
                                         .flex_none()
                                         .text_color(colors.text_primary.opacity(0.8)),

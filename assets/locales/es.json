@@ -1114,6 +1114,11 @@
       "title": "Color de énfasis",
       "description": "Botones, controles deslizantes y resaltados."
     },
+    "icon_pack": {
+      "title": "Pack de iconos",
+      "description": "Elige el estilo de los iconos de la aplicación.",
+      "default": "Predeterminado"
+    },
     "branding": {
       "title": "Color de énfasis",
       "description": "Elige el color de acento para el logotipo y detalles.",

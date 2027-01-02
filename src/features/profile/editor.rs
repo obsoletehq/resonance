@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, App, AppContext as _, Context, ElementId, Entity, Focusable as _, FontWeight,
     InteractiveElement as _, IntoElement, ParentElement as _, PathPromptOptions, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, div,
-    prelude::FluentBuilder as _, px, rgb, svg,
+    prelude::FluentBuilder as _, px, rgb,
 };
 
 use super::{
@@ -183,8 +183,7 @@ pub(super) fn camera_overlay(
         .hover(|s| s.opacity(1.))
         .on_click(cx.listener(|this, _, _, cx| this.pick_image(ProfileImage::Avatar, cx)))
         .child(
-            svg()
-                .path("icons/mingcute/camera-line.svg")
+            crate::icons::svg("icons/mingcute/camera-line.svg")
                 .size(px(size))
                 .text_color(theme::white(1.)),
         )
@@ -227,8 +226,7 @@ fn primary(id: impl Into<ElementId>, cx: &App) -> gpui::Stateful<gpui::Div> {
 }
 
 fn icon(path: &'static str, size: f32, cx: &App) -> gpui::Svg {
-    svg()
-        .path(path)
+    crate::icons::svg(path)
         .flex_none()
         .size(px(size))
         .text_color(cx.colors().text_primary)
@@ -756,8 +754,7 @@ impl ProfileModal {
                             .rounded(radius::CONTROL)
                             .bg(colors.fill)
                             .child(
-                                svg()
-                                    .path("icons/mingcute/discord-line.svg")
+                                crate::icons::svg("icons/mingcute/discord-line.svg")
                                     .size(px(20.))
                                     .text_color(colors.text_tertiary),
                             ),

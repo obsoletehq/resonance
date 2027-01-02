@@ -62,8 +62,7 @@ impl ShortcutsTab {
                 .placeholder(t("settings.shortcuts.search_placeholder"))
                 .input_size(InputSize::Sm)
                 .prefix(|_, cx| {
-                    svg()
-                        .path("icons/mingcute/search2-line.svg")
+                    crate::icons::svg("icons/mingcute/search2-line.svg")
                         .size(px(15.))
                         .text_color(cx.colors().text_tertiary)
                         .into_any_element()
@@ -80,8 +79,7 @@ impl ShortcutsTab {
                         .group("shortcuts-search-clear")
                         .cursor_pointer()
                         .child(
-                            svg()
-                                .path("icons/mingcute/close-line.svg")
+                            crate::icons::svg("icons/mingcute/close-line.svg")
                                 .size(px(14.))
                                 .text_color(rest)
                                 .group_hover("shortcuts-search-clear", move |style| {
@@ -423,8 +421,7 @@ impl ShortcutsTab {
                             .justify_center()
                             .size(px(22.))
                             .child(
-                                svg()
-                                    .path(rows::icon(action))
+                                crate::icons::svg(rows::icon(action))
                                     .size(px(20.))
                                     .text_color(colors.text_primary),
                             ),

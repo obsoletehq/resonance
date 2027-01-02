@@ -3,7 +3,7 @@
 use gpui::{
     AnyElement, App, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
     SharedString, StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _,
-    px, relative, svg,
+    px, relative,
 };
 
 use super::ViewMode;
@@ -81,8 +81,7 @@ pub(super) fn importing_card(
         .child(dot(!awaiting, cx))
         .child(div().min_w_0().truncate().child(subtitle(job)));
     let glyph = |side: f32, alpha: f32| {
-        svg()
-            .path("icons/mingcute/playlist-fill.svg")
+        crate::icons::svg("icons/mingcute/playlist-fill.svg")
             .size(px(side))
             .text_color(colors.text_tertiary.opacity(alpha))
     };

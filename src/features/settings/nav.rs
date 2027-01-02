@@ -365,6 +365,10 @@ const SETTING_ITEMS: &[(TabId, &[&str])] = &[
         &["settings.theme.title", "settings.theme.description"],
     ),
     (
+        TabId::Appearance,
+        &["settings.icon_pack.title", "settings.icon_pack.description"],
+    ),
+    (
         TabId::Storage,
         &["settings.storage.title", "settings.storage.description"],
     ),

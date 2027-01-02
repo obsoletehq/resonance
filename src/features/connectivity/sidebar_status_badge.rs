@@ -1,7 +1,7 @@
 //! Port of `SidebarStatusBadge.tsx` and `issueLook.ts`: the sidebar's button for the current
 //! connection issue. Takes no room while there is none.
 
-use gpui::{App, IntoElement, RenderOnce, Window, div, prelude::*, px, rgb, svg};
+use gpui::{App, IntoElement, RenderOnce, Window, div, prelude::*, px, rgb};
 
 use crate::{
     i18n,
@@ -68,8 +68,7 @@ impl RenderOnce for SidebarStatusBadge {
                         Connectivity::global(cx).update(cx, |store, cx| store.open_modal(cx));
                     })
                     .child(
-                        svg()
-                            .path(icon)
+                        crate::icons::svg(icon)
                             .size(px(22.))
                             .text_color(rest)
                             .group_hover("connection-status", move |style| style.text_color(hover)),

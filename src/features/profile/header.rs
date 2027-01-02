@@ -3,7 +3,7 @@
 use gpui::{
     AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, canvas, div,
-    prelude::FluentBuilder as _, px, rgb, svg,
+    prelude::FluentBuilder as _, px, rgb,
 };
 
 use super::modal::{ProfileModal, card_surface};
@@ -330,8 +330,7 @@ impl ProfileModal {
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(colors.text_primary)
                 .child(
-                    svg()
-                        .path(icon)
+                    crate::icons::svg(icon)
                         .flex_none()
                         .size(px(15.))
                         .text_color(colors.text_primary),
@@ -469,8 +468,7 @@ impl ProfileModal {
                             .hover(|s| s.bg(colors.fill))
                             .on_click(move |_, _, cx| close(cx))
                             .child(
-                                svg()
-                                    .path("icons/mingcute/close-line.svg")
+                                crate::icons::svg("icons/mingcute/close-line.svg")
                                     .size(px(17.))
                                     .text_color(colors.text_tertiary),
                             ),

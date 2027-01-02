@@ -5,7 +5,7 @@ use std::{path::PathBuf, sync::LazyLock, time::Duration};
 use gpui::{
     AnyElement, Context, ExternalPaths, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div,
-    prelude::FluentBuilder as _, px, relative, svg,
+    prelude::FluentBuilder as _, px, relative,
 };
 
 use super::{PlaylistPage, edit::Field, tracks::TrackSort};
@@ -90,8 +90,7 @@ impl PlaylistPage {
                     .items_center()
                     .justify_center()
                     .child(
-                        svg()
-                            .path("icons/mingcute/playlist-fill.svg")
+                        crate::icons::svg("icons/mingcute/playlist-fill.svg")
                             .size(px(48.))
                             .text_color(cx.colors().border_alpha_33),
                     )
@@ -145,8 +144,7 @@ impl PlaylistPage {
                         } else {
                             overlay
                                 .child(
-                                    svg()
-                                        .path("icons/lu/lu-image-plus.svg")
+                                    crate::icons::svg("icons/lu/lu-image-plus.svg")
                                         .size(px(24.))
                                         .text_color(white(1.)),
                                 )

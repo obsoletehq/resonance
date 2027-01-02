@@ -113,8 +113,7 @@ pub fn recording(
                 .text_color(text)
                 .child(label)
                 .children(error.is_some().then(|| {
-                    svg()
-                        .path("icons/mingcute/close-circle-fill.svg")
+                    crate::icons::svg("icons/mingcute/close-circle-fill.svg")
                         .size(px(15.))
                         .flex_shrink_0()
                         .text_color(theme::white(0.8))

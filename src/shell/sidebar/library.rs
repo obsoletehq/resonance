@@ -5,7 +5,7 @@ use std::rc::Rc;
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, canvas, div, linear_color_stop,
-    linear_gradient, prelude::FluentBuilder as _, px, svg, uniform_list,
+    linear_gradient, prelude::FluentBuilder as _, px, uniform_list,
 };
 
 use super::Sidebar;
@@ -236,8 +236,7 @@ impl Sidebar {
                 .radius(radius::CONTROL)
                 .into_any_element(),
             Cover::Art(urls) => match urls.len() {
-                0 => svg()
-                    .path("icons/mingcute/playlist-fill.svg")
+                0 => crate::icons::svg("icons/mingcute/playlist-fill.svg")
                     .size(px(20.))
                     .text_color(colors.border_alpha_33)
                     .into_any_element(),
@@ -310,8 +309,7 @@ impl Sidebar {
                                 .rounded_full()
                                 .bg(colors.text_primary)
                                 .child(
-                                    svg()
-                                        .path("icons/mingcute/pin-fill.svg")
+                                    crate::icons::svg("icons/mingcute/pin-fill.svg")
                                         .size(px(10.))
                                         .text_color(colors.bg_primary),
                                 ),
