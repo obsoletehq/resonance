@@ -1,5 +1,3 @@
-//! Port of `settings/store/accentStore.ts` and `settings/lib/accentTone.ts`.
-
 use gpui::rgb;
 
 use super::{Notify, field, stored_map};
@@ -19,7 +17,6 @@ const DEEP_LIGHTNESS: f64 = 0.62;
 const BRIGHT_LIGHTNESS: f64 = 0.76;
 const LIGHT_MIN_CHROMA: f64 = 0.16;
 
-/// `#rrggbb`, any case.
 pub fn is_hex_color(value: &str) -> bool {
     value.len() == 7
         && value.starts_with('#')
@@ -38,7 +35,6 @@ fn is_accent(value: &str) -> bool {
     value == MONO_ACCENT || is_hex_color(value)
 }
 
-/// `0xrrggbb` of the three colors an accent turns into.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tones {
     pub fill: u32,
@@ -68,7 +64,6 @@ pub fn accent_tones(accent: &str, dark: bool) -> Tones {
     tones(color, color, ink)
 }
 
-/// The theme colors with the chosen accent in the brand slots.
 pub fn accented(colors: Colors, accent: &str, is_dark: bool) -> Colors {
     let tones = accent_tones(accent, is_dark);
     colors.with_accent(
@@ -97,7 +92,6 @@ fn from_linear(channel: f64) -> u32 {
     (v * 255.).round() as u32
 }
 
-/// Chroma and hue (radians) in OKLCH.
 fn oklch(value: u32) -> (f64, f64) {
     let r = to_linear((value >> 16) & 255);
     let g = to_linear((value >> 8) & 255);
@@ -123,7 +117,6 @@ fn oklch_to_linear(lightness: f64, chroma: f64, hue: f64) -> [f64; 3] {
     ]
 }
 
-/// The accent darkened for the light theme, and the ink that reads on it.
 fn deep_tone(value: u32) -> (u32, u32) {
     let (c, hue) = oklch(value);
     let degrees = (hue.to_degrees() + 360.) % 360.;
@@ -146,7 +139,6 @@ fn deep_tone(value: u32) -> (u32, u32) {
     )
 }
 
-/// The accent color picked in settings.
 pub struct Accent {
     accent: String,
 }
@@ -168,7 +160,6 @@ impl Accent {
             .map_or_else(Self::default, |accent| Self { accent })
     }
 
-    /// `"mono"` or `#rrggbb`.
     pub fn accent(&self) -> &str {
         &self.accent
     }

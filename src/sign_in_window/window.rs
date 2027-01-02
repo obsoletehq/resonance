@@ -1,5 +1,3 @@
-//! The helper process: one window with the sign-in page. Port of `auth_windows.rs`.
-
 use std::{
     io::{Read as _, Write as _},
     time::Duration,
@@ -18,20 +16,16 @@ use wry::{NewWindowResponse, WebContext, WebView, WebViewBuilder, cookie::Cookie
 use super::{Service, Session};
 
 const SOUNDCLOUD_SIGN_IN: &str = "https://soundcloud.com/signin";
-/// Its page calls the API as soon as it opens, which is all a hidden window waits for.
 const SOUNDCLOUD_CATALOGUE: &str = "https://soundcloud.com/discover";
 const SOUNDCLOUD_SCRIPT: &str = include_str!("soundcloud.js");
 const YOUTUBE_LIBRARY: &str = "https://music.youtube.com/library";
 const YOUTUBE_HOST: &str = "music.youtube.com";
-/// The cookie requests are signed with; it exists only after a sign-in.
 const YOUTUBE_COOKIE: &str = "__Secure-3PAPISID";
 const COOKIE_CHECK: Duration = Duration::from_millis(750);
 
 enum Signal {
     Captured(Session),
-    /// Time to look at the cookies.
     Check,
-    /// The app is gone.
     Orphaned,
 }
 
@@ -51,7 +45,6 @@ fn is_soundcloud_page(address: &str) -> bool {
     })
 }
 
-/// A message of the script; only SoundCloud's own pages are listened to.
 fn soundcloud_session(page: &str, message: &str) -> Option<Session> {
     if !is_soundcloud_page(page) {
         return None;
@@ -70,7 +63,6 @@ fn domain_applies(domain: &str) -> bool {
         || (domain.contains('.') && YOUTUBE_HOST.ends_with(&format!(".{domain}")))
 }
 
-/// The `Cookie` header YouTube Music gets, once it belongs to an account.
 fn youtube_session(cookies: &[Cookie<'_>]) -> Option<Session> {
     let sent: Vec<&Cookie<'_>> = cookies
         .iter()
@@ -92,7 +84,6 @@ fn youtube_session(cookies: &[Cookie<'_>]) -> Option<Session> {
 #[derive(Debug, PartialEq)]
 enum YoutubePage {
     Library,
-    /// Signing in ends on the home page; the library is where the session is complete.
     Music,
     Other,
 }
@@ -151,7 +142,6 @@ fn user_agent() -> Option<String> {
     None
 }
 
-/// Shows the page and does not return; hidden without a `title`. An error means no window.
 pub(super) fn run(service: Service, title: Option<String>) -> anyhow::Result<()> {
     #[allow(unused_mut)]
     let mut event_loop = EventLoopBuilder::<Signal>::with_user_event().build();
@@ -169,14 +159,12 @@ pub(super) fn run(service: Service, title: Option<String>) -> anyhow::Result<()>
 
     let proxy = event_loop.create_proxy();
     std::thread::spawn(move || {
-        // nothing is ever written: this returns when the app is gone
         let _ = std::io::stdin().read(&mut [0]);
         let _ = proxy.send_event(Signal::Orphaned);
     });
 
     let mut context = WebContext::new(Some(service.browser_dir()));
     let mut builder = WebViewBuilder::new_with_web_context(&mut context)
-        // "Continue with Google" opens a window of its own
         .with_new_window_req_handler(|_, _| NewWindowResponse::Allow);
     match service {
         Service::SoundCloud => {
@@ -241,7 +229,6 @@ pub(super) fn run(service: Service, title: Option<String>) -> anyhow::Result<()>
             }
             _ => None,
         };
-        // the page is dropped first, which writes its cookies to disk
         if let Some(session) = session
             && page.take().is_some()
         {

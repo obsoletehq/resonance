@@ -1,5 +1,3 @@
-//! Image bytes from the network, disk or assets, and blurred copies (the stand-in for CSS `blur`).
-
 use std::{
     collections::{HashMap, VecDeque},
     hash::Hash,
@@ -13,19 +11,11 @@ use gpui::RenderImage;
 use image::{DynamicImage, RgbaImage, imageops};
 use parking_lot::Mutex;
 
-use crate::{
-    assets::Assets,
-    innertube,
-    runtime,
-    util::cover,
-};
+use crate::{assets::Assets, innertube, runtime, util::cover};
 
-/// Longest side of the thumbnail that gets blurred.
 const BLUR_SIDE: u32 = 64;
 const CACHE_SIZE: usize = 16;
-/// How many decoded source pictures are kept, in bytes.
 const DECODED_BYTES: usize = 16 * 1024 * 1024;
-/// How many pictures are decoded at the same time.
 const DECODERS: usize = 8;
 const MAX_DISK_IMAGE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_DISK_CACHE_BYTES: u64 = 150 * 1024 * 1024;
@@ -69,15 +59,12 @@ fn read_cached_image(path: &std::path::Path) -> Option<Vec<u8>> {
         .map_or(true, |modified| {
             now.duration_since(modified).unwrap_or_default() >= MTIME_REFRESH_INTERVAL
         });
-    if should_refresh
-        && let Ok(file) = std::fs::File::options().write(true).open(path)
-    {
+    if should_refresh && let Ok(file) = std::fs::File::options().write(true).open(path) {
         let _ = file.set_modified(now);
     }
     Some(data)
 }
 
-/// Removes the disk cache entry for a remote image URL immediately on the io runtime.
 pub(crate) async fn evict_disk_cache_now(url: &str) {
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         return;
@@ -90,7 +77,8 @@ pub(crate) async fn evict_disk_cache_now(url: &str) {
 }
 
 fn should_prune(now: std::time::Instant) -> bool {
-    static LAST_PRUNE: LazyLock<Mutex<Option<std::time::Instant>>> = LazyLock::new(Default::default);
+    static LAST_PRUNE: LazyLock<Mutex<Option<std::time::Instant>>> =
+        LazyLock::new(Default::default);
     let mut last = LAST_PRUNE.lock();
     if last.is_none_or(|prev| now.saturating_duration_since(prev) >= PRUNE_INTERVAL) {
         *last = Some(now);
@@ -100,8 +88,6 @@ fn should_prune(now: std::time::Instant) -> bool {
     }
 }
 
-/// Deletes the oldest cached image files until the directory sits at or below `limit` bytes,
-/// and removes orphaned `.tmp` files older than `STALE_TMP_AGE`.
 fn prune_disk_cache(dir: &std::path::Path, limit: u64) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -142,7 +128,6 @@ fn prune_disk_cache(dir: &std::path::Path, limit: u64) {
     }
 }
 
-/// A small least-recently-used map.
 pub(crate) struct Lru<K, V> {
     capacity: usize,
     map: HashMap<K, V>,
@@ -186,18 +171,18 @@ impl<K: Clone + Eq + Hash, V: Clone> Lru<K, V> {
     }
 }
 
-/// The server answered with an error status; 4xx is not worth another try.
 #[derive(Debug, thiserror::Error)]
 #[error("image request failed with status {0}")]
 pub(crate) struct Status(pub(crate) u16);
 
-/// Bytes of `url`: http(s), a local file (`file://` or a path) or an embedded `images/…` asset.
 pub(crate) async fn load_bytes(url: String) -> anyhow::Result<Bytes> {
     Ok(load_bytes_inner(url, true).await?.0)
 }
 
-/// Like `load_bytes`, but also reports whether the bytes came from the disk cache.
-pub(crate) async fn load_bytes_tracked(url: String, use_cache: bool) -> anyhow::Result<(Bytes, bool)> {
+pub(crate) async fn load_bytes_tracked(
+    url: String,
+    use_cache: bool,
+) -> anyhow::Result<(Bytes, bool)> {
     load_bytes_inner(url, use_cache).await
 }
 
@@ -255,8 +240,7 @@ async fn load_bytes_inner(url: String, use_cache: bool) -> anyhow::Result<(Bytes
             }
             Ok((bytes, false))
         } else {
-            let path = cover::file_path(&url)
-                .ok_or_else(|| anyhow!("invalid file path {url}"))?;
+            let path = cover::file_path(&url).ok_or_else(|| anyhow!("invalid file path {url}"))?;
             tokio::fs::read(&path)
                 .await
                 .with_context(|| format!("reading {}", path.display()))
@@ -266,7 +250,6 @@ async fn load_bytes_inner(url: String, use_cache: bool) -> anyhow::Result<(Bytes
     .await?
 }
 
-/// Runs cpu work on a blocking thread.
 pub(crate) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> anyhow::Result<T> {
@@ -284,8 +267,6 @@ pub(crate) async fn decode(bytes: Bytes) -> anyhow::Result<DynamicImage> {
         .context("decoding the image")
 }
 
-/// Decoded source pictures, so the same url is not fetched and decoded again for its blur, crop,
-/// colours and brightness. Bounded by the pixels it holds.
 struct Decoded {
     entries: HashMap<String, (Arc<DynamicImage>, usize)>,
     order: VecDeque<String>,
@@ -341,7 +322,6 @@ fn image_bytes(image: &DynamicImage) -> usize {
 
 static DECODED: LazyLock<Mutex<Decoded>> = LazyLock::new(|| Mutex::new(Decoded::new()));
 
-/// Downloads and decodes `url`, reusing a decoded copy when there is one.
 pub(crate) async fn load_image(url: String) -> anyhow::Result<Arc<DynamicImage>> {
     if let Some(found) = DECODED.lock().get(&url) {
         return Ok(found);
@@ -360,7 +340,6 @@ pub(crate) async fn load_image(url: String) -> anyhow::Result<Arc<DynamicImage>>
     Ok(image)
 }
 
-/// Wraps decoded pixels for `img()`; GPUI wants BGRA.
 pub(crate) fn render_image(mut pixels: RgbaImage) -> Arc<RenderImage> {
     for pixel in pixels.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
@@ -373,14 +352,11 @@ type BlurKey = (String, u32);
 static CACHE: LazyLock<Mutex<Lru<BlurKey, Arc<RenderImage>>>> =
     LazyLock::new(|| Mutex::new(Lru::new(CACHE_SIZE)));
 
-/// The 64px blurred copy of an already decoded picture.
 pub(crate) fn blurred_pixels(image: &DynamicImage, sigma: f32) -> RgbaImage {
     let thumbnail = image.thumbnail(BLUR_SIDE, BLUR_SIDE).to_rgba8();
     imageops::fast_blur(&thumbnail, sigma)
 }
 
-/// A blurred thumbnail of `url` (at most 64px a side), to be stretched over the surface.
-/// `sigma` is measured in thumbnail pixels: a CSS `blur(32px)` over 800px is about 2.5.
 pub async fn blurred(url: String, sigma: f32) -> anyhow::Result<Arc<RenderImage>> {
     let url = cover::sized(&url, BLUR_SIDE);
     let key = (url.clone(), sigma.to_bits());
@@ -394,7 +370,6 @@ pub async fn blurred(url: String, sigma: f32) -> anyhow::Result<Arc<RenderImage>
     Ok(result)
 }
 
-/// Drops cached source images and blurred thumbnails to release RAM when idle or hidden.
 pub(crate) fn clear_caches() {
     {
         let mut decoded = DECODED.lock();
@@ -432,7 +407,6 @@ mod tests {
         }
         assert!(decoded.bytes <= DECODED_BYTES);
         assert!(decoded.entries.len() < DECODED_BYTES / (1024 * 1024 * 4) + 2);
-        // the newest picture is still there, the oldest are gone
         assert!(decoded.get("picture-0").is_none());
     }
 
@@ -456,7 +430,8 @@ mod tests {
 
     #[test]
     fn read_cached_image_evicts_corrupt_files() {
-        let dir = std::env::temp_dir().join(format!("resonance-img-corrupt-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("resonance-img-corrupt-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("mkdir");
 
@@ -468,7 +443,10 @@ mod tests {
         let good = dir.join("good");
         let png_sig = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0];
         std::fs::write(&good, png_sig).expect("write good");
-        assert_eq!(read_cached_image(&good).as_deref(), Some(png_sig.as_slice()));
+        assert_eq!(
+            read_cached_image(&good).as_deref(),
+            Some(png_sig.as_slice())
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }

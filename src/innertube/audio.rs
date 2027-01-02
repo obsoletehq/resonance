@@ -1,10 +1,3 @@
-//! Audio streams of a video and their download, resolved the way Resonance does it
-//! (`src-tauri/src/yt/{proxy,resolver}.rs`).
-//!
-//! The clients of `clients.json` are asked in turn: two at once, the rest, then the TV and the
-//! embedded player, whose urls need the player script, then YouTube Music with the listener's
-//! cookies. A client YouTube refuses rests for ten minutes.
-
 use std::{
     collections::HashMap,
     fs,
@@ -35,15 +28,11 @@ use super::{
 };
 use crate::storage;
 
-/// What [`download_range`] answers.
 pub type Bytes = Vec<u8>;
 
 const PLAYER_URL: &str = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
 const PLAYER_TIMEOUT: Duration = Duration::from_secs(12);
-/// The key of the client whose cookies are the account's; the only one that is served what its
-/// subscription is entitled to.
 const MUSIC_KEY: &str = "WEB_REMIX";
-/// How many clients are asked at the same time for every track; the others only when these fail.
 const RACED: usize = 2;
 const CHUNK_SIZE: u64 = 1024 * 1024;
 const CONCURRENCY: usize = 4;
@@ -51,7 +40,6 @@ const CHUNK_ATTEMPTS: usize = 2;
 const PROBE_TIMEOUT: Duration = Duration::from_secs(12);
 const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
 const WHOLE_TIMEOUT: Duration = Duration::from_secs(300);
-/// A cached stream is dropped this long before its url expires.
 const EXPIRY_MARGIN: Duration = Duration::from_secs(5 * 60);
 const DISK_EXPIRY_MARGIN: Duration = Duration::from_secs(15 * 60);
 const NO_EXPIRE_TTL: Duration = Duration::from_secs(45 * 60);
@@ -61,24 +49,18 @@ const CLIENT_TIMEOUT: Duration = Duration::from_millis(850);
 const TV_TIMEOUT: Duration = Duration::from_millis(1200);
 const TV_COLD_TIMEOUT: Duration = Duration::from_millis(5000);
 const EMBEDDED_TIMEOUT: Duration = Duration::from_millis(1200);
-/// The player script has to solve the url of the account's stream.
 const MUSIC_TIMEOUT: Duration = Duration::from_millis(2500);
 const MUSIC_COLD_TIMEOUT: Duration = Duration::from_millis(5000);
 const STALL_TIMEOUT: Duration = Duration::from_secs(4);
 
-/// A playable audio url.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AudioStream {
     pub url: String,
-    /// Without parameters, e.g. `audio/mp4`.
     pub mime_type: String,
     pub bitrate: u32,
-    /// 0 when YouTube does not say.
     pub content_length: u64,
     pub itag: u32,
-    /// The key of the client that answered, e.g. `VISIONOS`.
     pub client: String,
-    /// `None` when the url carries no `expire`; such a stream is not cached.
     pub expires_at: Option<SystemTime>,
 }
 
@@ -258,7 +240,6 @@ fn ensure_loaded(state: &mut State) {
     cap_streams(&mut state.streams);
 }
 
-/// The video id of a track id (`yt:` prefix allowed), `None` for anything else.
 pub fn to_video_id(track_id: &str) -> Option<&str> {
     let id = track_id.strip_prefix("yt:").unwrap_or(track_id);
     let valid = id.len() == 11
@@ -272,7 +253,6 @@ pub fn to_video_id(track_id: &str) -> Option<&str> {
 struct Format {
     itag: u32,
     url: String,
-    /// The ciphered signature and the parameter its solution goes into.
     cipher: Option<(String, String)>,
     mime_type: String,
     bitrate: u32,
@@ -292,7 +272,6 @@ fn query_param(url: &str, name: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.into_owned())
 }
 
-/// The url of a format and, when it is ciphered, the signature and the name of its parameter.
 fn location(raw: &Value) -> Option<(String, Option<(String, String)>)> {
     if let Some(url) = text(raw, "/url").filter(|url| !url.is_empty()) {
         return Some((url.to_owned(), None));
@@ -333,19 +312,14 @@ fn formats(player: &Value) -> Vec<Format> {
         .collect()
 }
 
-/// The formats the player can decode: AAC in mp4, and Opus in WebM through its own decoder.
 fn playable(format: &Format) -> bool {
     let mime = &format.mime_type;
     (mime.starts_with("audio/mp4") && mime.contains("mp4a"))
         || (mime.starts_with("audio/webm") && mime.contains("opus"))
 }
 
-/// The best stream of an answer: the default audio track, one that is not DRC, Opus before AAC
-/// (YouTube Music puts more of the music into 251/774 than into AAC), then the highest bitrate.
-/// An entitled account gets 774, everyone 251; ranking by itag would stop at 140.
 fn select_format(formats: Vec<Format>) -> Option<Format> {
     formats.into_iter().filter(playable).max_by_key(|format| {
-        // a url that plays as it is does not depend on the player script
         let plain = format.cipher.is_none() && query_param(&format.url, "n").is_none();
         let opus = format.mime_type.contains("opus");
         (
@@ -367,7 +341,6 @@ fn playability_error(player: &Value) -> Option<String> {
     Some(reason.map_or_else(|| format!("Playability status {status}"), str::to_owned))
 }
 
-/// YouTube distrusts the session. "Sign in to confirm your age" is about the video instead.
 fn is_bot_wall(reason: &str) -> bool {
     let reason = reason.to_lowercase();
     (reason.contains("sign in to confirm") || reason.contains("please sign in"))
@@ -375,7 +348,6 @@ fn is_bot_wall(reason: &str) -> bool {
         || reason.contains("not a bot")
 }
 
-/// No client will play this video.
 fn is_permanent(reason: &str) -> bool {
     let reason = reason.to_lowercase();
     [
@@ -407,7 +379,6 @@ fn is_google_video(url: &str) -> bool {
     })
 }
 
-/// `url` with the solved parameters in place of the ciphered ones.
 fn with_params(url: &str, solved: &[(&str, String)]) -> Result<String> {
     let mut parsed =
         Url::parse(url).map_err(|error| Error::Parse(format!("stream url: {error}")))?;
@@ -426,18 +397,15 @@ fn with_params(url: &str, solved: &[(&str, String)]) -> Result<String> {
 
 type Solved = (Option<String>, Option<String>);
 
-/// Where the answers come from; tests replace it.
 trait Backend {
-    fn player(&self, client: &Client, video_id: &str) -> impl Future<Output = Result<Value>> + Send;
-    /// The plain values of a ciphered signature and of the `n` parameter.
+    fn player(&self, client: &Client, video_id: &str)
+    -> impl Future<Output = Result<Value>> + Send;
     fn solve(
         &self,
         signature: Option<&str>,
         n: Option<&str>,
     ) -> impl Future<Output = Result<Solved>> + Send;
-    /// Starts a new anonymous session; `false` when it was done too often lately.
     fn renew_session(&self) -> bool;
-    /// The solved parameters of a url were refused: the player script may be out of date.
     fn drop_player(&self);
     /// Errors when `url` cannot be read at `offset`.
     fn probe(&self, url: &str, offset: u64) -> impl Future<Output = Result<()>> + Send;
@@ -554,11 +522,8 @@ fn stream_error(status: reqwest::StatusCode) -> Error {
 }
 
 enum Failure {
-    /// The track, the network or the answer is at fault.
     Other(Error),
-    /// `player` turned the session away.
     Blocked(Error),
-    /// googlevideo answered 403 to the url.
     Refused(Error),
 }
 
@@ -590,7 +555,6 @@ impl Failure {
     }
 }
 
-/// googlevideo will not serve this url, now or later.
 pub fn is_refusal(error: &Error) -> bool {
     matches!(
         error,
@@ -647,7 +611,10 @@ async fn resolve_client(
     let n = query_param(&best.url, "n");
     let solved = best.cipher.is_some() || n.is_some();
     if solved {
-        let signature = best.cipher.as_ref().map(|(signature, _)| signature.as_str());
+        let signature = best
+            .cipher
+            .as_ref()
+            .map(|(signature, _)| signature.as_str());
         let (signature, n) = backend
             .solve(signature, n.as_deref())
             .await
@@ -681,7 +648,6 @@ async fn ask(
             }
         };
     let url = best.url;
-    // the last byte: some urls serve the first megabyte and refuse the rest
     let offset = best.content_length.saturating_sub(1);
     if let Err(error) = backend.probe(&url, offset).await {
         let failure = Failure::of_probe(error);
@@ -711,7 +677,6 @@ async fn ask(
     })
 }
 
-/// Asks `clients` at the same time; the first stream wins, a refused client goes behind its gate.
 async fn race(
     backend: &impl Backend,
     gates: &Gates,
@@ -755,8 +720,6 @@ async fn resolve_using(
             .collect()
     };
     let mut failures = Vec::new();
-    // The account is the only caller that is served the streams its subscription allows, so it is
-    // asked first; the anonymous ladder still plays what it cannot.
     if signed_in {
         let music = Client {
             needs_player: true,
@@ -808,7 +771,6 @@ async fn resolve_using(
             return Ok(stream);
         }
     }
-    // nothing is left to prefer, so the next attempt starts from the top again
     gates.open_all();
     Err(summarize(&failures, resting))
 }
@@ -822,7 +784,6 @@ fn summarize(failures: &[(Client, Failure)], resting: bool) -> Error {
     {
         return first.error().clone();
     }
-    // the embedded player also says so about videos that only may not be embedded
     let gone = failures.iter().any(|(client, failure)| {
         !client.is_embedded
             && matches!(failure.error(), Error::Unplayable(reason) if is_permanent(reason))
@@ -841,7 +802,6 @@ fn summarize(failures: &[(Client, Failure)], resting: bool) -> Error {
 
 static GATES: LazyLock<Gates> = LazyLock::new(Gates::default);
 
-/// Gets ready what a later track may need, without holding up this one.
 fn warm_up() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
@@ -934,7 +894,6 @@ async fn resolve_shared(
     result
 }
 
-/// The stream of a video, from the cache while its url is good for 5 more minutes.
 pub async fn resolve(video_id: impl AsRef<str>) -> Result<AudioStream> {
     let track_id = video_id.as_ref();
     let video_id = to_video_id(track_id)
@@ -948,7 +907,6 @@ pub async fn resolve(video_id: impl AsRef<str>) -> Result<AudioStream> {
     resolve_shared(&YouTube, &registry, &GATES, signed_in, video_id).await
 }
 
-/// Makes `stream` the current one of the video.
 #[cfg(test)]
 pub fn remember(video_id: &str, stream: AudioStream) {
     let mut state = STATE.lock();
@@ -970,7 +928,6 @@ fn cached(video_id: &str) -> Option<AudioStream> {
     }
 }
 
-/// Drop the cached stream after its url stopped working.
 pub fn forget(video_id: &str) {
     if let Some(video_id) = to_video_id(video_id) {
         let path = disk_cache_path();
@@ -987,10 +944,8 @@ pub fn forget(video_id: &str) {
     }
 }
 
-/// Another stream of the video after googlevideo refused `refused`; its client rests from now on.
 pub async fn replace(video_id: &str, refused: &AudioStream) -> Result<AudioStream> {
     let known = to_video_id(video_id).and_then(cached);
-    // somebody else has replaced it already
     if let Some(stream) = known.filter(|stream| stream.url != refused.url) {
         return Ok(stream);
     }
@@ -1002,7 +957,6 @@ pub async fn replace(video_id: &str, refused: &AudioStream) -> Result<AudioStrea
     resolve(video_id).await
 }
 
-/// googlevideo ties a url to the address and the client that asked for it.
 fn stream_http(url: &str) -> &'static reqwest::Client {
     fn bound(address: IpAddr) -> reqwest::Client {
         reqwest::Client::builder()
@@ -1052,12 +1006,7 @@ fn is_range_eof(status: StatusCode, content_range: Option<&str>, start: u64, got
     last.trim().parse::<u64>().ok() == total.checked_sub(1) && start + got == total
 }
 
-async fn fetch_range_with_stall(
-    url: &str,
-    start: u64,
-    end: u64,
-    stall: Duration,
-) -> Result<Bytes> {
+async fn fetch_range_with_stall(url: &str, start: u64, end: u64, stall: Duration) -> Result<Bytes> {
     let response = range_request(url, start, end)
         .timeout(CHUNK_TIMEOUT)
         .send()
@@ -1099,7 +1048,6 @@ async fn fetch_range(url: &str, start: u64, end: u64) -> Result<Bytes> {
     fetch_range_with_stall(url, start, end, STALL_TIMEOUT).await
 }
 
-/// Bytes `start..=end` of a stream; both ends must be inside the file. Tried twice.
 pub async fn download_range(url: impl AsRef<str>, start: u64, end: u64) -> Result<Bytes> {
     let url = url.as_ref();
     if end < start {

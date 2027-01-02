@@ -1,9 +1,3 @@
-//! Signature and `n` solver: YouTube's player script, preprocessed by yt-dlp's `ejs` 0.9.0 and run
-//! in QuickJS. From Resonance's `src-tauri/src/yt/player_js.rs`, without its use of an installed
-//! `node`: that ran a script from the network with all the rights of the listener.
-//!
-//! When `solves_live` fails after a change at YouTube, take `ejs/*.js` from a newer `yt-dlp-ejs`.
-
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
@@ -19,7 +13,6 @@ use crate::storage::data_dir;
 const LIB_MIN_JS: &str = include_str!("ejs/lib.min.js");
 const CORE_MIN_JS: &str = include_str!("ejs/core.min.js");
 const IFRAME_API_URL: &str = "https://www.youtube.com/iframe_api";
-/// Named after the `ejs` release: another one prepares the script in another way.
 const CACHE_DIR: &str = "yt-player-cache-0.9.0";
 const PLAYER_CACHE_TTL: Duration = Duration::from_secs(6 * 3600);
 const SOLVE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -30,7 +23,6 @@ const QJS_PREPROCESS_MEMORY_LIMIT: usize = 512 * 1024 * 1024;
 const QJS_STACK_LIMIT: usize = 1024 * 1024;
 const PLAYER_JS_FETCH_TIMEOUT: Duration = Duration::from_secs(20);
 const PLAYER_JS_MAX_BYTES: usize = 16 * 1024 * 1024;
-/// Release QuickJS runtime and compiled player script after inactivity.
 const QJS_IDLE_UNLOAD: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Debug)]
@@ -41,7 +33,6 @@ struct CachedPlayerBundle {
     fetched_at: Instant,
 }
 
-/// The solved `(signature, n)` of a player script, or why it was not solved.
 type SolveReply = oneshot::Sender<Result<(Option<String>, Option<String>), String>>;
 
 enum WorkerMsg {
@@ -62,7 +53,6 @@ struct LoadedQjsSolver {
     ctx: QjsContext,
 }
 
-/// Runs a QuickJS interrupt handler deadline: armed before an eval, disarm after it.
 struct EvalDeadline {
     base: Instant,
     armed_until_ms: AtomicU64,
@@ -167,9 +157,10 @@ impl PlayerJsSolver {
             *g = None;
         }
         if let Ok(guard) = self.worker_tx.lock()
-            && let Some(tx) = guard.as_ref() {
-                let _ = tx.send(WorkerMsg::Invalidate);
-            }
+            && let Some(tx) = guard.as_ref()
+        {
+            let _ = tx.send(WorkerMsg::Invalidate);
+        }
     }
 
     pub async fn solve_sig_and_n(
@@ -391,7 +382,8 @@ async fn fetch_current_player_js(http: &Client) -> Result<(String, u64, String),
     let player_id = extract_player_id(&iframe_js)
         .ok_or_else(|| "Could not extract YouTube player ID from iframe_api".to_string())?;
 
-    let base_url = format!("https://www.youtube.com/s/player/{player_id}/player_ias.vflset/en_US/base.js");
+    let base_url =
+        format!("https://www.youtube.com/s/player/{player_id}/player_ias.vflset/en_US/base.js");
     let base_resp = http
         .get(&base_url)
         .timeout(PLAYER_JS_FETCH_TIMEOUT)
@@ -455,8 +447,6 @@ fn preprocess_via_quickjs(base_js: &str) -> Result<String, String> {
     let out = ctx.with(|ctx| {
         ctx.eval::<(), _>(LIB_MIN_JS)
             .map_err(|e| format!("QuickJS lib eval error: {e}"))?;
-        // the core bundle asks for its two libraries by name, and the parser copies plain syntax
-        // nodes with a function QuickJS does not have
         ctx.eval::<(), _>(
             "var require = (name) => lib.lib[name];
              globalThis.structuredClone ??= (node) => JSON.parse(JSON.stringify(node));",
@@ -496,7 +486,11 @@ fn bundle_paths(cache_dir: &Path, player_id: &str) -> (PathBuf, PathBuf) {
 
 fn load_disk_bundle(cache_dir: &Path, player_id: &str) -> Option<CachedPlayerBundle> {
     let (sts_path, js_path) = bundle_paths(cache_dir, player_id);
-    let sts = std::fs::read_to_string(sts_path).ok()?.trim().parse::<u64>().ok()?;
+    let sts = std::fs::read_to_string(sts_path)
+        .ok()?
+        .trim()
+        .parse::<u64>()
+        .ok()?;
     let preprocessed_js = std::fs::read_to_string(js_path).ok()?;
     if preprocessed_js.is_empty() {
         return None;
@@ -526,14 +520,17 @@ fn load_latest_disk_bundle(cache_dir: &Path) -> Option<CachedPlayerBundle> {
         }
     }
     let (mtime, pid) = best?;
-    if mtime.elapsed().ok().is_none_or(|age| age >= PLAYER_CACHE_TTL) {
+    if mtime
+        .elapsed()
+        .ok()
+        .is_none_or(|age| age >= PLAYER_CACHE_TTL)
+    {
         return None;
     }
     load_disk_bundle(cache_dir, &pid)
 }
 
 fn save_disk_bundle(cache_dir: &Path, player_id: &str, sts: u64, preprocessed_js: &str) {
-    // only the current script is of use, and each takes 4 MB
     for entry in std::fs::read_dir(cache_dir).into_iter().flatten().flatten() {
         let _ = std::fs::remove_file(entry.path());
     }

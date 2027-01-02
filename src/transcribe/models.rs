@@ -1,5 +1,3 @@
-//! The recognition models: which there are, which are on disk, and downloading them.
-
 use std::{
     path::PathBuf,
     sync::{
@@ -17,24 +15,18 @@ use crate::{
     util::sha256::Sha256,
 };
 
-const BASE_URL: &str =
-    "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/";
-const VOCALS_URL: &str =
-    "https://huggingface.co/aaatmy/uvr-mdx-net-onnx/resolve/1d1cf7c799e578a6ba1167c6ecbb010fe4c92649/UVR-MDX-NET-Inst_HQ_4.onnx";
+const BASE_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/";
+const VOCALS_URL: &str = "https://huggingface.co/aaatmy/uvr-mdx-net-onnx/resolve/1d1cf7c799e578a6ba1167c6ecbb010fe4c92649/UVR-MDX-NET-Inst_HQ_4.onnx";
 const VOCALS_FILE: &str = "uvr-mdx-net-inst-hq-4.onnx";
 const VOCALS_SHA256: &str = "3c4b5b9b05090fdf238f38ba5046813982d50e2a652e9cb3324ea79720c3c9c8";
 pub const VOCALS_MEGABYTES: u32 = 56;
-const VAD_URL: &str =
-    "https://raw.githubusercontent.com/snakers4/silero-vad/be95df9152c0d7618fa1edfeb296fc3dae32376f/src/silero_vad/data/silero_vad.onnx";
+const VAD_URL: &str = "https://raw.githubusercontent.com/snakers4/silero-vad/be95df9152c0d7618fa1edfeb296fc3dae32376f/src/silero_vad/data/silero_vad.onnx";
 const VAD_FILE: &str = "silero-vad-v6.2.onnx";
 const VAD_SHA256: &str = "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3";
-/// Anything smaller is a broken download (Whisper and vocal models).
 const SMALLEST_BYTES: u64 = 10 << 20;
-/// Silero VAD is ~2.3 MB.
 const SMALLEST_VAD_BYTES: u64 = 1 << 20;
 const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// A downloadable recognition asset: a Whisper model, vocal separator, or Silero VAD.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Asset {
     Whisper(Model),
@@ -95,7 +87,6 @@ impl Asset {
     }
 }
 
-/// Quantized models: much smaller, nearly the same accuracy.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Model {
@@ -130,7 +121,6 @@ impl Model {
         }
     }
 
-    /// The approximate size of the download.
     pub fn megabytes(self) -> u32 {
         match self {
             Self::Base => 60,
@@ -176,7 +166,6 @@ impl Model {
     }
 }
 
-/// Bytes of a running download.
 #[derive(Debug, Default)]
 pub struct Received {
     bytes: AtomicU64,
@@ -184,14 +173,12 @@ pub struct Received {
 }
 
 impl Received {
-    /// `None` until the size is known.
     pub fn percent(&self) -> Option<u64> {
         let total = self.total.load(Ordering::Relaxed);
         (self.bytes.load(Ordering::Relaxed) * 100).checked_div(total)
     }
 }
 
-/// Leaves no half of a model behind; after the move there is nothing to remove.
 struct Part(PathBuf);
 
 impl Drop for Part {
@@ -200,8 +187,6 @@ impl Drop for Part {
     }
 }
 
-/// Downloads an asset beside its place and moves it there once it is whole. Dropping the future
-/// stops it. Runs inside [`crate::runtime::io`].
 pub async fn download(asset: Asset, received: Arc<Received>) -> Result<()> {
     let disk =
         |error: std::io::Error| Error::Unplayable(format!("the model is not saved: {error}"));
@@ -234,7 +219,9 @@ pub async fn download(asset: Asset, received: Arc<Received>) -> Result<()> {
         return Err(Error::Network("the download is incomplete".into()));
     }
     if hasher.finalize_hex() != asset.sha256() {
-        return Err(Error::Unplayable("the model checksum does not match".into()));
+        return Err(Error::Unplayable(
+            "the model checksum does not match".into(),
+        ));
     }
     tokio::fs::rename(&part.0, &target).await.map_err(disk)
 }

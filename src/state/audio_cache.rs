@@ -1,6 +1,3 @@
-//! Port of `shared/storage/audioCache.ts`: played audio kept in the data directory, the least
-//! recently played evicted first. All calls block.
-
 use std::{
     collections::HashMap,
     fs::{self, File, OpenOptions},
@@ -23,7 +20,6 @@ pub const MIN_LIMIT_BYTES: u64 = 250 * 1024 * 1024;
 const HEAD_LIMIT_BYTES: usize = 256 * 1024;
 const HEAD_ENTRIES: usize = 8;
 
-/// The extension of a standalone audio file, by its first bytes.
 pub fn audio_extension(bytes: &[u8]) -> Option<&'static str> {
     let at = |offset: usize, magic: &[u8]| bytes.get(offset..offset + magic.len()) == Some(magic);
     if at(4, b"ftyp") {
@@ -47,7 +43,6 @@ pub fn audio_extension(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
-/// `0` means no limit, anything else is at least [`MIN_LIMIT_BYTES`].
 pub fn clamp_limit(bytes: u64) -> u64 {
     if bytes == 0 {
         0
@@ -62,12 +57,10 @@ pub struct CacheEntry {
     pub track: Track,
     pub file: String,
     pub bytes: u64,
-    /// Unix milliseconds.
     pub saved_at: i64,
     pub last_played_at: i64,
 }
 
-/// The cache directory and its index.
 pub struct AudioCache {
     root: PathBuf,
     pub entries: Vec<CacheEntry>,
@@ -118,7 +111,6 @@ impl ActiveWrite {
             let _ = file.flush();
         }
     }
-
 }
 
 pub struct ProgressiveWriter {
@@ -248,9 +240,7 @@ impl AudioCache {
     }
 
     pub fn head_bytes(&self, video_id: &str, itag: u32) -> Option<(Vec<u8>, u64)> {
-        self.head_cache
-            .get(&(video_id.to_owned(), itag))
-            .cloned()
+        self.head_cache.get(&(video_id.to_owned(), itag)).cloned()
     }
 
     pub fn store_head_bytes(&mut self, video_id: &str, itag: u32, bytes: &[u8], total: u64) {
@@ -268,8 +258,7 @@ impl AudioCache {
             .len()
             .min(HEAD_LIMIT_BYTES)
             .min(usize::try_from(total).unwrap_or(usize::MAX));
-        self.head_cache
-            .insert(key, (bytes[..cap].to_vec(), total));
+        self.head_cache.insert(key, (bytes[..cap].to_vec(), total));
     }
 
     fn remove_heads(&mut self, video_id: &str) {
@@ -356,7 +345,11 @@ impl AudioCache {
             let _ = fs::remove_file(&entry.temp_path);
             return false;
         }
-        if let Some(ix) = self.entries.iter().position(|e| e.track.id == entry.track.id) {
+        if let Some(ix) = self
+            .entries
+            .iter()
+            .position(|e| e.track.id == entry.track.id)
+        {
             let old = self.entries.remove(ix);
             if old.file != file {
                 delete(&self.path_of(&old));
@@ -468,7 +461,6 @@ impl AudioCache {
         self.save_logged();
     }
 
-    /// Over the limit, drops the least recently played down to 90 % of it.
     pub fn enforce_limit(&mut self, limit: u64) -> u64 {
         let mut total = self.total_bytes();
         if limit == 0 || total <= limit {
@@ -551,8 +543,14 @@ mod tests {
         let mut cache = AudioCache::open(root);
         cache.store_head_bytes("video000001", 140, &[1u8; 16], 100);
         cache.store_head_bytes("video000001", 251, &[2u8; 16], 200);
-        assert_eq!(cache.head_bytes("video000001", 140).unwrap().0, vec![1u8; 16]);
-        assert_eq!(cache.head_bytes("video000001", 251).unwrap().0, vec![2u8; 16]);
+        assert_eq!(
+            cache.head_bytes("video000001", 140).unwrap().0,
+            vec![1u8; 16]
+        );
+        assert_eq!(
+            cache.head_bytes("video000001", 251).unwrap().0,
+            vec![2u8; 16]
+        );
         assert!(cache.head_bytes("video000001", 139).is_none());
         cache.remove("video000001");
         assert!(cache.head_bytes("video000001", 140).is_none());

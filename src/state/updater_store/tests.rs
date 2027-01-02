@@ -1,4 +1,4 @@
-use gpui::{Entity, TestAppContext};
+use gpui::{AppContext as _, Entity, TestAppContext};
 
 use super::*;
 
@@ -122,7 +122,6 @@ fn install_error_recovery_and_clear_error_handle_cache_state(cx: &mut TestAppCon
         assert!(this.downloaded.is_some());
     });
 
-    // Transient error with cached file still on disk restores `downloaded`, and `clear_error` keeps it.
     updater.update(cx, |this, cx| {
         this.downloaded = None;
         this.finish_install(
@@ -143,7 +142,6 @@ fn install_error_recovery_and_clear_error_handle_cache_state(cx: &mut TestAppCon
         assert!(cached_path.is_file());
     });
 
-    // Error after corrupt file was deleted does not re-arm `downloaded`.
     let _ = updates::remove(&cached_path);
     updater.update(cx, |this, cx| {
         this.downloaded = None;

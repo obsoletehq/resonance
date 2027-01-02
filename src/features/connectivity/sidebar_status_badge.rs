@@ -1,6 +1,3 @@
-//! Port of `SidebarStatusBadge.tsx` and `issueLook.ts`: the sidebar's button for the current
-//! connection issue. Takes no room while there is none.
-
 use gpui::{App, IntoElement, RenderOnce, Window, div, prelude::*, px, rgb, svg};
 
 use crate::{
@@ -10,7 +7,6 @@ use crate::{
     ui,
 };
 
-/// Put it where the sidebar has its status; it reads `Connectivity` itself.
 #[derive(IntoElement, Default)]
 pub struct SidebarStatusBadge;
 
@@ -75,7 +71,6 @@ impl RenderOnce for SidebarStatusBadge {
                             .group_hover("connection-status", move |style| style.text_color(hover)),
                     )
                     .child(
-                        // the 2px ring around the 8px dot
                         div()
                             .absolute()
                             .right(px(8.))

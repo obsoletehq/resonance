@@ -1,6 +1,3 @@
-//! Port of `electron/local-tracks/*`: audio files of this device. They stay where they are;
-//! the index and the embedded covers live in the data directory. All calls block.
-
 use std::{
     collections::HashSet,
     fs::{self, File},
@@ -9,10 +6,11 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use symphonia::core::{
-    formats::FormatOptions,
+    codecs::CodecParameters,
+    formats::{FormatOptions, TrackType, probe::Hint},
     io::MediaSourceStream,
-    meta::{MetadataOptions, MetadataRevision, StandardTagKey},
-    probe::Hint,
+    meta::{MetadataOptions, MetadataRevision, StandardTag},
+    units::Duration,
 };
 
 use crate::models::{AlbumRef, Cover, Track, TrackArtist};
@@ -39,7 +37,6 @@ pub fn write_atomic(target: &Path, data: &[u8]) -> std::io::Result<()> {
     fs::rename(&temporary, target)
 }
 
-/// A `file://` cover for a picture on disk.
 pub fn file_cover(path: &Path) -> Cover {
     Cover {
         url: crate::util::cover::file_url(path),
@@ -51,7 +48,6 @@ pub fn file_cover(path: &Path) -> Cover {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct LocalRecord {
-    /// `local:<hash of the path>`.
     pub id: String,
     pub path: PathBuf,
     pub title: String,
@@ -60,7 +56,6 @@ pub struct LocalRecord {
     pub duration_ms: u64,
     pub cover_file: Option<PathBuf>,
     pub byte_size: u64,
-    /// Unix milliseconds.
     pub added_at: i64,
 }
 
@@ -90,12 +85,10 @@ impl LocalRecord {
     }
 }
 
-/// What an import did.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LocalImportResult {
     pub added: Vec<LocalRecord>,
     pub duplicates: usize,
-    /// File names that could not be added.
     pub failed: Vec<String>,
 }
 
@@ -133,7 +126,6 @@ fn walk(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// "01. Artist - Title.mp3" as `(title, artist)`.
 fn names_from_file_name(path: &Path) -> (String, String) {
     let base = path
         .file_stem()
@@ -171,28 +163,42 @@ struct Tags {
 
 impl Tags {
     fn take(&mut self, revision: &MetadataRevision) {
-        for tag in revision.tags() {
-            let value = tag.value.to_string().trim().to_owned();
-            if value.is_empty() {
-                continue;
-            }
-            match tag.std_key {
-                Some(StandardTagKey::TrackTitle) => self.title = Some(value),
-                Some(StandardTagKey::Artist) if !self.artists.contains(&value) => {
-                    self.artists.push(value)
+        for tag in &revision.media.tags {
+            match &tag.std {
+                Some(StandardTag::TrackTitle(value)) => {
+                    let value = value.trim();
+                    if !value.is_empty() {
+                        self.title = Some(value.to_owned());
+                    }
                 }
-                Some(StandardTagKey::Album) => self.album = Some(value),
+                Some(StandardTag::Artist(value)) => {
+                    let value = value.trim();
+                    if !value.is_empty() && !self.artists.iter().any(|a| a == value) {
+                        self.artists.push(value.to_owned());
+                    }
+                }
+                Some(StandardTag::Album(value)) => {
+                    let value = value.trim();
+                    if !value.is_empty() {
+                        self.album = Some(value.to_owned());
+                    }
+                }
                 _ => {}
             }
         }
         if self.cover.is_none()
-            && let Some(visual) = revision.visuals().first()
+            && let Some(visual) = revision.media.visuals.first()
         {
-            let extension = match visual.media_type.to_ascii_lowercase().as_str() {
-                "image/jpeg" | "image/jpg" => Some("jpg"),
-                "image/png" => Some("png"),
-                "image/webp" => Some("webp"),
-                "image/gif" => Some("gif"),
+            let extension = match visual
+                .media_type
+                .as_deref()
+                .map(str::to_ascii_lowercase)
+                .as_deref()
+            {
+                Some("image/jpeg" | "image/jpg") => Some("jpg"),
+                Some("image/png") => Some("png"),
+                Some("image/webp") => Some("webp"),
+                Some("image/gif") => Some("gif"),
                 _ => None,
             };
             self.cover = extension.map(|extension| (visual.data.to_vec(), extension));
@@ -206,38 +212,52 @@ fn read_tags(path: &Path) -> Option<Tags> {
     let stream = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
     hint.with_extension(&extension(path));
-    let mut probed = symphonia::default::get_probe()
-        .format(
+    let mut format = symphonia::default::get_probe()
+        .probe(
             &hint,
             stream,
-            &FormatOptions::default(),
-            &MetadataOptions::default(),
+            FormatOptions::default(),
+            MetadataOptions::default(),
         )
         .ok()?;
     let mut tags = Tags::default();
-    if let Some(metadata) = probed.metadata.get()
-        && let Some(revision) = metadata.current()
-    {
+    let mut meta = format.metadata();
+    while let Some(revision) = meta.current() {
         tags.take(revision);
+        if meta.pop().is_none() {
+            break;
+        }
     }
-    if let Some(revision) = probed.format.metadata().current() {
-        tags.take(revision);
-    }
-    if let Some(track) = probed.format.default_track() {
+    if let Some(track) = format.default_track(TrackType::Audio) {
         let id = track.id;
-        let time_base = track.codec_params.time_base;
-        let frames = track.codec_params.n_frames.or_else(|| {
-            let mut ticks = 0;
-            while let Ok(packet) = probed.format.next_packet() {
-                if packet.track_id() == id {
-                    ticks += packet.dur;
+        let time_base = track.time_base;
+        let sample_rate = match track.codec_params.as_ref() {
+            Some(CodecParameters::Audio(params)) => params.sample_rate,
+            _ => None,
+        };
+        let duration_secs = track
+            .duration
+            .and_then(|d| time_base?.calc_duration(d))
+            .map(|t| t.as_secs_f64())
+            .or_else(|| {
+                let frames = track.num_frames?;
+                let rate = sample_rate.filter(|&r| r > 0)?;
+                Some(frames as f64 / f64::from(rate))
+            })
+            .or_else(|| {
+                let time_base = time_base?;
+                let mut ticks = 0u64;
+                while let Ok(Some(packet)) = format.next_packet() {
+                    if packet.track_id == id {
+                        ticks += packet.dur.get();
+                    }
                 }
-            }
-            Some(ticks)
-        });
-        if let (Some(time_base), Some(frames)) = (time_base, frames) {
-            let time = time_base.calc_time(frames);
-            tags.duration_ms = time.seconds * 1000 + (time.frac * 1000.).round() as u64;
+                time_base
+                    .calc_duration(Duration::new(ticks))
+                    .map(|t| t.as_secs_f64())
+            });
+        if let Some(secs) = duration_secs {
+            tags.duration_ms = (secs * 1000.0).round() as u64;
         }
     }
     Some(tags)
@@ -277,7 +297,6 @@ fn import_file(path: &Path, id: String, covers: &Path) -> std::io::Result<LocalR
     })
 }
 
-/// Reads files and folders; `known` holds the ids already in the library.
 pub fn import(paths: &[PathBuf], mut known: HashSet<String>, root: &Path) -> LocalImportResult {
     let mut files = Vec::new();
     for path in paths {
@@ -311,7 +330,6 @@ pub fn import(paths: &[PathBuf], mut known: HashSet<String>, root: &Path) -> Loc
     result
 }
 
-/// The index on disk; unreadable entries are dropped.
 pub fn read_index(root: &Path) -> Vec<LocalRecord> {
     let path = root.join("library.json");
     let Ok(raw) = fs::read(&path) else {
@@ -336,7 +354,6 @@ pub fn write_index(root: &Path, records: &[LocalRecord]) -> std::io::Result<()> 
     write_atomic(&root.join("library.json"), &serde_json::to_vec(records)?)
 }
 
-/// Deletes the covers of removed records; the audio files are the person's own.
 pub fn delete_covers(records: &[LocalRecord]) {
     for cover in records
         .iter()

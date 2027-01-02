@@ -23,16 +23,13 @@ use crate::{
 const CHUNK: u64 = 512 * 1024;
 /// How far past the reader the download may run (3 MiB, ~2.5 min of Opus).
 const READ_AHEAD: u64 = 6 * CHUNK;
-/// How much already played audio stays in memory, so short seeks back do not refetch it.
 const KEEP_BEHIND: u64 = CHUNK;
 const HEAD_BYTES: usize = 256 * 1024;
 const RETRIES: u32 = 3;
-/// How many other urls are tried for one piece.
 const SWAPS: u32 = 2;
 const TV_ACTIVATION_DELAYS_MS: [u64; 3] = [200, 300, 400];
 const TV_ACTIVATION_WINDOW: Duration = Duration::from_secs(2);
 
-/// Called once with the whole file when every byte has arrived.
 pub type OnComplete = Box<dyn FnOnce(Vec<u8>) + Send>;
 
 pub trait CacheSink: Send {
@@ -55,20 +52,16 @@ pub fn set_head_cache(
 
 #[derive(Default)]
 struct Inner {
-    /// Non-overlapping downloaded pieces by their start offset.
     pieces: BTreeMap<u64, Vec<u8>>,
     len: Option<u64>,
     want: u64,
     received: u64,
-    /// Whether every piece has to stay for `on_complete` to assemble the whole file.
     retain: bool,
-    /// End of the unbroken run of bytes handed to the progressive cache from offset 0.
     progressive_to: u64,
     error: Option<innertube::Error>,
 }
 
 impl Inner {
-    /// The end of the unbroken run of bytes starting at `pos`.
     fn covered_to(&self, mut pos: u64) -> u64 {
         while let Some((start, piece)) = self.pieces.range(..=pos).next_back() {
             let end = start + piece.len() as u64;
@@ -80,12 +73,10 @@ impl Inner {
         pos
     }
 
-    /// The next range to fetch: at the reader first, then whatever is left before it.
     fn next_gap(&self) -> Option<(u64, u64)> {
         let mut start = self.covered_to(self.want);
         if self.len.is_some_and(|len| start >= len) {
             if !self.retain {
-                // the reader is at the end; a seek wakes the downloader again
                 return None;
             }
             start = self.covered_to(0);
@@ -101,7 +92,6 @@ impl Inner {
         Some((start, end))
     }
 
-    /// Drops what the reader has already played, keeping a small window behind it.
     fn evict(&mut self, pos: u64) {
         if self.retain {
             return;
@@ -116,7 +106,6 @@ impl Inner {
     }
 }
 
-/// The shared bytes of one stream.
 pub struct StreamBuffer {
     inner: Mutex<Inner>,
     arrived: Condvar,
@@ -125,7 +114,6 @@ pub struct StreamBuffer {
     started: AtomicBool,
 }
 
-/// A download in progress; dropping it stops the download.
 pub struct HttpSource {
     buffer: Arc<StreamBuffer>,
     _download: runtime::Io<()>,
@@ -136,7 +124,6 @@ impl HttpSource {
         Self::start_with_cache(url, content_length, on_complete, None)
     }
 
-    /// Like [`Self::start`], but writes the bytes to a cache as they arrive.
     pub fn start_with_cache(
         url: String,
         content_length: u64,
@@ -146,12 +133,10 @@ impl HttpSource {
         Self::run(url, content_length, None, on_complete, progressive, false)
     }
 
-    /// Like [`Self::start`], but the download only starts when the track is played.
     pub fn start_lazy(url: String, content_length: u64, on_complete: Option<OnComplete>) -> Self {
         Self::start_lazy_with_cache(url, content_length, on_complete, None)
     }
 
-    /// Like [`Self::start_lazy`], but writes the bytes to a cache as they arrive.
     pub fn start_lazy_with_cache(
         url: String,
         content_length: u64,
@@ -161,7 +146,6 @@ impl HttpSource {
         Self::run(url, content_length, None, on_complete, progressive, true)
     }
 
-    /// A YouTube stream, which goes on with another url when this one is refused on the way.
     pub fn start_youtube(
         video_id: String,
         stream: AudioStream,
@@ -170,7 +154,6 @@ impl HttpSource {
         Self::start_youtube_with_cache(video_id, stream, on_complete, None)
     }
 
-    /// Like [`Self::start_youtube`], but the download only starts when the track is played.
     pub fn start_youtube_lazy(
         video_id: String,
         stream: AudioStream,
@@ -253,7 +236,6 @@ impl HttpSource {
         }
     }
 
-    /// A reader over the buffer; `cancel` unblocks it. The first reader starts a lazy download.
     pub fn cursor(&self, cancel: Arc<AtomicBool>) -> Cursor {
         self.buffer.started.store(true, Ordering::Release);
         self.buffer.wanted.notify_one();
@@ -283,13 +265,11 @@ impl HttpSource {
         }
     }
 
-    /// Why the download gave up.
     pub fn error(&self) -> Option<innertube::Error> {
         self.buffer.inner.lock().error.clone()
     }
 }
 
-/// What it takes to find another url of the same bytes.
 struct Spare {
     video_id: String,
     stream: AudioStream,
@@ -297,8 +277,6 @@ struct Spare {
 }
 
 impl Spare {
-    /// The same file from another client. An error means the listener has to be told, or that the
-    /// other client has a different file, which only a reload can play.
     async fn next_url(&mut self, refusal: innertube::Error) -> innertube::Result<String> {
         let next = innertube::audio::replace(&self.video_id, &self.stream).await?;
         if !same_file(&self.stream, &next) {
@@ -386,7 +364,6 @@ async fn download(
             if buffer.inner.lock().retain {
                 break;
             }
-            // the reader is at the end; a seek wakes us up again
             buffer.wanted.notified().await;
             continue;
         };
@@ -405,8 +382,8 @@ async fn download(
         }
         match result {
             Ok(bytes) => {
-                let empty_before_known_len = bytes.is_empty()
-                    && buffer.inner.lock().len.is_some_and(|len| start < len);
+                let empty_before_known_len =
+                    bytes.is_empty() && buffer.inner.lock().len.is_some_and(|len| start < len);
                 if empty_before_known_len {
                     failures += 1;
                     if failures > RETRIES {
@@ -431,7 +408,6 @@ async fn download(
                             inner.len = Some(start);
                         }
                     } else {
-                        // without a known length a short answer marks the end
                         if inner.len.is_none() && (take as u64) + 1 < end - start {
                             inner.len = Some(start + take as u64);
                         }
@@ -509,7 +485,6 @@ async fn download(
     }
 }
 
-/// `Read + Seek` over a [`StreamBuffer`], blocking on missing bytes.
 pub struct Cursor {
     buffer: Arc<StreamBuffer>,
     cancel: Arc<AtomicBool>,
@@ -530,18 +505,19 @@ impl Read for Cursor {
                 inner.want = self.pos;
                 self.buffer.wanted.notify_one();
             }
-            if let Some(count) = inner
-                .pieces
-                .range(..=self.pos)
-                .next_back()
-                .and_then(|(start, piece)| {
-                    let offset = (self.pos - start) as usize;
-                    (offset < piece.len()).then(|| {
-                        let count = out.len().min(piece.len() - offset);
-                        out[..count].copy_from_slice(&piece[offset..offset + count]);
-                        count
+            if let Some(count) =
+                inner
+                    .pieces
+                    .range(..=self.pos)
+                    .next_back()
+                    .and_then(|(start, piece)| {
+                        let offset = (self.pos - start) as usize;
+                        (offset < piece.len()).then(|| {
+                            let count = out.len().min(piece.len() - offset);
+                            out[..count].copy_from_slice(&piece[offset..offset + count]);
+                            count
+                        })
                     })
-                })
             {
                 self.pos += count as u64;
                 inner.evict(self.pos);
@@ -582,7 +558,6 @@ mod tests {
 
     const LEN: usize = 3 * CHUNK as usize / 2;
 
-    /// A server of `LEN` equal bytes that refuses everything from `limit` on.
     fn server(byte: u8, limit: u64) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/", listener.local_addr().unwrap());
@@ -603,7 +578,10 @@ mod tests {
                 let (status, body) = if start >= limit {
                     ("403 Forbidden", Vec::new())
                 } else {
-                    ("206 Partial Content", vec![byte; (end - start + 1) as usize])
+                    (
+                        "206 Partial Content",
+                        vec![byte; (end - start + 1) as usize],
+                    )
                 };
                 let head = format!(
                     "HTTP/1.1 {status}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
@@ -658,7 +636,11 @@ mod tests {
         let source = HttpSource::start_youtube(id.into(), stream(server(1, CHUNK), 140), None);
         let started = Instant::now();
         assert!(read_all(&source).is_err());
-        assert!(source.error().is_some_and(|error| innertube::audio::is_refusal(&error)));
+        assert!(
+            source
+                .error()
+                .is_some_and(|error| innertube::audio::is_refusal(&error))
+        );
         assert!(started.elapsed() < Duration::from_secs(5));
         innertube::audio::clear_state();
     }
@@ -674,7 +656,9 @@ mod tests {
                 let mut request = Vec::new();
                 let mut part = [0; 1024];
                 while !request.windows(4).any(|w| w == b"\r\n\r\n") {
-                    let Ok(count) = stream.read(&mut part) else { break };
+                    let Ok(count) = stream.read(&mut part) else {
+                        break;
+                    };
                     if count == 0 {
                         break;
                     }
@@ -695,7 +679,10 @@ mod tests {
                 let (status, body) = if refuse {
                     ("403 Forbidden", Vec::new())
                 } else {
-                    ("206 Partial Content", vec![byte; (end - start + 1) as usize])
+                    (
+                        "206 Partial Content",
+                        vec![byte; (end - start + 1) as usize],
+                    )
                 };
                 let head = format!(
                     "HTTP/1.1 {status}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
@@ -730,7 +717,6 @@ mod tests {
         innertube::audio::clear_state();
     }
 
-    /// `(offset, bytes)` of every write.
     type Writes = Arc<Mutex<Vec<(u64, Vec<u8>)>>>;
 
     struct RecordingSink {
@@ -769,7 +755,9 @@ mod tests {
                 let mut request = Vec::new();
                 let mut part = [0; 1024];
                 while !request.windows(4).any(|w| w == b"\r\n\r\n") {
-                    let Ok(count) = stream.read(&mut part) else { break };
+                    let Ok(count) = stream.read(&mut part) else {
+                        break;
+                    };
                     if count == 0 {
                         break;
                     }
@@ -826,11 +814,8 @@ mod tests {
         let (url, _) = flaky_server(5, 0);
         let mut stream = stream(url, 140);
         stream.content_length = 2500;
-        let sink = crate::player::hooks::progressive_cache(
-            &crate::models::Track::default(),
-            2500,
-            140,
-        );
+        let sink =
+            crate::player::hooks::progressive_cache(&crate::models::Track::default(), 2500, 140);
         let source = HttpSource::start_youtube_with_cache("test".into(), stream, None, sink);
         let bytes = read_all(&source).unwrap();
         assert_eq!(bytes, vec![5u8; 2500]);

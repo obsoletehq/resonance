@@ -1,6 +1,3 @@
-//! Port of `Tooltip.tsx`, `GlobalTooltip.tsx` and `CursorFloat.tsx`: a bubble that trails the
-//! pointer, up and to its left.
-
 use std::{
     cell::Cell,
     rc::Rc,
@@ -16,11 +13,9 @@ use gpui::{
 
 use crate::theme::{self, ActiveTheme};
 
-/// Hover time before a tooltip of the whole app (`title` attributes) shows.
 pub const TOOLTIP_DELAY: Duration = Duration::from_millis(250);
 
 const MARGIN: f32 = 8.;
-/// The arrow sits this far in from the box's corner, its tip over the pointer.
 const ARROW_INSET: f32 = 14.;
 const GAP_ABOVE: f32 = 12.;
 const GAP_BELOW: f32 = 24.;
@@ -29,7 +24,6 @@ thread_local! {
     static PRESSED_AT: Cell<Option<Point<Pixels>>> = const { Cell::new(None) };
 }
 
-/// A click closes the tooltip until the pointer moves on; the window reports every press here.
 pub fn dismiss_tooltip(at: Point<Pixels>) {
     PRESSED_AT.set(Some(at));
 }
@@ -46,18 +40,13 @@ fn dismissed(pointer: Point<Pixels>) -> bool {
     hidden
 }
 
-/// Where a bubble goes next to the pointer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FloatPlacement {
-    /// Top left corner of the bubble.
     pub origin: Point<Pixels>,
-    /// The bubble did not fit to the left and grows to the right of the pointer.
     pub right: bool,
-    /// The bubble did not fit above and sits below the pointer.
     pub below: bool,
 }
 
-/// Up and to the left of `at`; flipped where the window has no room, and clamped into it.
 pub fn float_placement(
     at: Point<Pixels>,
     bubble: Size<Pixels>,
@@ -86,7 +75,6 @@ pub fn float_placement(
     }
 }
 
-/// The 12x6 triangle of a bubble, drawn outside it: pointing down, or up when `below`.
 fn arrow(placement: FloatPlacement, fill: Hsla, stroke: Option<Hsla>) -> impl IntoElement {
     let below = placement.below;
     let paint = canvas(
@@ -136,9 +124,7 @@ type Content = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
 #[derive(Clone)]
 enum Kind {
-    /// `GlobalTooltip`: the small white/charcoal pill.
     Pill(SharedString),
-    /// `Tooltip`: the bordered elevated box.
     Box { content: Content, multiline: bool },
 }
 
@@ -147,7 +133,6 @@ struct TooltipView {
     position: Option<(SpringState, SpringState)>,
     bubble: Size<Pixels>,
     stepped: Instant,
-    /// Nothing was moving at the last render, so the time since then does not count.
     resting: bool,
 }
 
@@ -192,7 +177,6 @@ impl Render for TooltipView {
         if self.resting {
             (x, y) = (rest(target.0), rest(target.1));
         } else {
-            // frames only while the bubble glides; a resting or hidden one costs nothing
             window.request_animation_frame();
         }
         if measured {
@@ -212,7 +196,6 @@ impl Render for TooltipView {
                     }
                 });
             },
-            // the pointer moving is what wakes a resting tooltip
             move |_, _, window, _| {
                 window.on_mouse_event(move |_: &MouseMoveEvent, phase, _, cx| {
                     if phase == DispatchPhase::Capture {
@@ -300,14 +283,12 @@ fn builder(kind: Kind) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     move |_, cx| cx.new(|_| TooltipView::new(kind.clone())).into()
 }
 
-/// The app-wide tooltip for `.tooltip(…)`: a small pill that follows the pointer.
 pub fn tooltip(
     text: impl Into<SharedString>,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     builder(Kind::Pill(text.into()))
 }
 
-/// The bordered tooltip of `Tooltip.tsx`; `multiline` wraps long text.
 pub fn tooltip_box(
     text: impl Into<SharedString>,
     multiline: bool,
@@ -319,7 +300,6 @@ pub fn tooltip_box(
     })
 }
 
-/// The bordered tooltip around any content.
 pub fn tooltip_element(
     content: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
@@ -329,9 +309,7 @@ pub fn tooltip_element(
     })
 }
 
-/// `.tip(text)`: the app-wide tooltip with its own delay.
 pub trait TooltipExt: StatefulInteractiveElement {
-    /// Shows `text` after the pointer rests on the element.
     fn tip(self, text: impl Into<SharedString>) -> Self {
         self.tooltip(tooltip(text))
             .tooltip_show_delay(TOOLTIP_DELAY)
@@ -354,7 +332,6 @@ mod tests {
         cx.update(|cx| cx.set_global(Theme::resolve(ThemeMode::Dark, WindowAppearance::Dark)));
         let window = cx.add_window(|_, _| TooltipView::new(Kind::Pill("Library".into())));
         let mut asked = 0;
-        // well past the fade in
         for _ in 0..20 {
             cx.executor().advance_clock(Duration::from_millis(100));
             cx.run_until_parked();

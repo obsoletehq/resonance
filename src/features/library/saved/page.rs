@@ -1,5 +1,3 @@
-//! `SavedLikesPage.tsx`: the liked songs downloaded to this device.
-
 use gpui::{AnyElement, App, Context, Subscription, Window};
 
 use crate::{
@@ -9,10 +7,8 @@ use crate::{
     ui::LibraryCoverKind,
 };
 
-/// The downloaded liked songs.
 pub type SavedLikesPage = TrackPage<Saved>;
 
-/// The downloaded likes page has no state of its own.
 pub struct Saved;
 
 impl PageKind for Saved {
@@ -23,7 +19,6 @@ impl PageKind for Saved {
     fn create(_: &mut Window, cx: &mut Context<TrackPage<Self>>) -> (Self, Vec<Subscription>) {
         let store = SavedTracks::global(cx);
         let mut revision = store.read(cx).records().to_vec();
-        // the store also notifies for sync progress, which this page does not show
         let observed = cx.observe(&store, move |this, store, cx| {
             let records = store.read(cx).records();
             if records != revision {

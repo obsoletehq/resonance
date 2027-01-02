@@ -1,5 +1,3 @@
-//! Byte counts, song estimates, plurals and the counting tween.
-
 use std::time::{Duration, Instant};
 
 use gpui::{App, ElementId, SharedString, Window};
@@ -9,7 +7,6 @@ use crate::{i18n, util::ease::out_quint_ui};
 pub const GB: u64 = 1024 * 1024 * 1024;
 const TWEEN: Duration = Duration::from_millis(700);
 
-/// `formatStorageBytes`.
 pub fn bytes(bytes: u64) -> String {
     if bytes < 1024 {
         return format!("{bytes} B");
@@ -25,7 +22,6 @@ pub fn bytes(bytes: u64) -> String {
     format!("{:.2} GB", mb / 1024.)
 }
 
-/// Free space, in whole gigabytes once there is that much.
 pub fn free(free: u64) -> String {
     if free >= GB {
         format!("{} GB", (free as f64 / GB as f64).round())
@@ -34,7 +30,6 @@ pub fn free(free: u64) -> String {
     }
 }
 
-/// A rounded count of the songs that fit in `limit`.
 pub fn estimate_songs(limit: u64, song: u64) -> u64 {
     let count = limit as f64 / song.max(1) as f64;
     let step = if count >= 1000. {
@@ -47,7 +42,6 @@ pub fn estimate_songs(limit: u64, song: u64) -> u64 {
     ((count / step).round() * step).max(1.) as u64
 }
 
-/// The CLDR category of a whole number in the app's languages.
 fn category(locale: &str, count: u64) -> &'static str {
     let (tens, hundreds) = (count % 10, count % 100);
     match locale {
@@ -62,7 +56,6 @@ fn category(locale: &str, count: u64) -> &'static str {
     }
 }
 
-/// `t("common.songs", { count })`.
 pub fn songs(count: u64) -> SharedString {
     let key = format!("common.songs_{}", category(i18n::locale(), count));
     let mut text = i18n::t(&key);
@@ -86,7 +79,6 @@ impl Tween {
     }
 }
 
-/// Follows `value` with a 0.7s ease, for numbers that count up and down (`useTweenedNumber`).
 pub fn tweened(id: impl Into<ElementId>, value: u64, window: &mut Window, cx: &mut App) -> u64 {
     let target = value as f64;
     let state = window.use_keyed_state(id.into(), cx, |_, _| Tween {

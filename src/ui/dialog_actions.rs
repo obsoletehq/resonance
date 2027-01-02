@@ -1,5 +1,3 @@
-//! Port of `DialogActions.tsx`: the shared title block, action row and action button of dialogs.
-
 use std::{rc::Rc, sync::Arc};
 
 use gpui::{
@@ -10,7 +8,6 @@ use gpui::{
 use super::{Button, ButtonVariant, ClickHandler, ring_spinner};
 use crate::theme::{self, ActiveTheme, radius};
 
-/// Title and description of a dialog, with an optional element on the right.
 #[derive(IntoElement)]
 pub struct DialogHeader {
     title: SharedString,
@@ -20,7 +17,6 @@ pub struct DialogHeader {
 }
 
 impl DialogHeader {
-    /// A header with a title.
     pub fn new(title: impl Into<SharedString>) -> Self {
         Self {
             title: title.into(),
@@ -30,13 +26,11 @@ impl DialogHeader {
         }
     }
 
-    /// The muted line under the title.
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
     }
 
-    /// An element kept at the right edge.
     pub fn trailing(mut self, trailing: impl IntoElement) -> Self {
         self.trailing = Some(trailing.into_any_element());
         self
@@ -89,7 +83,6 @@ impl RenderOnce for DialogHeader {
     }
 }
 
-/// A row of dialog buttons that wraps when a label would not fit.
 #[derive(IntoElement)]
 pub struct DialogActions {
     style: StyleRefinement,
@@ -97,7 +90,6 @@ pub struct DialogActions {
 }
 
 impl DialogActions {
-    /// An empty row.
     pub fn new() -> Self {
         Self {
             style: StyleRefinement::default(),
@@ -132,19 +124,14 @@ impl RenderOnce for DialogActions {
     }
 }
 
-/// The role of a [`DialogButton`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DialogButtonVariant {
-    /// The confirming action.
     Primary,
-    /// Cancel and the like.
     #[default]
     Secondary,
-    /// A destructive action.
     Danger,
 }
 
-/// A full-height button that shares its row with its siblings.
 #[derive(IntoElement)]
 pub struct DialogButton {
     id: ElementId,
@@ -158,7 +145,6 @@ pub struct DialogButton {
 }
 
 impl DialogButton {
-    /// A secondary dialog button.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
@@ -172,53 +158,44 @@ impl DialogButton {
         }
     }
 
-    /// Replaces the element id.
     pub fn id(mut self, id: impl Into<ElementId>) -> Self {
         self.id = id.into();
         self
     }
 
-    /// Sets the role.
     pub fn variant(mut self, variant: DialogButtonVariant) -> Self {
         self.variant = variant;
         self
     }
 
-    /// `variant="primary"`.
     pub fn primary(self) -> Self {
         self.variant(DialogButtonVariant::Primary)
     }
 
-    /// `variant="danger"`.
     pub fn danger(self) -> Self {
         self.variant(DialogButtonVariant::Danger)
     }
 
-    /// Shows a spinner next to the label and blocks clicks.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
         self
     }
 
-    /// Dims the button and ignores the pointer.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
-    /// Adds a text child.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.children.push(label.into().into_any_element());
         self
     }
 
-    /// A monochrome icon before the label.
     pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
         self.icon = Some(path.into());
         self
     }
 
-    /// Runs on click.
     pub fn on_click(
         mut self,
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,

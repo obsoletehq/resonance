@@ -1,5 +1,3 @@
-//! Port of `features/friends`: the friends window and the parts the share dialog reuses.
-
 mod modal;
 mod parts;
 

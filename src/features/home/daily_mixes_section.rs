@@ -1,6 +1,3 @@
-//! Port of `DailyMixesSection.tsx`, `DailyMixCard.tsx` and `useDailyMixActions.tsx`; without local
-//! mixes the same cards show public playlists.
-
 use std::time::Duration;
 
 use gpui::{
@@ -29,7 +26,6 @@ use crate::{
     util::ease,
 };
 
-/// A card of the row: a mix built here or a public playlist.
 #[derive(Clone)]
 pub enum Mix {
     Daily(DailyMix),
@@ -96,7 +92,6 @@ fn enqueue(tracks: Vec<Track>, title: &str, cx: &mut App) {
 }
 
 impl HomePage {
-    /// The menu actions; a playlist's tracks are asked for first.
     pub(super) fn run_mix(&mut self, mix: Mix, queue: bool, cx: &mut Context<Self>) {
         let apply = move |tracks: Vec<Track>, mix: &Mix, cx: &mut App| {
             if queue {

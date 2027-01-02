@@ -1,16 +1,10 @@
-//! Recognized tokens into lines of timed words.
-
 use crate::models::{LyricLine, LyricWord};
 
 const LONGEST_WORD_MS: i64 = 2_000;
-/// A first word held longer than this has an instrumental part glued onto it.
 const STRETCHED_MS: i64 = 2_500;
 const FIRST_WORD_MS: i64 = 600;
-/// Consecutive identical lines beyond this count are treated as Whisper hallucination loops.
-/// Pop/rock choruses often repeat 3-4 times, so only 6+ consecutive repeats are dropped.
 const MAX_CONSECUTIVE_REPEATS: usize = 5;
 
-/// Cost-based line breaking thresholds.
 const HARD_GAP_MS: i64 = 1_200;
 const MED_GAP_MS: i64 = 850;
 const SOFT_GAP_MS: i64 = 450;
@@ -21,12 +15,10 @@ const TARGET_WORDS: usize = 8;
 const TARGET_CHARS: usize = 46;
 const MAX_WORDS_ORPHAN_SAFE: usize = 12;
 
-/// All times are in hundredths of a second.
 pub struct Token {
     pub text: String,
     pub start: i64,
     pub end: i64,
-    /// The start by alignment, far closer to the voice; negative when unknown.
     pub aligned: i64,
 }
 
@@ -38,7 +30,6 @@ pub struct Segment {
     pub tokens: Vec<Token>,
 }
 
-/// "[Music]", "♪" and the credits subtitle files end with.
 fn is_noise(text: &str) -> bool {
     const MARKS: [&str; 8] = [
         "music",
@@ -73,7 +64,6 @@ struct Word {
     text: String,
 }
 
-/// A leading space starts a new word; words keep the space after them.
 fn words(segment: &Segment) -> Vec<Word> {
     let mut words: Vec<Word> = Vec::new();
     for token in &segment.tokens {
@@ -145,7 +135,10 @@ pub fn build(segments: &[Segment]) -> Vec<LyricLine> {
         let n = words.len();
         let starts: Vec<i64> = words.iter().map(|word| word.start).collect();
         let ends: Vec<bool> = words.iter().map(|word| ends_sentence(&word.text)).collect();
-        let soft_punct: Vec<bool> = words.iter().map(|word| has_soft_punct(&word.text)).collect();
+        let soft_punct: Vec<bool> = words
+            .iter()
+            .map(|word| has_soft_punct(&word.text))
+            .collect();
         let gaps: Vec<i64> = (0..n)
             .map(|i| {
                 starts
@@ -180,7 +173,6 @@ pub fn build(segments: &[Segment]) -> Vec<LyricLine> {
             });
 
             let hard_break = is_hard_after(index, row.len());
-            // Count words remaining until the next sentence end or >= 1.2s gap.
             let left = (index + 1..n)
                 .position(|k| ends[k] || gaps[k] >= HARD_GAP_MS)
                 .map_or(n.saturating_sub(index + 1), |at| at + 1);
@@ -189,8 +181,8 @@ pub fn build(segments: &[Segment]) -> Vec<LyricLine> {
             let held_phrase_end = durs[index] > HELD_WORD_MS && gaps[index] >= HELD_GAP_MS;
             let soft_signal = gaps[index] >= SOFT_GAP_MS || soft_punct[index] || held_phrase_end;
             let at_target = row.len() >= TARGET_WORDS || row_chars >= TARGET_CHARS;
-            let soft_break = !would_orphan
-                && ((row.len() >= MIN_SOFT_WORDS && soft_signal) || at_target);
+            let soft_break =
+                !would_orphan && ((row.len() >= MIN_SOFT_WORDS && soft_signal) || at_target);
             let forced_cap = row.len() >= MAX_WORDS_ORPHAN_SAFE;
 
             if hard_break || soft_break || forced_cap {
@@ -273,7 +265,6 @@ mod tests {
 
     #[test]
     fn cost_breaker_splits_at_breaths_and_avoids_one_word_orphans() {
-        // 9 short words with no pause: breaking at 8 would leave a 1-word orphan, so keep 9.
         let count = |words: i64| -> Vec<usize> {
             let tokens = (0..words).map(|at| token(" la", at * 10, at * 10 + 10));
             let lines = build(&[segment(0, words * 10, tokens.collect())]);
@@ -284,13 +275,11 @@ mod tests {
         assert_eq!(count(10), [8, 2]);
         assert_eq!(count(12), [8, 4]);
 
-        // 0.6s sung breath after 4 words triggers a soft break without waiting for 1.8s.
         let breath_tokens = vec![
             token(" hold", 0, 20),
             token(" on", 25, 40),
             token(" to", 45, 60),
             token(" me", 65, 80),
-            // 600ms gap (80 -> 140 in centiseconds)
             token(" right", 140, 160),
             token(" through", 165, 180),
             token(" the", 185, 200),

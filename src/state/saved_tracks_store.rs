@@ -1,6 +1,3 @@
-//! Port of `library/saved/store/savedTracksStore.ts` and `engine/{savedTrackSync,
-//! savedTrackFetcher,signOutChoice}.ts`: liked songs are downloaded in the background.
-
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     path::PathBuf,
@@ -64,7 +61,6 @@ pub enum SyncPhase {
 pub struct SyncStatus {
     pub phase: SyncPhase,
     pub pending: usize,
-    /// Unix milliseconds.
     pub resume_at: Option<i64>,
 }
 
@@ -94,7 +90,6 @@ enum Step {
     Lyrics(Box<Track>),
 }
 
-/// The downloaded songs, newest first.
 pub struct SavedTracks {
     library: Arc<Mutex<SavedLibrary>>,
     records: Vec<SavedTrackRecord>,
@@ -132,7 +127,6 @@ fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
 
-/// What is liked: the player's own likes and those of the signed-in accounts.
 fn liked_for_download(cx: &App) -> Vec<Track> {
     let library = Library::global(cx).read(cx);
     let accounts = AccountLikes::global(cx).read(cx);
@@ -155,9 +149,12 @@ pub(super) fn init(cx: &mut App) {
         let observed = cx.observe(&Library::global(cx), |this: &mut SavedTracks, _, cx| {
             this.schedule_reconcile(RECONCILE_DEBOUNCE, cx);
         });
-        let observed_likes = cx.observe(&AccountLikes::global(cx), |this: &mut SavedTracks, _, cx| {
-            this.schedule_reconcile(RECONCILE_DEBOUNCE, cx);
-        });
+        let observed_likes = cx.observe(
+            &AccountLikes::global(cx),
+            |this: &mut SavedTracks, _, cx| {
+                this.schedule_reconcile(RECONCILE_DEBOUNCE, cx);
+            },
+        );
         let mut store = SavedTracks {
             library,
             records: Vec::new(),
@@ -189,7 +186,6 @@ pub(super) fn init(cx: &mut App) {
 }
 
 impl SavedTracks {
-    /// Rereads the snapshot the UI shows.
     fn refresh(&mut self, cx: &mut Context<Self>) {
         let library = self.library.lock();
         self.records = library.records.clone();
@@ -216,13 +212,14 @@ impl SavedTracks {
         self.paths.contains_key(track_id)
     }
 
-    /// The downloaded audio file of a track.
     pub fn path_for(&self, track_id: &str) -> Option<PathBuf> {
         self.paths.get(track_id).cloned()
     }
 
-    /// Reads the downloaded lyrics from disk; run the returned closure on a background thread.
-    pub fn lyrics_reader(&self, track_id: &str) -> impl FnOnce() -> Option<Lyrics> + Send + 'static {
+    pub fn lyrics_reader(
+        &self,
+        track_id: &str,
+    ) -> impl FnOnce() -> Option<Lyrics> + Send + 'static {
         let library = self.library.clone();
         let track_id = track_id.to_owned();
         move || library.lock().read_lyrics(&track_id)
@@ -236,7 +233,6 @@ impl SavedTracks {
         self.enabled
     }
 
-    /// `0` is unlimited.
     pub fn limit_bytes(&self) -> u64 {
         self.limit_bytes
     }
@@ -282,7 +278,6 @@ impl SavedTracks {
         self.schedule_reconcile(Duration::ZERO, cx);
     }
 
-    /// The player's current track: it is not deleted from under it.
     pub fn set_playing(&mut self, track_id: Option<String>, cx: &mut Context<Self>) {
         if self.playing != track_id {
             self.playing = track_id;
@@ -290,12 +285,10 @@ impl SavedTracks {
         }
     }
 
-    /// Downloads wait while the player is loading.
     pub fn set_player_busy(&mut self, busy: bool) {
         self.player_busy = busy;
     }
 
-    /// Turns downloading off and deletes everything; returns how many were deleted.
     pub fn remove_all(&mut self, cx: &mut Context<Self>) -> usize {
         let count = self.records.len();
         self.set_enabled(false, cx);
@@ -336,8 +329,6 @@ impl SavedTracks {
         }));
     }
 
-    /// Which downloaded records should be deleted on reconcile.
-    /// Services kept after sign-out are exempt until the listener reconnects or chooses `Remove`.
     fn stale_ids_to_remove(
         records: &[SavedTrackRecord],
         wanted: &HashSet<&str>,
@@ -353,7 +344,6 @@ impl SavedTracks {
             .collect()
     }
 
-    /// Deletes what is no longer liked and queues what is missing.
     fn reconcile(&mut self, cx: &mut Context<Self>) {
         let liked = liked_for_download(cx);
         let wanted: HashSet<&str> = liked.iter().map(|t| t.id.as_str()).collect();
@@ -417,7 +407,6 @@ impl SavedTracks {
             self.set_status(SyncPhase::Disabled, None, cx);
             return;
         }
-        // the likes of the signed-in accounts arrive after their own sync
         let offered = Services::global(cx).read(cx).offered(cx);
         AccountLikes::global(cx).update(cx, |likes, cx| {
             for service in offered {
@@ -428,7 +417,6 @@ impl SavedTracks {
     }
 
     fn start_worker(&mut self, cx: &mut Context<Self>) {
-        // a finished worker leaves `None` behind, see `next_step`
         if self.worker.is_none() {
             self.worker = Some(cx.spawn(async move |this, cx| work(this, cx).await));
         }
@@ -494,7 +482,6 @@ impl SavedTracks {
         Step::Save(Box::new(track), cached)
     }
 
-    /// Records the outcome of one download; returns how long to rest.
     fn finished(
         &mut self,
         track: Track,
@@ -507,7 +494,6 @@ impl SavedTracks {
                 drop_queued(&mut self.queue);
                 self.memory.attempts.remove(&track.id);
                 self.refresh(cx);
-                // the download replaces the cached copy
                 CachedTracks::global(cx).update(cx, |cache, cx| cache.remove(&track.id, cx));
                 if from_network {
                     self.memory.network_count += 1;
@@ -556,7 +542,6 @@ enum SaveError {
     Disk,
 }
 
-/// The cover bytes, if it is a web picture that answers.
 async fn fetch_cover(url: String) -> Option<Vec<u8>> {
     if !url.starts_with("http") {
         return None;
@@ -632,7 +617,6 @@ async fn work(this: WeakEntity<SavedTracks>, cx: &mut gpui::AsyncApp) {
     }
 }
 
-/// Saves one song; `Ok(true)` when it came from the network, not from the audio cache.
 async fn save(
     library: Arc<Mutex<SavedLibrary>>,
     track: &Track,
@@ -738,7 +722,6 @@ mod tests {
             vec!["yt1", "sc:1"]
         );
 
-        // Signed out of YouTube with Keep: YouTube stays, SoundCloud is still pruned.
         let kept = HashSet::from([MusicService::Youtube]);
         assert_eq!(
             SavedTracks::stale_ids_to_remove(&records, &wanted, &kept, None),

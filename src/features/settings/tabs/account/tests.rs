@@ -85,7 +85,10 @@ fn switching_the_youtube_account_off_asks_and_signs_out() {
     shot.update(|_, cx| {
         tab.update(cx, |tab, cx| {
             tab.ask(Provider::Youtube, cx);
-            assert!(tab.confirm_disconnect, "the switch asks before it signs out");
+            assert!(
+                tab.confirm_disconnect,
+                "the switch asks before it signs out"
+            );
         });
     });
     shot.update(|_, cx| tab.update(cx, |tab, cx| tab.disconnect(cx)));

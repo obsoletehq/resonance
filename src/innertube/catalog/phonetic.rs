@@ -1,5 +1,3 @@
-//! Latin spelling and normal form of names (`shared/media/matching/phonetic.ts`).
-
 use std::sync::LazyLock;
 
 use regex::Regex;

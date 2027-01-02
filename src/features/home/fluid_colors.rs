@@ -1,10 +1,7 @@
-//! Port of `lib/extractFluidColors.ts` and `lib/colorAnalysis.ts`: the tint of a mix cover.
-
 use image::{DynamicImage, imageops::FilterType};
 
 use crate::util::color::{hsl_to_rgb, rgb_to_hsl};
 
-/// The gradient color and the logo color of a cover.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FluidColors {
     pub color1: [u8; 3],

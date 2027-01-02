@@ -1,12 +1,9 @@
-//! Sends a track id to the service it belongs to: SoundCloud (`sc:`) or YouTube.
-
 use crate::{
     innertube::{self, Error, Result, audio::AudioStream, catalog},
     models::Track,
     soundcloud,
 };
 
-/// Where the audio of a track is.
 #[derive(Clone, Debug)]
 pub enum Audio {
     Youtube(AudioStream),
@@ -25,7 +22,6 @@ impl From<soundcloud::Stream> for Audio {
     }
 }
 
-/// The audio stream of a track.
 pub async fn resolve(track_id: &str) -> Result<Audio> {
     match soundcloud::native_id(track_id) {
         Some(id) => Ok(soundcloud::resolve_stream(id).await?.into()),
@@ -33,7 +29,6 @@ pub async fn resolve(track_id: &str) -> Result<Audio> {
     }
 }
 
-/// The whole audio file of a track.
 pub async fn download(track_id: &str) -> Result<Vec<u8>> {
     match resolve(track_id).await? {
         Audio::Youtube(stream) => match download_youtube(&stream).await {
@@ -54,7 +49,6 @@ async fn download_youtube(stream: &AudioStream) -> Result<Vec<u8>> {
     innertube::audio::download_all(&stream.url, stream.content_length, |_, _| {}).await
 }
 
-/// Similar tracks from the same service.
 pub async fn radio(track_id: &str) -> Result<Vec<Track>> {
     match soundcloud::native_id(track_id) {
         Some(id) => soundcloud::related(id).await,

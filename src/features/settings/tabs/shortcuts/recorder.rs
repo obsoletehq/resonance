@@ -1,5 +1,3 @@
-//! `ShortcutRecorder.tsx`: the keycaps of a binding, and the field that records a new one.
-
 use std::time::Duration;
 
 use gpui::{
@@ -14,7 +12,6 @@ use crate::{
     util::ease,
 };
 
-/// The held modifiers as the field spells them: `Ctrl + Shift`.
 pub fn held_modifiers(modifiers: &Modifiers) -> String {
     let mac = cfg!(target_os = "macos");
     [
@@ -43,7 +40,6 @@ fn cap() -> Div {
         .whitespace_nowrap()
 }
 
-/// The binding of a card at rest; `group` is the card's hover group.
 pub fn keycaps(value: &str, group: SharedString, cx: &App) -> Div {
     let dark = cx.theme().is_dark;
     let colors = cx.colors();
@@ -68,7 +64,6 @@ pub fn keycaps(value: &str, group: SharedString, cx: &App) -> Div {
     }))
 }
 
-/// The field while it waits for keys, with the refusal under it.
 pub fn recording(
     held: &str,
     error: Option<SharedString>,

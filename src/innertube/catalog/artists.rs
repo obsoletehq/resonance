@@ -1,5 +1,3 @@
-//! Whether two credits name one artist (`shared/media/matching/artists.ts`).
-
 use super::phonetic::{normalize_track_string, to_phonetic_latin};
 
 const KNOWN_ARTIST_ALIASES: &[&[&str]] = &[

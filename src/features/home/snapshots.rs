@@ -1,5 +1,3 @@
-//! Pictures of the home page and the wave settings.
-
 use std::time::Duration;
 
 use gpui::AppContext as _;
@@ -54,7 +52,6 @@ fn page(mode: ThemeMode, width: f32, height: f32) -> Snapshot {
 #[test]
 #[ignore = "draws pictures"]
 fn snapshot_home() {
-    // the first picture is the skeleton, before anything answered
     let mut shot = page(ThemeMode::Dark, 1130., 1100.);
     shot.save("home-loading");
     shot.settle(Duration::from_secs(12));
@@ -78,7 +75,6 @@ fn snapshot_wave_settings() {
     shot.save("wave-settings");
 }
 
-/// No likes or history: public playlists stand in for the mixes. Then nothing at all answered.
 #[test]
 #[ignore = "draws pictures"]
 fn snapshot_home_empty() {
@@ -99,7 +95,11 @@ fn snapshot_home_empty() {
 
     let mut failed = Snapshot::open(900., 600., ThemeMode::Dark, |window, cx| {
         empty(cx);
-        super::feed::keep(crate::state::MusicService::Youtube, Default::default(), true);
+        super::feed::keep(
+            crate::state::MusicService::Youtube,
+            Default::default(),
+            true,
+        );
         cx.new(|cx| HomePage::new(window, cx))
     });
     failed.settle(Duration::from_secs(1));

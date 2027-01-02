@@ -1,5 +1,3 @@
-//! The 220px glass search field of the library controls and of `TrackSearch.tsx`.
-
 use gpui::{
     App, Div, ElementId, Entity, Focusable as _, Hsla, InteractiveElement as _, ParentElement as _,
     Pixels, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div,
@@ -11,7 +9,6 @@ use crate::{
     ui::TextInput,
 };
 
-/// `clear` is shown while the field has text; `count` stands before it.
 pub(super) fn search_field(
     id: impl Into<ElementId>,
     input: &Entity<TextInput>,

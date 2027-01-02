@@ -1,5 +1,3 @@
-//! `AboutTab.tsx`: the version, the update check and the links.
-
 mod backdrop;
 mod links;
 
@@ -14,7 +12,10 @@ use self::{backdrop::about_backdrop, links::about_links};
 use crate::{
     features::settings::controls::{matches_search, search_query},
     i18n::{t, t_with},
-    state::{Updater, updater_store::{UpdaterEvent, UpdaterStatus}},
+    state::{
+        Updater,
+        updater_store::{UpdaterEvent, UpdaterStatus},
+    },
     theme::{self, ActiveTheme as _, radius},
     ui::{ToastOptions, ToastVariant, brand_mark, show_toast},
     updates::VERSION,
@@ -27,7 +28,6 @@ const SEARCH_KEYS: [&str; 4] = [
     "settings.about.build_info",
 ];
 
-/// The about page.
 pub struct AboutTab {
     last_checked: Option<SharedString>,
     _updater: [Subscription; 2],

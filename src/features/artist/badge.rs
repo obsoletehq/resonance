@@ -1,5 +1,3 @@
-//! The blue "verified" mark of an artist's name.
-
 use std::sync::{Arc, LazyLock};
 
 use gpui::{Image, ImageFormat, IntoElement, Styled as _, img, px};
@@ -9,7 +7,6 @@ const SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24
 static MARK: LazyLock<Arc<Image>> =
     LazyLock::new(|| Arc::new(Image::from_bytes(ImageFormat::Svg, SVG.as_bytes().to_vec())));
 
-/// The mark at `size` pixels.
 pub fn verified_badge(size: f32) -> impl IntoElement {
     img(MARK.clone()).size(px(size)).flex_none()
 }

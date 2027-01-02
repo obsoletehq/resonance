@@ -1,5 +1,3 @@
-//! Titled rows of `FEmusic_home` and `FEmusic_charts` (no original file).
-
 use std::collections::HashSet;
 
 use serde_json::Value;
@@ -19,7 +17,6 @@ use crate::{
     models::{SearchResult, Shelf, Track},
 };
 
-/// A square card: a song or video, artist, album or playlist.
 pub fn map_two_row_item(raw: &Value) -> Option<SearchResult> {
     let item = object(raw, "musicTwoRowItemRenderer")?;
     let title = get_text(item.get("title"))?;
@@ -71,7 +68,6 @@ pub fn map_two_row_item(raw: &Value) -> Option<SearchResult> {
     }
 }
 
-/// A carousel or list shelf; `None` for other sections and for shelves with nothing to show.
 pub fn map_shelf(section: &Value) -> Option<Shelf> {
     let (title, contents) = if let Some(carousel) = object(section, "musicCarouselShelfRenderer") {
         let header = record(

@@ -1,6 +1,3 @@
-//! Port of `share/store/shareStore.ts`. Links point at music.youtube.com; incoming shares from
-//! friends (`sharesStore.ts`) do not exist.
-
 use gpui::{App, ClipboardItem};
 
 use super::{
@@ -20,7 +17,6 @@ pub enum ShareKind {
     Profile,
 }
 
-/// What a share dialog shows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SharedItem {
     pub kind: ShareKind,
@@ -30,7 +26,6 @@ pub struct SharedItem {
     pub artwork_url: Option<String>,
 }
 
-/// The public link; `None` for what exists only on this device.
 pub fn share_url(kind: ShareKind, id: &str) -> Option<String> {
     if id.is_empty() || id.starts_with("local:") || id.starts_with("sc:") || is_user_playlist_id(id)
     {
@@ -50,7 +45,6 @@ pub fn share_url(kind: ShareKind, id: &str) -> Option<String> {
     Some(format!("https://music.youtube.com/{path}{id}"))
 }
 
-/// Playlists of this library have uuid ids.
 fn is_user_playlist_id(id: &str) -> bool {
     id.len() == 36
         && id.char_indices().all(|(ix, c)| match ix {
@@ -59,7 +53,6 @@ fn is_user_playlist_id(id: &str) -> bool {
         })
 }
 
-/// The last shared item.
 #[derive(Default)]
 pub struct Share {
     pub item: Option<SharedItem>,
@@ -86,7 +79,6 @@ impl Share {
     }
 }
 
-/// Copies the link and opens the share dialog; `false` when the item has no public link.
 pub fn open_share(item: SharedItem, cx: &mut App) -> bool {
     let Some(url) = share_url(item.kind, &item.item_id) else {
         return false;

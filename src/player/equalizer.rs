@@ -1,5 +1,3 @@
-//! Port of `engine/equalizer.ts`: band layout, presets and helpers of the 10-band equalizer.
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -13,7 +11,6 @@ pub const EQ_MAX_CUSTOM_PRESETS: usize = 12;
 pub const EQ_PRESET_NAME_MAX: usize = 24;
 pub const FLAT_EQ: [f32; 10] = [0.0; 10];
 
-/// `Enhance` improves the whole mix, `Genre` tunes for a style, `Accent` pushes one part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EqPresetCategory {
     Enhance,
@@ -27,7 +24,6 @@ pub const EQ_PRESET_CATEGORIES: [EqPresetCategory; 3] = [
     EqPresetCategory::Accent,
 ];
 
-/// A built-in curve.
 #[derive(Debug)]
 pub struct EqPreset {
     pub id: &'static str,
@@ -35,7 +31,6 @@ pub struct EqPreset {
     pub gains: [f32; 10],
 }
 
-/// A curve the user saved.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EqCustomPreset {
     pub id: String,
@@ -45,7 +40,6 @@ pub struct EqCustomPreset {
 
 macro_rules! presets {
     ($($category:ident $id:literal [$($gain:expr),*];)*) => {
-        /// Gains are listed for 32, 64, 125, 250, 500, 1k, 2k, 4k, 8k, 16k.
         pub const EQ_PRESETS: &[EqPreset] = &[
             $(EqPreset { id: $id, category: EqPresetCategory::$category, gains: [$($gain as f32),*] },)*
         ];
@@ -79,7 +73,6 @@ presets! {
     Accent "loudness" [5, 4, 2, 0, -1, 0, 0, 2, 4, 5];
 }
 
-/// Ten clamped gains; flat when the input does not have exactly ten.
 pub fn normalize_eq_gains(gains: &[f32]) -> Vec<f32> {
     if gains.len() != EQ_BANDS.len() {
         return FLAT_EQ.to_vec();
@@ -96,7 +89,6 @@ pub fn normalize_eq_gains(gains: &[f32]) -> Vec<f32> {
         .collect()
 }
 
-/// [`normalize_eq_gains`] of a stored json value.
 pub fn eq_gains_from_json(value: &Value) -> Vec<f32> {
     match value.as_array() {
         Some(items) => normalize_eq_gains(
@@ -118,7 +110,6 @@ fn normalize_preset(id: &str, name: &str, gains: Vec<f32>) -> Option<EqCustomPre
     })
 }
 
-/// Drops unnamed presets, trims names and caps the list.
 pub fn normalize_eq_custom_presets(presets: &[EqCustomPreset]) -> Vec<EqCustomPreset> {
     presets
         .iter()
@@ -127,7 +118,6 @@ pub fn normalize_eq_custom_presets(presets: &[EqCustomPreset]) -> Vec<EqCustomPr
         .collect()
 }
 
-/// [`normalize_eq_custom_presets`] of a stored json value; broken entries are dropped.
 pub fn eq_presets_from_json(value: &Value) -> Vec<EqCustomPreset> {
     value.as_array().map_or_else(Vec::new, |items| {
         items
@@ -178,12 +168,10 @@ pub fn find_eq_custom_preset<'a>(
         .find(|preset| same_eq_gains(&preset.gains, gains))
 }
 
-/// Boosts would clip a mastered track: the chain is pulled down by the loudest one.
 pub fn eq_preamp_db(gains: &[f32]) -> f32 {
     -gains.iter().copied().fold(0.0, f32::max)
 }
 
-/// "32", "1k", "16k".
 pub fn format_eq_frequency(hz: f32) -> String {
     if hz >= 1000.0 {
         format!("{}k", hz / 1000.0)

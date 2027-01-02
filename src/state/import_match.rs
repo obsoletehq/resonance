@@ -1,6 +1,3 @@
-//! Finds tracks of another service in the catalogs: port of `lib/{import-match,youtube-match}.ts`
-//! of the Tauri app.
-
 use std::{
     collections::{BTreeSet, HashSet},
     sync::LazyLock,
@@ -15,9 +12,7 @@ use crate::{
     soundcloud,
 };
 
-/// Below this score a candidate is another song.
 const WORTH_SHOWING: f64 = 32.0;
-/// From this score on the review proposes to add the candidate.
 const WORTH_ADDING: f64 = 52.0;
 
 type Pattern = LazyLock<Option<Regex>>;
@@ -56,7 +51,6 @@ fn cut(pattern: &Pattern, text: &str, with: &str) -> String {
     }
 }
 
-/// Lower case words separated by single spaces.
 fn normalize(text: &str) -> String {
     text.to_lowercase()
         .replace(['’', '\''], "")
@@ -106,7 +100,6 @@ struct Score {
     artist: f64,
     /// Seconds between the durations, 0 when one is unknown.
     difference: f64,
-    /// A remix, live or other version nobody asked for.
     other_version: bool,
 }
 
@@ -167,17 +160,13 @@ fn score(source: &SourceTrack, candidate: &Track) -> Score {
     }
 }
 
-/// What was found for one source track.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Match {
     pub track: Option<Track>,
-    /// No need to ask the person.
     pub certain: bool,
-    /// Uncertain, but likely enough to propose adding it.
     pub likely: bool,
 }
 
-/// The best of `candidates`, and how sure it is.
 pub fn choose(source: &SourceTrack, candidates: &[Track]) -> Match {
     let mut seen = HashSet::new();
     let mut scored: Vec<(Score, &Track)> = candidates
@@ -199,7 +188,6 @@ pub fn choose(source: &SourceTrack, candidates: &[Track]) -> Match {
     };
     let seconds = source.duration_ms as f64 / 1000.0;
     let other_length = top.difference > (seconds * 0.16).max(18.0);
-    // equal scores of different uploads of one song are not ambiguous once they are high
     let ambiguous = top.total < 88.0
         && scored
             .get(1)
@@ -216,7 +204,6 @@ pub fn choose(source: &SourceTrack, candidates: &[Track]) -> Match {
     }
 }
 
-/// The searches to try, the most exact first.
 fn queries(source: &SourceTrack) -> Vec<String> {
     let artist = without_featured(&source.artists);
     let title = without_featured(&source.title);
@@ -240,8 +227,6 @@ async fn search_youtube(query: &str) -> crate::innertube::Result<Vec<Track>> {
         .collect())
 }
 
-/// Looks a track up on YouTube Music, then on both YouTube Music and SoundCloud when unsure.
-/// Runs on the network runtime; the error is that of a lookup where nothing answered.
 pub async fn find(source: SourceTrack) -> crate::innertube::Result<Match> {
     let mut candidates = Vec::new();
     let mut failure = None;
@@ -337,7 +322,10 @@ mod tests {
         let live = source("Creep (Live)", "Radiohead", 240);
         assert!(choose(&live, &[track("c", "Creep (Live)", "Radiohead", 240)]).certain);
         let asked_remix = source("Blinding Lights (Remix)", "The Weeknd", 200);
-        let studio = choose(&asked_remix, &[track("s", "Blinding Lights", "The Weeknd", 200)]);
+        let studio = choose(
+            &asked_remix,
+            &[track("s", "Blinding Lights", "The Weeknd", 200)],
+        );
         assert!(!studio.certain && studio.track.is_some());
     }
 

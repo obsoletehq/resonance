@@ -1,5 +1,3 @@
-//! `CollectionPageSkeleton.tsx`: the banner with what the preview knows, and ten rows.
-
 use gpui::{
     App, IntoElement, ParentElement as _, RenderOnce, Styled as _, Window, div,
     prelude::FluentBuilder as _, px, relative,

@@ -1,12 +1,8 @@
-//! Port of `canvas/{layoutLines,drawLine,drawWord,drawInstrumental}.ts`: words measured and
-//! wrapped once per width, then painted each frame with their highlight.
-//! GPUI has no text gradient or glow: the soft edge of the sweep is three clipped steps.
-
 use std::sync::LazyLock;
 
 use gpui::{
-    App, Bounds, ContentMask, FontWeight, Hsla, Pixels, Point, SharedString, ShapedLine,
-    TextAlign, TextRun, TransformationMatrix, Window, font, point, px, size,
+    App, Bounds, ContentMask, FontWeight, Hsla, Pixels, Point, ShapedLine, SharedString, TextAlign,
+    TextRun, TransformationMatrix, Window, font, point, px, size,
 };
 use parking_lot::Mutex;
 
@@ -29,15 +25,12 @@ const INACTIVE_ALPHA: f32 = 0.3;
 const NOTE_PATH: &str = "M10 21q-1.65 0-2.825-1.175T6 17t1.175-2.825T10 13q.575 0 1.063.138t.937.412V4q0-.425.288-.712T13 3h4q.425 0 .713.288T18 4v2q0 .425-.288.713T17 7h-3v10q0 1.65-1.175 2.825T10 21";
 const OSCILLATION_MS: i64 = 1_250;
 
-/// A word, or a part of a word too long for a row.
 struct Piece {
     token: usize,
     text: SharedString,
-    /// From the left edge of the column.
     x: f32,
     row: usize,
     width: f32,
-    /// Where the piece starts inside its token.
     offset: f32,
     token_width: f32,
 }
@@ -82,7 +75,6 @@ pub(super) fn lay_out(model: &Model, width: f32, window: &mut Window) -> Laid {
     let mut laid = Laid::default();
     let mut top = TOP_INSET;
     for line in &model.lines {
-        // (token, text, width, offset, token width, whether a row may break before it)
         let mut parts: Vec<(usize, String, f32, f32, f32, bool)> = Vec::new();
         for (index, token) in line.tokens.iter().enumerate() {
             if token.space {
@@ -102,7 +94,6 @@ pub(super) fn lay_out(model: &Model, width: f32, window: &mut Window) -> Laid {
                 offset += advance;
             }
         }
-        // syllables of one word stay together
         let mut runs: Vec<Run> = Vec::new();
         let mut members: Vec<Vec<usize>> = Vec::new();
         for (index, part) in parts.iter().enumerate() {
@@ -163,7 +154,6 @@ pub(super) fn lay_out(model: &Model, width: f32, window: &mut Window) -> Laid {
     laid
 }
 
-/// One thing to paint, placed relative to the view.
 pub(super) enum Draw {
     Word {
         text: SharedString,
@@ -171,7 +161,6 @@ pub(super) enum Draw {
         y: f32,
         width: f32,
         alpha: f32,
-        /// Highlight, its left edge and width, and the direction.
         lit: Option<(Highlight, f32, f32, bool)>,
     },
     Note {
@@ -182,7 +171,6 @@ pub(super) enum Draw {
     },
 }
 
-/// Alpha left at `y` under the edge fades.
 fn fog_at(y: f32, height: f32, (top, bottom): (f32, f32)) -> f32 {
     let mut alpha = 1.;
     if top > 0.5 {
@@ -370,7 +358,6 @@ impl Draw {
                 const SLICES: usize = 16;
                 let slice = SIZE / SLICES as f32;
                 for i in 0..SLICES {
-                    // the wave in the note's 24 unit box: crests every 16 units
                     let at = (i as f32 + 0.5) * 24. / SLICES as f32;
                     let wave = swing * -(std::f32::consts::PI * (at - 1.) / 8.).sin() * 0.5;
                     let shift = note.level * 24.;

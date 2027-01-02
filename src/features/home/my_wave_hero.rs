@@ -1,9 +1,8 @@
-//! Port of `MyWaveHero.tsx`: the title, play and settings, the glyph and its hint.
-
 use gpui::{
-    App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
-    PathBuilder, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
-    Window, canvas, deferred, div, point, prelude::FluentBuilder as _, px, relative, svg,
+    App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, PathBuilder, Render, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Subscription, Window, canvas, deferred, div, point, prelude::FluentBuilder as _,
+    px, relative, svg,
 };
 
 use super::{
@@ -21,10 +20,8 @@ use crate::{
 
 const HINT_CLICKED_KEY: &str = "resonance_wave_glyph_hint_clicked";
 const HINT_HIDDEN_KEY: &str = "resonance_wave_glyph_hint_hidden";
-/// 24 + the two title lines + 20 + the 32px buttons + 14.
 const HEIGHT: f32 = 210.9;
 
-/// The inline texts of the original, which have no dictionary key.
 pub(super) fn local(en: &'static str, ru: &'static str, uk: &'static str) -> SharedString {
     match i18n::locale() {
         "ru" => ru,
@@ -34,7 +31,6 @@ pub(super) fn local(en: &'static str, ru: &'static str, uk: &'static str) -> Sha
     .into()
 }
 
-/// Something lies over the page. The hint is drawn late, so it would show through.
 fn covered(cx: &App) -> bool {
     let modals = Modals::global(cx).read(cx);
     modals.open.is_some()
@@ -45,7 +41,6 @@ fn covered(cx: &App) -> bool {
         || Player::global(cx).read(cx).state().fullscreen
 }
 
-/// "My Wave" as two lines; a one-word translation stays on the second.
 fn title_lines() -> (String, String) {
     let title = t("home.myWave");
     let (first, rest) = title.split_once(' ').unwrap_or(("", &title));
@@ -322,7 +317,6 @@ impl Render for MyWaveHero {
                         .top(px(HEIGHT - 2.))
                         .flex()
                         .justify_center()
-                        // above the row of mixes that follows
                         .child(deferred(self.hint(cx))),
                 )
             });

@@ -1,6 +1,3 @@
-//! `LocalTracksPage.tsx`, `LocalTracksHero.tsx`, `LocalTrackList.tsx`, `LocalTracksEmpty.tsx`
-//! and `RemoveAllLocalDialog.tsx`.
-
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, AppContext as _, Context, IntoElement,
     Subscription, Window, div, prelude::*, px, svg,
@@ -24,10 +21,8 @@ use crate::{
     util::format,
 };
 
-/// The audio files of this device.
 pub type LocalTracksPage = TrackPage<Local>;
 
-/// State of the local files page.
 pub struct Local {
     remove_all_open: bool,
     drop_zone: Option<gpui::Entity<LocalDropZone>>,
@@ -151,7 +146,6 @@ fn add_label(importing: bool) -> gpui::SharedString {
     })
 }
 
-/// The system dialog for files and folders.
 fn pick(cx: &mut App) {
     LocalTracks::global(cx).update(cx, |store, cx| store.pick_files(cx));
 }

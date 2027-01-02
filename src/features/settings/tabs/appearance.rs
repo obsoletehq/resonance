@@ -1,5 +1,3 @@
-//! `AppearanceTab.tsx`.
-
 mod accent_picker;
 mod theme_picker;
 
@@ -10,14 +8,13 @@ use gpui::{
 
 use self::{accent_picker::AccentPicker, theme_picker::ThemePicker};
 use crate::{
-    window_state,
     features::settings::controls::{SettingBlock, SettingRow, SettingSection},
     i18n::{self, t},
     state::{self, MotionPrefs, SidebarPrefs},
     ui::{MenuIcon, MenuSelect, SelectOption, ToggleSwitch},
+    window_state,
 };
 
-/// Language, theme, accent, motion and what the sidebar shows.
 pub struct AppearanceTab {
     accent: Entity<AccentPicker>,
     _subscriptions: [Subscription; 2],
@@ -81,7 +78,6 @@ impl Render for AppearanceTab {
             SelectOption::new(code, name).icon(MenuIcon::Text(flag.into()))
         });
         let popup_morph = MotionPrefs::global(cx).read(cx).popup_morph();
-        // the modal, less its sidebar, card margin, page padding and row padding
         let picker_width =
             px(940.).min(window.viewport_size().width - px(32.)) - px(240. + 8. + 40. + 32.);
 

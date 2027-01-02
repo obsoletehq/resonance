@@ -1,5 +1,3 @@
-//! The listening history, kept locally (`shared/api/endpoints/history.ts`).
-
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -16,7 +14,6 @@ pub struct HistoryItem {
     pub played_at: DateTime<Utc>,
 }
 
-/// Plays, newest first.
 #[derive(Default)]
 pub struct History {
     items: Vec<HistoryItem>,

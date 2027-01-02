@@ -1,5 +1,3 @@
-//! The shaped text of a field and the geometry of its offsets.
-
 use std::ops::Range;
 
 use gpui::{Bounds, Pixels, Point, WrappedLine, point, px, size};
@@ -11,7 +9,6 @@ pub(super) struct Laid {
 }
 
 impl Laid {
-    /// Top left of the caret before `index`, relative to the text origin.
     pub(super) fn position(&self, index: usize) -> Point<Pixels> {
         let mut y = px(0.);
         for (start, line) in &self.lines {
@@ -59,7 +56,6 @@ impl Laid {
             .fold(px(0.), |w, (_, line)| w.max(line.width()))
     }
 
-    /// Rectangles covering `range`, relative to the text origin.
     pub(super) fn rects(&self, range: &Range<usize>) -> Vec<Bounds<Pixels>> {
         let mut rects = Vec::new();
         let mut y = px(0.);

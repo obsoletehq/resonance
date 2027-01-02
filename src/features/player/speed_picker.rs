@@ -1,5 +1,3 @@
-//! `SpeedPitchPicker.tsx`: speed, pitch and reverb.
-
 mod ruler;
 
 use std::rc::Rc;
@@ -21,7 +19,6 @@ use crate::{
 const MIN_REVERB_ON_ENABLE: f32 = 0.1;
 const DEFAULT_REVERB_LEVEL: f32 = 0.4;
 
-/// What the picker shows of the player.
 #[derive(Clone, Copy, PartialEq, Default)]
 struct Shown {
     rate: f32,
@@ -50,7 +47,6 @@ fn shown(cx: &App) -> Shown {
 
 type Change = Rc<dyn Fn(f32, &mut Window, &mut App)>;
 
-/// One titled ruler with its stepper (`speed/RulerControl.tsx`).
 #[derive(IntoElement)]
 struct RulerControl {
     id: &'static str,
@@ -183,7 +179,6 @@ fn player(cx: &mut App, change: impl FnOnce(&mut Player, &mut Context<Player>)) 
     Player::global(cx).update(cx, change);
 }
 
-/// Presets, the speed and pitch rulers, the switches and reverb.
 pub struct SpeedPitchPicker {
     shown: Shown,
     _player: Subscription,

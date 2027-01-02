@@ -1,5 +1,3 @@
-//! Persistent settings, session token, and offline listen queue for ListenBrainz.
-
 use std::{fmt, path::PathBuf};
 
 use gpui::SharedString;
@@ -13,14 +11,12 @@ const SETTINGS_KEY: &str = "resonance_listenbrainz_settings_v1";
 const SESSION_FILE: &str = "listenbrainz-session.json";
 const QUEUE_KEY: &str = "resonance_listenbrainz_queue_v1";
 
-/// Maximum offline listens retained on disk; oldest entries drop first if exceeded.
 pub const MAX_QUEUED_LISTENS: usize = 500;
 
 fn session_path() -> PathBuf {
     storage::data_dir().join(SESSION_FILE)
 }
 
-/// User-configurable ListenBrainz toggles.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListenBrainzSettings {
@@ -50,7 +46,6 @@ impl ListenBrainzSettings {
     }
 }
 
-/// Authenticated ListenBrainz account stored privately on disk.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListenBrainzSession {
@@ -69,7 +64,6 @@ impl fmt::Debug for ListenBrainzSession {
     }
 }
 
-/// One listen waiting to be submitted to ListenBrainz.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PendingListen {
@@ -82,7 +76,6 @@ pub struct PendingListen {
     pub listened_at: u64,
 }
 
-/// Transient connection state shown in the ListenBrainz settings tab.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum ListenBrainzAuthState {
     #[default]
@@ -91,7 +84,6 @@ pub enum ListenBrainzAuthState {
     Error(SharedString),
 }
 
-/// Global store for ListenBrainz settings, session, offline queue, and connection status.
 pub struct ListenBrainzStore {
     settings: ListenBrainzSettings,
     session: Option<ListenBrainzSession>,
@@ -293,9 +285,8 @@ mod tests {
 
     #[test]
     fn caps_offline_queue_keeping_newest_entries() {
-        let mut queue: Vec<PendingListen> = (0..(MAX_QUEUED_LISTENS as u64 + 5))
-            .map(sample)
-            .collect();
+        let mut queue: Vec<PendingListen> =
+            (0..(MAX_QUEUED_LISTENS as u64 + 5)).map(sample).collect();
         trim_queue(&mut queue);
         assert_eq!(queue.len(), MAX_QUEUED_LISTENS);
         assert_eq!(queue.first().unwrap().track, "Track 5");

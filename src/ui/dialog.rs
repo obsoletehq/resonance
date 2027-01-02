@@ -1,5 +1,3 @@
-//! Port of `Dialog.tsx`, and the stack of layers that Escape closes from the top.
-
 use std::{
     rc::Rc,
     time::{Duration, Instant},
@@ -15,10 +13,8 @@ use crate::theme::{self, ActiveTheme, radius};
 
 type CloseHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// Draw priority of dialogs; menus and toasts go above.
 pub(crate) const DIALOG_PRIORITY: usize = 200;
 
-/// One open overlay (dialog, menu) that Escape can close.
 pub(crate) struct Layer {
     window: WindowId,
     close: Option<CloseHandler>,
@@ -32,7 +28,6 @@ struct Layers {
 
 impl Global for Layers {}
 
-/// While guarded (a shortcut recorder is waiting for keys) Escape closes nothing.
 pub fn set_escape_guard(cx: &mut App, guarded: bool) {
     ensure_layers(cx);
     let layers = cx.global_mut::<Layers>();
@@ -76,7 +71,6 @@ fn ensure_layers(cx: &mut App) {
     .detach();
 }
 
-/// A layer kept under `key` for as long as its element is rendered.
 pub(crate) fn use_layer(key: ElementId, window: &mut Window, cx: &mut App) -> Entity<Layer> {
     ensure_layers(cx);
     window.use_keyed_state(key, cx, |window, _| Layer {
@@ -136,12 +130,10 @@ impl Height {
     }
 }
 
-/// `cubic-bezier(0.22, 1, 0.36, 1)`.
 fn dialog_ease(t: f32) -> f32 {
     cubic_bezier(0.22, 1., 0.36, 1.)(t)
 }
 
-/// The CSS timing function with these two control points.
 pub(crate) fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32) -> impl Fn(f32) -> f32 + Clone {
     let sample = |a: f32, b: f32, t: f32| {
         let u = 1. - t;
@@ -167,8 +159,6 @@ pub(crate) fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32) -> impl Fn(f32) -
     }
 }
 
-/// A modal panel over a dimmed backdrop. Render it wherever its owner lives, open or not.
-/// `Styled` methods restyle the panel.
 #[derive(IntoElement)]
 pub struct Dialog {
     id: ElementId,
@@ -186,7 +176,6 @@ pub struct Dialog {
 }
 
 impl Dialog {
-    /// A closed 360px dialog with 20px of top padding.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
@@ -204,31 +193,26 @@ impl Dialog {
         }
     }
 
-    /// Whether it shows.
     pub fn open(mut self, open: bool) -> Self {
         self.open = open;
         self
     }
 
-    /// Called on Escape and on a click outside the panel.
     pub fn on_close(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_close = Some(Rc::new(handler));
         self
     }
 
-    /// Widest the panel gets.
     pub fn max_width(mut self, width: Pixels) -> Self {
         self.max_width = width;
         self
     }
 
-    /// Lowest the panel gets.
     pub fn min_height(mut self, height: Pixels) -> Self {
         self.min_height = Some(height);
         self
     }
 
-    /// Tallest the panel gets, 85% of the window by default.
     pub fn max_height(mut self, height: Pixels) -> Self {
         self.max_height = Some(height);
         self
@@ -240,19 +224,16 @@ impl Dialog {
         self
     }
 
-    /// Drops the default top padding, as passing `className` does in the original.
     pub fn bare(mut self) -> Self {
         self.padding_top = px(0.);
         self
     }
 
-    /// Replaces the backdrop color.
     pub fn backdrop(mut self, color: Hsla) -> Self {
         self.backdrop = Some(color);
         self
     }
 
-    /// Raises the dialog above the default layer (`zIndex`).
     pub fn priority(mut self, priority: usize) -> Self {
         self.priority = priority;
         self

@@ -17,16 +17,13 @@ const DEBOUNCE: Duration = Duration::from_secs(1);
 const MIN_INTERVAL: Duration = Duration::from_secs(4);
 const ANSWER_WITHIN: Duration = Duration::from_secs(10);
 
-/// What the app wants Discord to show.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Desired {
     pub enabled: bool,
     pub activity: Option<Value>,
-    /// The app is closing: clear and stop.
     pub quit: bool,
 }
 
-/// Whether the Discord app answers, and who is signed in there.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ConnectionStatus {
     pub connected: bool,
@@ -42,7 +39,6 @@ pub static STATUS: Mutex<ConnectionStatus> = Mutex::new(ConnectionStatus {
 
 fn set_activity(activity: Option<&Value>, nonce: u64) -> Value {
     let mut args = json!({ "pid": std::process::id() });
-    // without an activity the presence is cleared
     if let Some(activity) = activity {
         args["activity"] = activity.clone();
     }
@@ -75,7 +71,6 @@ async fn handshake(
     })
 }
 
-/// Serves one connection until it breaks (`Err`) or is no longer wanted (`Ok`).
 pub async fn session(
     mut stream: impl AsyncRead + AsyncWrite + Unpin,
     application_id: &str,
@@ -131,14 +126,12 @@ pub async fn session(
     }
 }
 
-/// Keeps a connection while presence is enabled, until told to quit.
 pub async fn run(application_id: String, mut desired: watch::Receiver<Desired>) {
     loop {
         let wanted = desired.borrow_and_update().clone();
         if wanted.quit {
             return;
         }
-        // Discord is only looked for once there is something to show
         if !wanted.enabled || wanted.activity.is_none() {
             if desired.changed().await.is_err() {
                 return;
@@ -154,7 +147,6 @@ pub async fn run(application_id: String, mut desired: watch::Receiver<Desired>) 
             log::debug!("discord: {error}");
             tokio::select! {
                 () = sleep(RECONNECT_AFTER) => {}
-                // switching off or quitting does not wait for the retry
                 stopped = desired.wait_for(|wanted| wanted.quit || !wanted.enabled) => {
                     if stopped.is_err() {
                         return;
@@ -169,7 +161,6 @@ pub async fn run(application_id: String, mut desired: watch::Receiver<Desired>) 
 mod tests {
     use super::*;
 
-    /// A pretend Discord on an in-memory pipe.
     #[tokio::test]
     async fn greets_sends_answers_pings_and_clears() {
         let (ours, mut discord) = tokio::io::duplex(4096);

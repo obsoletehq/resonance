@@ -1,5 +1,3 @@
-//! Port of `library/store/modalStore.ts`, plus the other app-wide dialogs.
-
 use super::{Notify, library::SavedKind, share_store::SharedItem};
 use crate::models::Track;
 
@@ -43,11 +41,9 @@ pub struct RemovePlaylistDetail {
     pub playlist_title: Option<String>,
 }
 
-/// The one dialog on screen. Search and settings are separate flags.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Modal {
     AddToLibrary(LibraryItemDetail),
-    /// Exactly one of `track` and `album` is set.
     AddToPlaylist {
         track: Option<Track>,
         album: Option<AlbumDetail>,
@@ -59,7 +55,6 @@ pub enum Modal {
     },
     RemoveFromLibrary(RemoveLibraryDetail),
     RemoveFromPlaylist(RemovePlaylistDetail),
-    /// The review items live in the `Import` store.
     ImportReview {
         job_id: String,
     },
@@ -72,7 +67,6 @@ pub enum Modal {
     LyricsSearch(Track),
 }
 
-/// Which dialogs and drawers are open.
 #[derive(Default)]
 pub struct Modals {
     pub open: Option<Modal>,
@@ -90,7 +84,6 @@ impl Modals {
         cx.changed();
     }
 
-    /// Closes the dialog of `open`.
     pub fn close(&mut self, cx: &mut impl Notify) {
         self.open = None;
         cx.changed();

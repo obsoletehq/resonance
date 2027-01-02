@@ -1,5 +1,3 @@
-//! What is known about the recording looked for (`shared/media/matching/sourceProfile.ts`).
-
 use super::{
     artist_title::{parse_artist_and_title, split_title},
     artists::artists_match,
@@ -10,7 +8,6 @@ use super::{
 #[derive(Debug, Default)]
 pub struct SourceProfile {
     pub title: String,
-    /// The artist the title itself names, else the first credit.
     pub title_artist: String,
     pub base_title: String,
     pub full_clean: String,
@@ -20,7 +17,6 @@ pub struct SourceProfile {
     pub has_two_parts: bool,
     pub part0_clean: String,
     pub part1_clean: String,
-    /// 0 when unknown.
     pub duration_ms: u64,
 }
 

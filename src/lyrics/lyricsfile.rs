@@ -1,5 +1,3 @@
-//! Parser for LRCLIB's YAML `lyricsfile` v1.0 format (word-synced lyrics).
-
 use super::lrc::with_ends;
 use crate::models::{LyricLine, LyricWord, Lyrics};
 
@@ -18,8 +16,6 @@ struct RawLine {
     words: Vec<RawWord>,
 }
 
-/// Parses a `lyricsfile` YAML document into word-timed [`Lyrics`].
-/// Returns `None` if no word-level timings are present so callers can fall back to LRC/plain.
 pub fn read(yaml: &str) -> Option<Lyrics> {
     let mut offset_ms: i64 = 0;
     let mut section = Section::Top;
@@ -141,7 +137,11 @@ pub fn read(yaml: &str) -> Option<Lyrics> {
             .or_else(|| words.first().map(|w| w.start_ms))
             .unwrap_or(0);
         let end_ms = line_end
-            .or_else(|| (!open_last).then(|| words.last().map(|w| w.end_ms)).flatten())
+            .or_else(|| {
+                (!open_last)
+                    .then(|| words.last().map(|w| w.end_ms))
+                    .flatten()
+            })
             .unwrap_or(0);
         if text.is_empty() && raw.start_ms.is_none() && words.is_empty() {
             continue;
@@ -288,16 +288,31 @@ plain: |
         assert_eq!((first.start_ms, first.end_ms), (2840, 5265));
         assert_eq!(first.words.len(), 3);
         assert_eq!(first.words[0].text, "They're ");
-        assert_eq!((first.words[0].start_ms, first.words[0].end_ms), (2840, 3290));
-        assert_eq!((first.words[1].start_ms, first.words[1].end_ms), (3290, 5043));
-        assert_eq!((first.words[2].start_ms, first.words[2].end_ms), (5043, 5265));
+        assert_eq!(
+            (first.words[0].start_ms, first.words[0].end_ms),
+            (2840, 3290)
+        );
+        assert_eq!(
+            (first.words[1].start_ms, first.words[1].end_ms),
+            (3290, 5043)
+        );
+        assert_eq!(
+            (first.words[2].start_ms, first.words[2].end_ms),
+            (5043, 5265)
+        );
 
         let second = &lyrics.lines[1];
         assert_eq!(second.text, "Next \"line\"");
         assert_eq!(second.words[0].text, "Next ");
-        assert_eq!((second.words[0].start_ms, second.words[0].end_ms), (6000, 6400));
+        assert_eq!(
+            (second.words[0].start_ms, second.words[0].end_ms),
+            (6000, 6400)
+        );
         assert_eq!(second.words[1].text, "\"line\"");
-        assert_eq!((second.words[1].start_ms, second.words[1].end_ms), (6400, 11400));
+        assert_eq!(
+            (second.words[1].start_ms, second.words[1].end_ms),
+            (6400, 11400)
+        );
         assert_eq!(second.end_ms, 11400);
     }
 

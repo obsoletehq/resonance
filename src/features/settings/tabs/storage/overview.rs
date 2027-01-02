@@ -1,5 +1,3 @@
-//! `StorageOverview.tsx`: the total, what is free and the split between music and cache.
-
 use gpui::{App, IntoElement, Window, div, prelude::*, rgb};
 
 use super::format;

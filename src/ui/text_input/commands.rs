@@ -1,5 +1,3 @@
-//! Handlers of the bound actions.
-
 use gpui::{ClipboardItem, Context, Window};
 
 use super::{

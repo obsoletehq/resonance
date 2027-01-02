@@ -1,5 +1,3 @@
-//! Settings tab for ListenBrainz scrobbling and Now Playing.
-
 mod card;
 
 use gpui::{Context, Entity, IntoElement, Render, Subscription, Window, div, prelude::*, px};
@@ -38,8 +36,10 @@ impl ListenBrainzTab {
                 cx.notify();
             }),
             cx.observe(&Connectivity::global(cx), |_, _, cx| cx.notify()),
-            cx.subscribe_in(&token_input, window, |this, input, event, _, cx| {
-                match event {
+            cx.subscribe_in(
+                &token_input,
+                window,
+                |this, input, event, _, cx| match event {
                     TextInputEvent::Change(_) => {
                         if matches!(
                             ListenBrainzStore::global(cx).read(cx).auth_state(),
@@ -62,8 +62,8 @@ impl ListenBrainzTab {
                         let _ = this;
                     }
                     _ => {}
-                }
-            }),
+                },
+            ),
         ];
         Self {
             token_input,

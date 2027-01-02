@@ -1,7 +1,3 @@
-//! Port of `NotificationToastBridge.tsx`. The original has no popover: every unread notification
-//! is a toast that stays until closed, and with none there is nothing on screen. Notifications
-//! came from the original app's server, so the store is always empty here.
-
 use std::collections::HashSet;
 
 use gpui::{Context, IntoElement, Render, Subscription, Window, div};
@@ -16,7 +12,6 @@ fn toast_id(id: &str) -> String {
     format!("notification:{id}")
 }
 
-/// Keeps the toast deck in step with the unread notifications; the shell mounts it once.
 pub struct NotificationsPopover {
     shown: HashSet<String>,
     _subscription: Subscription,
@@ -48,7 +43,6 @@ impl NotificationsPopover {
             }
             current
         });
-        // oldest first, so the newest ends on top of the deck
         for id in ids.into_iter().rev() {
             if !self.shown.insert(id.clone()) {
                 continue;

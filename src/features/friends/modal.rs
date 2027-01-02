@@ -1,5 +1,3 @@
-//! `FriendsModal.tsx`, `FriendsTabs.tsx` and `RequestsPane.tsx`.
-
 use std::time::Duration;
 
 use chrono::Utc;
@@ -27,7 +25,6 @@ enum Tab {
     Requests,
 }
 
-/// The friends window: shows while `Modals.open` is `Friends`.
 pub struct FriendsModal {
     tab: Tab,
     search: Entity<TextInput>,
@@ -37,7 +34,6 @@ pub struct FriendsModal {
 }
 
 impl FriendsModal {
-    /// A closed window.
     pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = PersonList::search_input(cx);
         let subscriptions = [

@@ -1,5 +1,3 @@
-//! Uploads of a channel, for artists without a songs shelf (`channelUploads.ts`).
-
 use std::{collections::HashSet, sync::LazyLock};
 
 use regex::Regex;

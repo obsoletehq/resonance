@@ -1,6 +1,3 @@
-//! Whether a catalogue entry is the song that plays. Port of `lib/lyrics-match.ts` and
-//! `lib/lyrics-identify.ts`: a weighted score that still refuses other songs and artists.
-
 use std::{collections::HashSet, sync::LazyLock};
 
 use regex::Regex;
@@ -34,7 +31,6 @@ pub fn best_by_duration<T>(
         .map(|(_, item)| item)
 }
 
-/// Speed-altered copies ("slowed + reverb", "nightcore"): the original's words, stretched in time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Speed {
     Normal,
@@ -59,7 +55,6 @@ impl Speed {
         }
     }
 
-    /// Whether playing `ratio` times as long as the original fits such a copy.
     fn explains(self, ratio: f64) -> bool {
         match self {
             Self::Normal => false,
@@ -69,19 +64,16 @@ impl Speed {
     }
 }
 
-/// A title and an artist to search for.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Name {
     pub title: String,
     pub artist: String,
 }
 
-/// The playing track as the sources are asked for it.
 #[derive(Clone, Debug)]
 pub struct Wanted {
     pub title: String,
     pub artist: String,
-    /// 0 when unknown.
     pub duration_ms: u64,
     pub speed: Speed,
 }
@@ -97,7 +89,6 @@ impl Wanted {
         }
     }
 
-    /// The names the song may have, likeliest first: titles often hold "Artist - Song".
     pub fn names(&self) -> Vec<Name> {
         static PARTS: LazyLock<Regex> = LazyLock::new(|| pattern(r"^(.+?)\s+[–—-]\s+(.+)$"));
         let title = strip_noise(&self.title);
@@ -135,7 +126,6 @@ impl Wanted {
     }
 }
 
-/// Lower case letters and digits only.
 fn letters(value: &str) -> String {
     tokens(value).concat()
 }
@@ -161,7 +151,6 @@ fn first_artist(value: &str) -> String {
         .to_owned()
 }
 
-/// A title without what uploaders add around the name of the song.
 pub fn strip_noise(value: &str) -> String {
     static NOISE: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
         [
@@ -169,7 +158,6 @@ pub fn strip_noise(value: &str) -> String {
             (r"[«»“”„]", " "),
             (r"(?i)\s*[\[(]\s*(?:free(?:\s*(?:dl|download))?|out now|premiere|new|exclusive|explicit|clean|bass\s*boosted)\s*[\])]", " "),
             (r"(?i)(?-u:\b)(?:free\s+download|out\s+now)(?-u:\b)", " "),
-            // the same words, the same lyrics
             (r"(?i)\s*[\[(][^\])]*(?-u:\b)(?:remaster(?:ed)?|radio\s+edit|single\s+version|album\s+version|original\s+version|mono|stereo|deluxe|bonus\s+track|edit)(?-u:\b)[^\])]*[\])]", " "),
             (r"(?i)\s+[-–—]\s+(?:(?:\d{4}\s+)?remaster(?:ed)?(?:\s+\d{4})?(?:\s+version)?|radio\s+edit|single\s+version|album\s+version|mono|stereo)\s*$", ""),
             (r"(?i)https?://\S+", " "),
@@ -192,7 +180,6 @@ pub fn strip_noise(value: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// How much two sets of words have in common; words only `have` holds lower it.
 pub(super) fn set_overlap(want: &HashSet<String>, have: &HashSet<String>) -> f64 {
     if want.is_empty() || have.is_empty() {
         return 0.;
@@ -208,7 +195,6 @@ fn overlap(want: &str, have: &str) -> f64 {
     set_overlap(&set(want), &set(have))
 }
 
-/// How many telling words a title has.
 fn title_words(value: &str) -> usize {
     const FILLER: [&str; 27] = [
         "a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "from", "i", "if", "in",
@@ -229,7 +215,6 @@ fn artists_match(wanted: &str, candidate: &str) -> bool {
     !a.is_empty() && !b.is_empty() && (a == b || overlap(wanted, candidate) >= 0.65)
 }
 
-/// `(score, time scale)` of a length, `None` when it is another recording.
 pub(super) fn duration_fit(want_ms: u64, have_ms: u64, speed: Speed) -> Option<(f64, f64)> {
     if want_ms == 0 || have_ms == 0 {
         return Some((0.5, 1.));
@@ -241,14 +226,11 @@ pub(super) fn duration_fit(want_ms: u64, have_ms: u64, speed: Speed) -> Option<(
     match want_ms.abs_diff(have_ms) {
         0..=3_000 => Some((1., 1.)),
         3_001..=8_000 => Some((0.75, 1.)),
-        // music videos add an intro or an outro
         8_001..=35_000 => Some((0.35, 1.)),
         _ => None,
     }
 }
 
-/// `(score, time scale)`: how surely `title` by `artist` is the wanted song, and what its
-/// timestamps have to be multiplied by.
 pub fn score(
     name: &Name,
     title: &str,
@@ -278,7 +260,6 @@ pub fn score(
         overlap(&name.artist, artist)
     };
     let (by_duration, scale) = duration_fit(wanted.duration_ms, duration_ms, wanted.speed)?;
-    // short titles collide across thousands of songs
     if by_artist < 0.3 && !(exact && by_duration >= 1. && title_words(&name.title) >= 3) {
         return None;
     }
@@ -286,7 +267,6 @@ pub fn score(
     (score >= LOWEST_SCORE).then_some((score, scale))
 }
 
-/// The best of `tracks` under any of the names, with its time scale.
 pub fn pick<'a>(names: &[Name], tracks: &'a [Track], wanted: &Wanted) -> Option<(&'a Track, f64)> {
     let mut best: Option<(&Track, f64, f64)> = None;
     for name in names {
@@ -358,7 +338,6 @@ mod tests {
         assert!(check("One More Time (Radio Edit)", "Daft Punk", 322));
         assert!(!check("Aerodynamic", "Daft Punk", 320));
         assert!(!check("One More Time", "Daft Punk", 400));
-        // three telling words of the exact length need no artist
         assert!(check("One More Time", "Cover Band", 320));
         assert!(!check("One More Time", "Cover Band", 330));
         let short = wanted("Hello", "Uploader", 200);

@@ -1,5 +1,3 @@
-//! The history mapping, and pictures of the panel with its keys.
-
 use std::time::Duration;
 
 use gpui::{App, AppContext as _, Entity, Keystroke};

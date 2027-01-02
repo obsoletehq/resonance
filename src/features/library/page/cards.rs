@@ -1,6 +1,3 @@
-//! The tiles, rows and empty states of `LibraryGrid.tsx`, `PlaylistCard.tsx`,
-//! `CachedSongsCard.tsx` and `LocalFilesCard.tsx`.
-
 use gpui::{
     AnyElement, App, Context, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
     MouseButton, ParentElement as _, Pixels, SharedString, Stateful,
@@ -20,7 +17,8 @@ use crate::{
     router::{CollectionKind, Preview, Route, navigate},
     state::{
         CachedTracks, Import, LocalTracks, Modals, SavedKind, SidebarPrefs,
-        import_store::ImportStatus, liked_songs,
+        import_store::ImportStatus,
+        liked_songs,
         modal_store::{Modal, RemoveLibraryDetail},
     },
     theme::{ActiveTheme as _, radius, text, white},
@@ -30,14 +28,12 @@ use crate::{
 const MIN_TILE: f32 = 165.;
 const GRID_GAP: f32 = 24.;
 
-/// Columns and tile width of `repeat(auto-fill, minmax(165px, 1fr))` in `width`.
 pub(super) fn columns(width: f32) -> (usize, f32) {
     let count = (((width + GRID_GAP) / (MIN_TILE + GRID_GAP)).floor() as usize).max(1);
     let tile = (width - GRID_GAP * (count - 1) as f32) / count as f32;
     (count, tile.max(0.))
 }
 
-/// The square picture of a tile.
 fn cover_box(width: Pixels, round: bool, content: impl IntoElement, cx: &App) -> Div {
     div()
         .relative()
@@ -49,7 +45,6 @@ fn cover_box(width: Pixels, round: bool, content: impl IntoElement, cx: &App) ->
         .child(content)
 }
 
-/// A grid tile: cover, name and a second line.
 pub(super) fn tile(
     id: impl Into<ElementId>,
     width: Pixels,
@@ -98,7 +93,6 @@ pub(super) fn tile(
         )
 }
 
-/// A list row: 48px picture, name, second line and what stands on the right.
 pub(super) fn row(
     id: impl Into<ElementId>,
     cover: AnyElement,
@@ -181,7 +175,6 @@ fn truncated(text: impl Into<SharedString>) -> AnyElement {
         .into_any_element()
 }
 
-/// Likes, cached songs and local files.
 fn builtin(
     view: ViewMode,
     width: Pixels,
@@ -346,7 +339,6 @@ fn badge(item: &Item, cx: &App) -> Option<AnyElement> {
     )
 }
 
-/// The collage, the cover or the placeholder, for a picture of side `side`.
 fn item_cover(item: &Item, side: Pixels, round: bool, glyph: Pixels, cx: &App) -> AnyElement {
     let corner = if round { side / 2. } else { radius::CONTROL };
     if item.cover_urls.len() >= 2 {
@@ -409,7 +401,6 @@ fn item_tile(item: &Item, width: Pixels, cx: &mut Context<LibraryPage>) -> AnyEl
         item_cover(item, width, round, px(32.), cx),
         cx,
     )
-    // stands for `group-hover:brightness-[1.15]`
     .child(
         div()
             .absolute()
@@ -514,7 +505,6 @@ fn item_row(item: &Item, cx: &mut Context<LibraryPage>) -> AnyElement {
     with_menu(card, menu, cx)
 }
 
-/// `12,345`.
 fn grouped(count: u32) -> String {
     let digits = count.to_string();
     let mut out = String::new();
@@ -528,7 +518,6 @@ fn grouped(count: u32) -> String {
 }
 
 impl LibraryPage {
-    /// The built-in collections and the importing playlist, before the items.
     fn prepends(&self, width: Pixels, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let view = self.view;
         let prefs = SidebarPrefs::global(cx);

@@ -1,6 +1,3 @@
-//! Port of `lyrics/store/{lyricsLibrary,lyricsCache}.ts`: fetched lyrics kept on disk.
-//! These are blocking calls; run them off the UI thread.
-
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -72,7 +69,6 @@ pub fn read(track_id: &str) -> Option<HeldLyrics> {
     read_in(&root(), track_id)
 }
 
-/// Keeps a found text and returns the one to show; empty ones are not stored.
 pub fn store(track_id: &str, lyrics: Lyrics) -> Lyrics {
     store_in(&root(), track_id, lyrics.clone()).unwrap_or_else(|error| {
         log::warn!("lyrics of {track_id} not stored: {error}");
@@ -80,7 +76,6 @@ pub fn store(track_id: &str, lyrics: Lyrics) -> Lyrics {
     })
 }
 
-/// The next read asks the sources again.
 pub fn mark_stale(track_id: &str) {
     let root = root();
     let Some(mut held) = read_in(&root, track_id) else {
@@ -110,7 +105,6 @@ pub fn clear() {
     }
 }
 
-/// `(count, bytes)` on disk.
 pub fn usage() -> (usize, u64) {
     let entries = fs::read_dir(root()).into_iter().flatten().flatten();
     entries
@@ -135,7 +129,6 @@ mod tests {
         };
         assert!(store_in(&root, "a", text(true)).unwrap().synced);
         assert!(store_in(&root, "a", text(false)).unwrap().synced);
-        // reported as wrong: the next answer is taken as it is
         let mut held = read_in(&root, "a").unwrap();
         held.stale = true;
         write_atomic(&path(&root, "a"), &serde_json::to_vec(&held).unwrap()).unwrap();

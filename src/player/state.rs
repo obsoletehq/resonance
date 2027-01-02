@@ -1,5 +1,3 @@
-//! The player store's data: `PlayerState` of `store/playerStore.ts`.
-
 use gpui::SharedString;
 use serde::{Deserialize, Serialize};
 
@@ -55,10 +53,8 @@ pub enum MiniPlayerStyle {
     Rounded,
 }
 
-/// The output device id that follows the system default.
 pub const SYSTEM_DEFAULT_DEVICE_ID: &str = "default";
 
-/// Everything views read about playback.
 #[derive(Clone, Debug)]
 pub struct PlayerState {
     pub status: PlayerStatus,
@@ -69,7 +65,6 @@ pub struct PlayerState {
     pub current_index: Option<usize>,
     pub context: Option<SharedString>,
     pub context_cover: Option<SharedString>,
-    /// Linear gain, 0..1.
     pub volume: f32,
     pub repeat: Repeat,
     pub shuffle: bool,

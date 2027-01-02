@@ -1,5 +1,3 @@
-//! The empty states of `LibraryGrid.tsx`.
-
 use gpui::{
     AnyElement, App, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, div, px, relative, svg,
@@ -12,7 +10,6 @@ use crate::{
     theme::{ActiveTheme as _, radius, text},
 };
 
-/// "Nothing found", or the invitation to add something to the tab.
 pub(super) fn empty_state(tab: Tab, searching: bool, cx: &App) -> AnyElement {
     let colors = cx.colors();
     let column = |height: f32, gap: f32| {

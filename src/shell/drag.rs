@@ -1,6 +1,3 @@
-//! `shared/hooks/useWindowDrag.ts`: empty areas at the top of the window move it, and a double
-//! click maximizes.
-
 use gpui::{
     App, Div, ElementId, InteractiveElement as _, MouseButton, Pixels, Point, Stateful, Window,
     WindowControlArea, div, px,
@@ -8,10 +5,8 @@ use gpui::{
 
 use super::window_controls::{system_handles_controls, toggle_maximize};
 
-/// Pointer travel before the window starts to move.
 const THRESHOLD: Pixels = px(5.);
 
-/// An element that drags the window. Buttons inside it must stop the press from reaching it.
 pub(super) fn drag_area(
     id: impl Into<ElementId>,
     window: &mut Window,

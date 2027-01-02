@@ -32,8 +32,10 @@ mod walkthrough;
 mod window_state;
 
 fn main() -> anyhow::Result<()> {
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,resonance=info"))
-        .init();
+    env_logger::Builder::from_env(
+        env_logger::Env::default().default_filter_or("warn,resonance=info"),
+    )
+    .init();
     // an update installed by an older version can start the app inside a terminal window
     #[cfg(target_os = "macos")]
     if updates::leave_terminal() {

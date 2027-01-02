@@ -1,5 +1,3 @@
-//! Port of `WaveSettingsModal.tsx`. Styles are the listener's top artists, counted on this device.
-
 use std::time::Duration;
 
 use gpui::{
@@ -35,7 +33,6 @@ pub struct WaveSettingsModal {
     styles: Vec<Style>,
     style: Option<String>,
     discovery: usize,
-    /// Where the highlight slides from, and how often it has moved.
     previous: usize,
     moves: usize,
     starting: Starting,
@@ -79,7 +76,6 @@ impl WaveSettingsModal {
         }
     }
 
-    /// The draft starts from the stored preferences.
     fn reset(&mut self, cx: &mut Context<Self>) {
         self.styles = Taste::read(cx).styles();
         let prefs = WavePrefs::global(cx);
@@ -216,7 +212,6 @@ impl WaveSettingsModal {
 
     fn discovery_picker(&self, width: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = cx.colors().clone();
-        // two 2px paddings and two 2px gaps around three equal parts
         let segment = (width - 40. - 8.) / 3.;
         let offset = |index: usize| 2. + index as f32 * (segment + 2.);
         let (from, to) = (offset(self.previous), offset(self.discovery));
@@ -330,7 +325,6 @@ impl Render for WaveSettingsModal {
         let close = div()
             .id("wave-settings-close")
             .absolute()
-            // 12px from the panel's edge, past its 20px top padding
             .top(px(-8.))
             .right(px(12.))
             .flex()

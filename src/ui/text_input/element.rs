@@ -1,5 +1,3 @@
-//! The element that shapes, scrolls and paints the text, selection and caret.
-
 use std::ops::Range;
 
 use gpui::{

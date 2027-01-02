@@ -1,22 +1,15 @@
-//! When the overlay is on screen and where (the rules of `electron/overlay.ts`).
-
 use gpui::{Bounds, Pixels, Point, Size, point, px, size};
 
 use crate::state::overlay_settings_store::{OverlayPosition, OverlayValues};
 
-/// The window: the 48px card with 4px around it.
 pub const WIDTH: f32 = 320.;
 pub const HEIGHT: f32 = 56.;
-/// How far the lyrics tray shows below the card.
 pub const LYRICS_TRAY_HEIGHT: f32 = 30.;
 const MARGIN: f32 = 20.;
 
-/// Why the overlay is out.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Presence {
-    /// Asked for with the toggle shortcut.
     manual: bool,
-    /// Brought up by minimizing or leaving the main window; goes when that window is back.
     auto: bool,
 }
 
@@ -48,7 +41,6 @@ impl Presence {
         self.auto = false;
     }
 
-    /// Whether the window should exist; a disabled overlay forgets why it was out.
     pub fn shows(&mut self, values: &OverlayValues) -> bool {
         if !values.enabled {
             *self = Self::default();
@@ -63,7 +55,6 @@ pub fn window_size(show_lyrics: bool) -> Size<Pixels> {
     size(px(WIDTH), px(HEIGHT + tray))
 }
 
-/// The top left corner inside `area`, the display without its bars.
 pub fn origin(
     position: OverlayPosition,
     remembered: Option<Point<Pixels>>,

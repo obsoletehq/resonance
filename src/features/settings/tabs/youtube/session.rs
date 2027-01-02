@@ -1,5 +1,3 @@
-//! The YouTube sign-in as the account and YouTube tabs see it (`useYoutubeAccount`).
-
 use std::sync::Arc;
 
 use gpui::{Context, Entity, SharedString, Subscription, Task};
@@ -10,15 +8,12 @@ use crate::{
     state::{YoutubeAuth, YoutubeStatus},
 };
 
-/// The account list of the signed-in session.
 pub enum Accounts {
     Loading,
     Loaded(Arc<Vec<AccountInfo>>),
-    /// The i18n key of what went wrong.
     Failed(SharedString),
 }
 
-/// Whether this computer is signed in to YouTube, and as whom.
 pub struct YoutubeSession {
     signed_in: bool,
     pub accounts: Accounts,
@@ -45,7 +40,6 @@ impl YoutubeSession {
         this
     }
 
-    /// Keeps up with a sign-in or sign-out made anywhere.
     fn follow(&mut self, auth: Entity<YoutubeAuth>, cx: &mut Context<Self>) {
         match &auth.read(cx).status {
             YoutubeStatus::SignedIn(info) => {
@@ -73,7 +67,6 @@ impl YoutubeSession {
         self.accounts = Accounts::Loading;
     }
 
-    /// Reads the accounts of the session; also the retry.
     pub fn load(&mut self, cx: &mut Context<Self>) {
         if !matches!(self.accounts, Accounts::Loaded(_)) {
             self.accounts = Accounts::Loading;
@@ -98,7 +91,6 @@ impl YoutubeSession {
         cx.notify();
     }
 
-    /// A signed-in session without a sign-in, for pictures.
     #[cfg(test)]
     pub fn pretend(&mut self, accounts: Vec<AccountInfo>, cx: &mut Context<Self>) {
         self.signed_in = true;
@@ -110,7 +102,6 @@ impl YoutubeSession {
         self.signed_in
     }
 
-    /// The identity in use, once known.
     pub fn account(&self) -> Option<&AccountInfo> {
         if !self.signed_in {
             return None;
@@ -130,7 +121,6 @@ impl YoutubeSession {
         cx.notify();
     }
 
-    /// Acts as another brand account.
     pub fn select(&mut self, page_id: Option<String>, cx: &mut Context<Self>) {
         auth::select_page_id(page_id.clone());
         if let Accounts::Loaded(accounts) = &self.accounts {

@@ -1,5 +1,3 @@
-//! Port of `WaveGlyph.tsx`: a dithered dot orb that breathes, faster while the wave plays.
-
 use std::{
     cell::RefCell,
     f32::consts::TAU,
@@ -16,10 +14,8 @@ use gpui::{
 use super::wave;
 use crate::{player::Player, theme::ActiveTheme as _};
 
-// each step redraws the whole window, so the slow orb takes no more of them than it needs
 const ACTIVE_FRAME: Duration = Duration::from_millis(50);
 const IDLE_FRAME: Duration = Duration::from_millis(100);
-/// The longest step, above [`IDLE_FRAME`] so that the orb keeps its speed.
 const MAX_STEP: f32 = 0.15;
 const CELL: f32 = 5.;
 const LEVELS: usize = 8;
@@ -45,7 +41,6 @@ struct Cell {
     threshold: f32,
 }
 
-/// The grid of cells of a `width` x `height` box, computed once.
 struct Grid {
     cells: Vec<Cell>,
 }
@@ -110,8 +105,7 @@ impl Grid {
                         .sin();
             let edge = (1. - normal.powf(2.2)).max(0.);
             let ring = (-((normal - 0.66) / 0.22).powi(2)).exp();
-            let intensity =
-                (edge * (0.48 + 0.52 * ripple) + ring * (0.28 + 0.18 * energy)).min(1.);
+            let intensity = (edge * (0.48 + 0.52 * ripple) + ring * (0.28 + 0.18 * energy)).min(1.);
             if intensity <= cell.threshold * 0.82 {
                 continue;
             }
@@ -125,7 +119,6 @@ impl Grid {
     }
 }
 
-/// The dots of a `width` x `height` box at one moment.
 #[cfg(test)]
 fn dots(width: f32, height: f32, phase: f32, energy: f32, hover: f32) -> Vec<Dot> {
     let grid = Grid::new(width, height);
@@ -141,9 +134,7 @@ pub struct WaveGlyph {
     hovered: bool,
     last: Instant,
     frame: Option<Task<()>>,
-    /// The cell layout of the current box size.
     grid: Option<(f32, f32, Grid)>,
-    /// Reused between frames so drawing allocates no new vectors.
     dots: Rc<RefCell<Vec<Dot>>>,
     _subscriptions: [Subscription; 2],
 }
@@ -171,7 +162,6 @@ impl WaveGlyph {
         }
     }
 
-    /// Moves the animation on and asks for the next frame while it can be seen.
     fn advance(&mut self, visible: bool, window: &Window, cx: &mut Context<Self>) {
         let playing = wave::playing(Player::global(cx).read(cx).state());
         let now = Instant::now();
@@ -182,7 +172,6 @@ impl WaveGlyph {
         self.hover += (f32::from(u8::from(self.hovered)) - self.hover) * (dt * 8.).min(1.);
         if !still {
             self.phase += dt * (0.75 + self.energy * 1.15 + self.hover * 0.35);
-            // every term repeats within 40 turns, so the phase stays small
             self.phase %= TAU * 40. * 100.;
         }
         if visible && !still && window.is_window_active() && self.frame.is_none() {
@@ -202,7 +191,6 @@ impl WaveGlyph {
         }
     }
 
-    /// Recomputes the dots of a box of this size into the shared buffer.
     fn fill_dots(&mut self, width: f32, height: f32) {
         let same = self
             .grid

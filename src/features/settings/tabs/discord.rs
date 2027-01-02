@@ -1,5 +1,3 @@
-//! `DiscordTab.tsx`: what Rich Presence shows.
-
 mod card;
 
 use gpui::{Context, IntoElement, Render, Subscription, Window, div, prelude::*, px};
@@ -15,7 +13,6 @@ use crate::{
     ui::{MenuSelect, SelectOption, ToggleSwitch},
 };
 
-/// The Discord settings.
 pub struct DiscordTab {
     _settings: Subscription,
 }
@@ -28,7 +25,6 @@ impl DiscordTab {
     }
 }
 
-/// A switch writing one flag of the stored settings.
 fn flag(id: &'static str, checked: bool, change: fn(&mut DiscordValues, bool)) -> ToggleSwitch {
     ToggleSwitch::new(id, checked).on_change(move |on, _, cx| {
         DiscordSettings::global(cx).update(cx, |settings, cx| {
@@ -72,7 +68,6 @@ impl Render for DiscordTab {
         .into_iter()
         .filter(|shown| *shown)
         .count();
-        // Discord shows two buttons at most
         let button = |id: &'static str,
                       title: &'static str,
                       description: &'static str,

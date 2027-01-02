@@ -143,7 +143,6 @@ impl Core {
         }
     }
 
-    /// The settings a track starts with (`applyTrackAudioSettings`).
     pub fn apply_track_audio_settings(&mut self, id: &str, is_new_track: bool) {
         let entry = self.state.track_overrides.get(id);
         let speed_pitch = entry.and_then(|o| o.speed_pitch);
@@ -163,7 +162,6 @@ impl Core {
         self.state.eq_gains = eq.eq_gains;
     }
 
-    /// Saves the current curve under a name; the same name overwrites, the list is capped.
     pub fn save_eq_preset(&mut self, name: &str) {
         let name: String = name.trim().chars().take(EQ_PRESET_NAME_MAX).collect();
         if name.is_empty() {

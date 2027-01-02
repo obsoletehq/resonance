@@ -1,5 +1,3 @@
-//! The anonymous session of this ip, read from `sw.js_data` and kept 5.5 h (`visitorData.ts`).
-
 use std::{
     path::{Path, PathBuf},
     sync::LazyLock,
@@ -18,7 +16,6 @@ const URL: &str = "https://www.youtube.com/sw.js_data";
 const FALLBACK_URL: &str = "https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false";
 const FETCH_TIMEOUT: Duration = Duration::from_secs(8);
 const FAILURE_COOLDOWN: Duration = Duration::from_secs(60);
-// youtube ties visitor data to the ip; it stays good for about 6 hours
 const LIFETIME: Duration = Duration::from_secs(5 * 3600 + 1800);
 
 const RENEWAL_WINDOW: Duration = Duration::from_secs(6 * 3600);
@@ -40,7 +37,9 @@ fn visitor_path() -> PathBuf {
 fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
+        .map_or(0, |duration| {
+            u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
+        })
 }
 
 fn is_fresh(saved_at_ms: u64, now: u64) -> bool {
@@ -90,7 +89,6 @@ struct State {
 }
 
 impl State {
-    /// What can be answered without a fetch, `None` when one is due.
     fn ready(&self) -> Option<String> {
         if let Some((value, at)) = &self.cached
             && at.elapsed() < LIFETIME
@@ -115,7 +113,6 @@ static STATE: Mutex<State> = Mutex::new(State {
     failed_at: None,
     loaded: false,
 });
-/// Held while fetching, so there is one fetch at a time.
 static FETCH: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn structured(text: &str, pattern: &Regex) -> Option<String> {
@@ -129,7 +126,6 @@ fn structured(text: &str, pattern: &Regex) -> Option<String> {
     pattern.is_match(value).then(|| value.to_owned())
 }
 
-/// The visitor data in the text of `sw.js_data`, `None` when there is none.
 pub fn parse(sw_js_data: &str) -> Option<String> {
     let pattern = PATTERN.as_ref()?;
     structured(sw_js_data, pattern).or_else(|| {
@@ -165,7 +161,6 @@ async fn fetch() -> Result<String> {
         .ok_or_else(|| Error::Parse("no visitor data in visitor_id".into()))
 }
 
-/// The current visitor data, `""` when YouTube gives none (requests work without it).
 pub async fn get() -> Result<String> {
     {
         let mut state = STATE.lock();
@@ -199,7 +194,6 @@ pub async fn get() -> Result<String> {
     }
 }
 
-/// Forget the session after YouTube refused it; the next [`get`] fetches again.
 pub fn reset() {
     let mut state = STATE.lock();
     state.loaded = true;
@@ -208,8 +202,6 @@ pub fn reset() {
     let _ = std::fs::remove_file(visitor_path());
 }
 
-/// [`reset`] for a session whose streams were refused, twice in 6 hours at most: a network YouTube
-/// distrusts gets no better from asking for one session after another.
 pub fn renew() -> bool {
     static RENEWED: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
     let allowed = take_renewal(&mut RENEWED.lock(), Instant::now());

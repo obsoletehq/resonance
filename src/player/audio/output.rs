@@ -1,6 +1,3 @@
-//! The ring between the decode thread and the cpal callback, the callback itself and the
-//! output devices (`audioOutput.ts`).
-
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
@@ -13,17 +10,13 @@ use cpal::{
 
 use crate::player::state::SYSTEM_DEFAULT_DEVICE_ID;
 
-/// Lock-free state of one producer (decode thread) and one consumer (callback).
 pub struct Ring {
     frames: Box<[[AtomicU32; 2]]>,
-    /// Frames ever written and read.
     head: AtomicU64,
     tail: AtomicU64,
-    /// Everything before this frame is stale and gets faded away.
     flush_to: AtomicU64,
     pub playing: AtomicBool,
     volume: AtomicU32,
-    /// The device stopped with an error.
     pub broken: AtomicBool,
 }
 
@@ -49,7 +42,6 @@ impl Ring {
         self.head.load(Ordering::Acquire)
     }
 
-    /// The next frame to be heard.
     pub fn played(&self) -> u64 {
         self.tail
             .load(Ordering::Acquire)
@@ -72,7 +64,6 @@ impl Ring {
         self.flush_to.load(Ordering::Acquire) > self.tail.load(Ordering::Acquire)
     }
 
-    /// Returns how many frames fitted.
     pub fn push(&self, frames: &[[f32; 2]]) -> usize {
         let head = self.head.load(Ordering::Relaxed);
         let used = head - self.tail.load(Ordering::Acquire);
@@ -86,13 +77,11 @@ impl Ring {
         count
     }
 
-    /// Drops what is queued.
     pub fn flush(&self) {
         self.flush_to.store(self.head(), Ordering::Release);
     }
 }
 
-/// The callback's side: fades for pause, resume and jumps, then the volume.
 pub struct Render {
     ring: Arc<Ring>,
     fade: f32,
@@ -171,31 +160,32 @@ impl Render {
     }
 }
 
-/// One selectable output.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OutputDevice {
-    /// The device name: cpal has no other stable id.
     pub id: String,
     pub label: String,
     pub is_system_default: bool,
 }
 
-/// The outputs present and which one the system uses.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OutputSnapshot {
     pub default_label: Option<String>,
     pub devices: Vec<OutputDevice>,
 }
 
+fn device_name(device: &Device) -> Option<String> {
+    device.description().ok().map(|d| d.name().to_owned())
+}
+
 pub fn list_output_devices() -> OutputSnapshot {
     let host = cpal::default_host();
-    let default_label = host.default_output_device().and_then(|d| d.name().ok());
+    let default_label = host.default_output_device().and_then(|d| device_name(&d));
     let mut devices: Vec<OutputDevice> = Vec::new();
     for name in host
         .output_devices()
         .into_iter()
         .flatten()
-        .filter_map(|d| d.name().ok())
+        .filter_map(|d| device_name(&d))
     {
         if devices.iter().all(|d| d.id != name) {
             devices.push(OutputDevice {
@@ -247,7 +237,7 @@ fn find_device(id: &str) -> Option<Device> {
             .output_devices()
             .into_iter()
             .flatten()
-            .find(|d| d.name().is_ok_and(|n| n == id));
+            .find(|d| device_name(d).is_some_and(|n| n == id));
         if named.is_some() {
             return named;
         }
@@ -261,9 +251,9 @@ fn build<T: SizedSample + FromSample<f32>>(
     ring: Arc<Ring>,
 ) -> anyhow::Result<Stream> {
     let channels = usize::from(config.channels);
-    let mut render = Render::new(ring.clone(), config.sample_rate.0);
+    let mut render = Render::new(ring.clone(), config.sample_rate);
     Ok(device.build_output_stream(
-        config,
+        *config,
         move |out: &mut [T], _| render.fill(out, channels),
         move |error| {
             log::warn!("audio output: {error}");
@@ -273,19 +263,15 @@ fn build<T: SizedSample + FromSample<f32>>(
     )?)
 }
 
-/// A device id that opens no device: tests drain the ring themselves.
 #[cfg(test)]
 pub const TEST_SINK: &str = "test-sink";
 
-/// An open device with its ring. Lives on the decode thread: a cpal stream is not `Send`.
 pub struct Output {
-    /// `None` only for the silent sink of the tests.
     stream: Option<Stream>,
     pub sample_rate: u32,
     pub running: bool,
 }
 
-/// Opens the device and hands back the ring it plays from.
 pub fn open(id: &str, ring_for: impl FnOnce(u32) -> Arc<Ring>) -> anyhow::Result<Output> {
     #[cfg(test)]
     if id == TEST_SINK {
@@ -299,7 +285,7 @@ pub fn open(id: &str, ring_for: impl FnOnce(u32) -> Arc<Ring>) -> anyhow::Result
     let device = find_device(id).ok_or_else(|| anyhow::anyhow!("no audio output device"))?;
     let supported = device.default_output_config()?;
     let config = supported.config();
-    let ring = ring_for(config.sample_rate.0);
+    let ring = ring_for(config.sample_rate);
     let stream = match supported.sample_format() {
         SampleFormat::F32 => build::<f32>(&device, &config, ring)?,
         SampleFormat::I16 => build::<i16>(&device, &config, ring)?,
@@ -309,7 +295,7 @@ pub fn open(id: &str, ring_for: impl FnOnce(u32) -> Arc<Ring>) -> anyhow::Result
     };
     let mut output = Output {
         stream: Some(stream),
-        sample_rate: config.sample_rate.0,
+        sample_rate: config.sample_rate,
         running: false,
     };
     output.set_running(true);
@@ -317,7 +303,6 @@ pub fn open(id: &str, ring_for: impl FnOnce(u32) -> Arc<Ring>) -> anyhow::Result
 }
 
 impl Output {
-    /// Releases the device while nothing plays.
     pub fn set_running(&mut self, running: bool) {
         if self.running == running {
             return;

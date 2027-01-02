@@ -1,5 +1,3 @@
-//! Port of `PresetPills.tsx`: a track of preset values with the picked one lifted.
-
 use std::rc::Rc;
 
 use gpui::{
@@ -10,20 +8,16 @@ use gpui::{
 use super::{TOOLTIP_DELAY, measure_item, measure_track, sliding_pill, tooltip, use_pill_track};
 use crate::theme::{self, ActiveTheme, radius};
 
-/// The height preset of [`PresetPills`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PresetSize {
-    /// 24px pills.
     #[default]
     Sm,
-    /// 28px pills.
     Md,
 }
 
 type Handler<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 type Matcher<T> = Rc<dyn Fn(&T, &T) -> bool>;
 
-/// A radio row of presets. `Styled` methods restyle the track.
 #[derive(IntoElement)]
 pub struct PresetPills<T: Clone + PartialEq + 'static> {
     id: ElementId,
@@ -38,7 +32,6 @@ pub struct PresetPills<T: Clone + PartialEq + 'static> {
 }
 
 impl<T: Clone + PartialEq + 'static> PresetPills<T> {
-    /// A track showing `value`.
     pub fn new(id: impl Into<ElementId>, value: T) -> Self {
         Self {
             id: id.into(),
@@ -53,13 +46,11 @@ impl<T: Clone + PartialEq + 'static> PresetPills<T> {
         }
     }
 
-    /// Adds a preset.
     pub fn option(mut self, value: T, label: impl Into<SharedString>) -> Self {
         self.options.push((value, label.into(), None));
         self
     }
 
-    /// Adds a preset with a tooltip.
     pub fn option_titled(
         mut self,
         value: T,
@@ -70,33 +61,27 @@ impl<T: Clone + PartialEq + 'static> PresetPills<T> {
         self
     }
 
-    /// Runs when a preset is clicked.
     pub fn on_change(mut self, handler: impl Fn(&T, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(handler));
         self
     }
 
-    /// Replaces equality as the test of which preset is picked: `(option, value)`.
-    // a consuming builder setter, like every other `on_*` of this builder
     #[allow(clippy::wrong_self_convention)]
     pub fn is_active(mut self, matcher: impl Fn(&T, &T) -> bool + 'static) -> Self {
         self.is_active = Some(Rc::new(matcher));
         self
     }
 
-    /// Height preset.
     pub fn preset_size(mut self, size: PresetSize) -> Self {
         self.size = size;
         self
     }
 
-    /// `false` sizes each pill to its label instead of sharing the width.
     pub fn fill(mut self, fill: bool) -> Self {
         self.fill = fill;
         self
     }
 
-    /// Dims the track and ignores the pointer.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self

@@ -1,5 +1,3 @@
-//! Requests to api-v2: as the signed-in account, else with the client id of the public web player.
-
 use std::{sync::LazyLock, time::Duration};
 
 use regex::Regex;
@@ -18,7 +16,6 @@ const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleW
 const PAGE_LIMIT: usize = 4 << 20;
 const SCRIPT_LIMIT: usize = 8 << 20;
 const JSON_LIMIT: usize = 16 << 20;
-/// The bundles at the end of the page usually hold the client id.
 const SCRIPTS_READ: usize = 8;
 
 static HTTP: LazyLock<Client> = LazyLock::new(|| {
@@ -30,7 +27,6 @@ static HTTP: LazyLock<Client> = LazyLock::new(|| {
         .unwrap_or_default()
 });
 
-/// Read from the web player once; kept until SoundCloud refuses it.
 static CLIENT_ID: Mutex<Option<String>> = Mutex::const_new(None);
 
 static HYDRATED_ID: LazyLock<Option<Regex>> = LazyLock::new(|| {
@@ -45,7 +41,6 @@ pub(super) fn http() -> &'static Client {
     &HTTP
 }
 
-/// A refusal in words of its own: the player explains `Http` errors as YouTube's.
 pub(super) fn refused(status: StatusCode) -> Error {
     match status {
         StatusCode::NOT_FOUND => Error::NotFound,
@@ -53,7 +48,6 @@ pub(super) fn refused(status: StatusCode) -> Error {
     }
 }
 
-/// The body, refused when longer than `limit`.
 pub(crate) async fn read_limited(mut response: reqwest::Response, limit: usize) -> Result<Vec<u8>> {
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await? {
@@ -113,7 +107,6 @@ async fn read_client_id() -> Result<String> {
     Err(Error::Parse("SoundCloud's page has no client id".into()))
 }
 
-/// The known client id, read anew when it is `stale`. Concurrent callers share one reading.
 async fn client_id(stale: Option<&str>) -> Result<String> {
     let mut known = CLIENT_ID.lock().await;
     if let Some(id) = known.as_ref().filter(|id| Some(id.as_str()) != stale) {
@@ -124,7 +117,6 @@ async fn client_id(stale: Option<&str>) -> Result<String> {
     Ok(id)
 }
 
-/// Whether `url` belongs to api-v2, the only host that is sent the client id.
 pub(super) fn is_api(url: &Url) -> bool {
     url.scheme() == "https" && url.host_str() == Some("api-v2.soundcloud.com")
 }
@@ -160,12 +152,10 @@ async fn signed(url: &Url, credentials: &Credentials) -> Result<reqwest::Respons
     Ok(asked(url).header("Authorization", token).send().await?)
 }
 
-/// GET of an api-v2 path as the account behind `credentials`, whatever the answer is.
 pub(super) async fn request(path: &str, credentials: &Credentials) -> Result<reqwest::Response> {
     signed(&address(path, &[])?, credentials).await
 }
 
-/// The JSON of an answer.
 pub(super) async fn body(response: reqwest::Response) -> Result<Value> {
     Ok(serde_json::from_slice(
         &read_limited(response, JSON_LIMIT).await?,
@@ -197,7 +187,6 @@ async fn as_account(url: &Url) -> Result<Value> {
     }
 }
 
-/// The answer anyone gets; a refused client id is replaced once.
 async fn as_anyone(url: &Url) -> Result<Value> {
     let mut id = client_id(None).await?;
     let mut renewed = false;
@@ -219,8 +208,6 @@ async fn as_anyone(url: &Url) -> Result<Value> {
     }
 }
 
-/// GET of an api-v2 address, as the signed-in account when there is one. What the account is
-/// refused is asked for without it, unless only an `account` can have the answer.
 pub(super) async fn get_url(url: &Url, account: bool) -> Result<Value> {
     if !is_api(url) {
         return Err(Error::Parse("not an address of the SoundCloud API".into()));

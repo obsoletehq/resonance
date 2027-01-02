@@ -1,5 +1,3 @@
-//! Artwork urls and sizes (`thumbnail.ts`).
-
 use std::sync::LazyLock;
 
 use regex::{NoExpand, Regex};
@@ -35,7 +33,6 @@ fn is_square(entry: &Entry) -> bool {
     is_artwork_host(entry.url)
 }
 
-/// Rewrites an artwork url to a square of `size` px; 0 asks for the original.
 pub fn to_square_artwork_url(url: &str, size: u32) -> String {
     if !is_artwork_host(url) {
         return url.to_owned();
@@ -75,7 +72,6 @@ fn entries(thumbnail: &Value) -> Vec<Entry<'_>> {
         .collect()
 }
 
-/// The best square artwork of a thumbnail: 512 px, or the original for an artist.
 pub fn cover_from_thumbnail(thumbnail: Option<&Value>, is_artist: bool) -> Option<Cover> {
     let mut entries = entries(thumbnail?);
     entries.sort_by_key(|entry| std::cmp::Reverse(entry.width.max(entry.height)));

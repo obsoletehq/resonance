@@ -1,5 +1,3 @@
-//! `IconBadge.tsx`: a small grey tile with an icon.
-
 use gpui::{
     App, AppContext as _, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
@@ -17,7 +15,6 @@ pub struct IconBadge {
 }
 
 impl IconBadge {
-    /// `icon` is an asset path; `label` shows as the tooltip.
     pub fn new(icon: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
         Self {
             icon: icon.into(),
@@ -27,13 +24,11 @@ impl IconBadge {
         }
     }
 
-    /// The 15px variant.
     pub fn md(mut self) -> Self {
         self.medium = true;
         self
     }
 
-    /// Side of the icon.
     pub fn glyph(mut self, size: Pixels) -> Self {
         self.glyph = Some(size);
         self

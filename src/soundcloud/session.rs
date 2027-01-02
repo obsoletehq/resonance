@@ -1,9 +1,3 @@
-//! The account SoundCloud is used as: the client id and the token of the web player, taken from
-//! its sign-in window. Port of the session part of `backend/mod.rs`.
-//!
-//! A token SoundCloud refuses is read again from the kept cookies without a visible window. When
-//! that fails the session stays, marked `rejected`, until the listener signs in again.
-
 use std::{
     path::PathBuf,
     sync::LazyLock,
@@ -23,10 +17,8 @@ use crate::{
 };
 
 const SESSION_FILE: &str = "soundcloud_session.json";
-/// Wait before the same refused token is renewed again.
 const RENEW_PAUSE: Duration = Duration::from_secs(20);
 
-/// Who is signed in.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Profile {
@@ -47,7 +39,6 @@ impl Profile {
     }
 }
 
-/// What a request is signed with. No `Debug`: these are secrets.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub(super) struct Credentials {
     pub client_id: String,
@@ -59,7 +50,6 @@ struct Stored {
     #[serde(flatten)]
     credentials: Credentials,
     profile: Profile,
-    /// SoundCloud refused the token and it could not be renewed.
     #[serde(default)]
     rejected: bool,
 }
@@ -71,10 +61,8 @@ struct State {
 }
 
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Mutex::default);
-/// The last failed renewal: its token and when.
 static RENEWAL: tokio::sync::Mutex<Option<(String, Instant)>> = tokio::sync::Mutex::const_new(None);
 
-/// Why a sign-in did not finish.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum SignInError {
     #[error(transparent)]
@@ -107,17 +95,14 @@ fn write(state: &mut State, stored: Option<Stored>) {
     state.stored = stored;
 }
 
-/// The signed-in account, as last seen.
 pub fn profile() -> Option<Profile> {
     with_state(|state| Some(state.stored.as_ref()?.profile.clone()))
 }
 
-/// Whether SoundCloud no longer accepts the session: the listener has to sign in again.
 pub fn is_rejected() -> bool {
     with_state(|state| state.stored.as_ref().is_some_and(|stored| stored.rejected))
 }
 
-/// What to sign requests with, unless SoundCloud refuses it anyway.
 pub(super) fn credentials() -> Option<Credentials> {
     with_state(|state| {
         let stored = state.stored.as_ref()?;
@@ -125,12 +110,10 @@ pub(super) fn credentials() -> Option<Credentials> {
     })
 }
 
-/// The stored token, refused or not.
 fn token() -> Option<String> {
     with_state(|state| Some(state.stored.as_ref()?.credentials.token.clone()))
 }
 
-/// The profile behind `credentials`; [`Error::SoundCloudSignInRequired`] when they are refused.
 async fn who(credentials: &Credentials) -> Result<Profile> {
     let response = client::request("/me", credentials).await?;
     match response.status() {
@@ -148,7 +131,6 @@ fn from_page(page: Page) -> Result<Credentials> {
     }
 }
 
-/// Opens SoundCloud's sign-in page in a window called `title` and keeps the session.
 pub async fn sign_in(title: String) -> std::result::Result<Profile, SignInError> {
     let credentials = from_page(sign_in_window::ask(Service::SoundCloud, &title).await?)?;
     let profile = who(&credentials).await?;
@@ -161,12 +143,10 @@ pub async fn sign_in(title: String) -> std::result::Result<Profile, SignInError>
     Ok(profile)
 }
 
-/// Whether a renewal of `token` that failed at `last` may be tried again.
 fn may_renew(token: &str, last: Option<&(String, Instant)>, now: Instant) -> bool {
     last.is_none_or(|(failed, at)| failed != token || now.duration_since(*at) >= RENEW_PAUSE)
 }
 
-/// Replaces the stored session unless the listener signed in or out meanwhile.
 fn replace(state: &State, refused: &str, next: Option<(Credentials, Profile)>) -> Option<Stored> {
     let stored = state.stored.as_ref()?;
     if stored.credentials.token != refused {
@@ -185,8 +165,6 @@ fn replace(state: &State, refused: &str, next: Option<(Credentials, Profile)>) -
     })
 }
 
-/// Reads the session again after `refused` was turned away; whether there is another to try.
-/// Requests that fail together share one renewal.
 pub(super) async fn renew(refused: &str) -> bool {
     let mut last = RENEWAL.lock().await;
     match token() {
@@ -217,13 +195,10 @@ pub(super) async fn renew(refused: &str) -> bool {
     })
 }
 
-/// Whether SoundCloud still knows the token: a refused request may have reasons of its own.
 pub(super) async fn is_accepted(credentials: &Credentials) -> bool {
     who(credentials).await != Err(Error::SoundCloudSignInRequired)
 }
 
-/// Asks SoundCloud who is signed in and renews a refused session. Offline, the stored profile
-/// is the answer; `None` when signed out.
 pub async fn refresh() -> Option<Profile> {
     let stored = with_state(|state| state.stored.clone())?;
     let refused = match who(&stored.credentials).await {
@@ -247,7 +222,6 @@ pub async fn refresh() -> Option<Profile> {
     profile()
 }
 
-/// Forgets the account and the cookies of its window.
 pub async fn sign_out() {
     with_state(|state| write(state, None));
     sign_in_window::forget(Service::SoundCloud).await;

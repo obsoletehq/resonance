@@ -1,5 +1,3 @@
-//! Starting "My Wave" from what is on this device.
-
 use gpui::{App, SharedString};
 
 use super::{feed, taste::Taste};
@@ -10,17 +8,14 @@ use crate::{
     ui::{ToastOptions, ToastVariant, show_toast},
 };
 
-/// Whether the queue is a wave.
 pub fn active(state: &PlayerState) -> bool {
     is_wave_context(state.context.as_deref())
 }
 
-/// Whether a wave is sounding or about to.
 pub fn playing(state: &PlayerState) -> bool {
     active(state) && matches!(state.status, PlayerStatus::Playing | PlayerStatus::Loading)
 }
 
-/// Starts a wave by the stored preferences; a toast when there is nothing to start from.
 pub fn start(cx: &mut App) -> bool {
     let prefs = WavePrefs::global(cx);
     let prefs = prefs.read(cx);
@@ -44,10 +39,8 @@ pub fn start(cx: &mut App) -> bool {
     started
 }
 
-/// Follows one start until the player has taken it up or given up.
 #[derive(Default)]
 pub struct Starting {
-    /// The context before the start; `None` when nothing is starting.
     before: Option<Option<SharedString>>,
 }
 

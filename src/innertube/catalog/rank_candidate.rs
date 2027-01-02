@@ -1,5 +1,3 @@
-//! Scoring one candidate against a profile (`shared/media/matching/rankCandidate.ts`).
-
 use super::{
     artist_score::artist_score,
     artist_title::parse_artist_and_title,
@@ -14,7 +12,6 @@ use crate::models::Track;
 
 #[derive(Debug)]
 pub struct RankedCandidate {
-    /// 0 to 100.
     pub score: u32,
     pub delta: Option<u64>,
     pub is_disqualified: bool,

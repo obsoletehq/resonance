@@ -1,5 +1,3 @@
-//! `YoutubeTab.tsx`: the account card, playback and library permissions.
-
 mod card;
 pub(super) mod session;
 
@@ -13,13 +11,11 @@ use crate::{
     ui::ToggleSwitch,
 };
 
-/// The YouTube settings.
 pub struct YoutubeTab {
     session: Entity<YoutubeSession>,
     _subscriptions: [Subscription; 2],
 }
 
-/// A permission switch writing one field of the stored preferences.
 fn permission(
     id: &'static str,
     checked: bool,

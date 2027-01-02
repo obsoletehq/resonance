@@ -61,7 +61,6 @@ fn word_tier_beats_line_synced_and_lrclib_settles_immediately() {
     let lines = |name| Ok(Some(lyrics(name, true, false)));
     let words = |name| Ok(Some(lyrics(name, true, true)));
 
-    // Unison word-by-word beats LyricsPlus word-by-word.
     let picked = pick_from(vec![
         (Provider::Limusic, Ok(None)),
         (Provider::Unison, words("Unison")),
@@ -70,7 +69,6 @@ fn word_tier_beats_line_synced_and_lrclib_settles_immediately() {
     .unwrap();
     assert_eq!(picked.source.as_deref(), Some("Unison"));
 
-    // Within the word tier, a later word-by-word beats an earlier line-synced.
     let picked = pick_from(vec![
         (Provider::Limusic, lines("Limusic")),
         (Provider::Unison, lines("Unison")),
@@ -79,7 +77,6 @@ fn word_tier_beats_line_synced_and_lrclib_settles_immediately() {
     .unwrap();
     assert_eq!(picked.source.as_deref(), Some("LyricsPlus"));
 
-    // LRCLIB word-synced beats an earlier line-synced hit from LyricsPlus.
     let picked = pick_from(vec![
         (Provider::Limusic, Ok(None)),
         (Provider::Unison, Ok(None)),
@@ -91,7 +88,6 @@ fn word_tier_beats_line_synced_and_lrclib_settles_immediately() {
     assert_eq!(picked.source.as_deref(), Some("LRCLIB"));
     assert!(picked.has_words());
 
-    // LRCLIB line-synced settles immediately without waiting for NetEase word-by-word.
     let picked = pick_from(vec![
         (Provider::Limusic, Ok(None)),
         (Provider::Unison, Ok(None)),
@@ -103,7 +99,6 @@ fn word_tier_beats_line_synced_and_lrclib_settles_immediately() {
     .unwrap();
     assert_eq!(picked.source.as_deref(), Some("LRCLIB"));
 
-    // Synced beats plain even when plain came from an earlier provider.
     let picked = pick_from(vec![
         (Provider::Unison, plain("Unison")),
         (Provider::Lrclib, plain("LRCLIB")),
@@ -112,7 +107,6 @@ fn word_tier_beats_line_synced_and_lrclib_settles_immediately() {
     .unwrap();
     assert_eq!(picked.source.as_deref(), Some("YouTube Music"));
 
-    // Flat-synced (all cues identical) downgrades to plain so a real synced provider wins.
     let flat = Lyrics {
         lines: vec![
             LyricLine {
@@ -143,11 +137,17 @@ fn word_tier_beats_line_synced_and_lrclib_settles_immediately() {
 fn a_failed_source_is_not_an_absent_text() {
     let failed = || Err(Error::Network("down".into()));
     assert_eq!(
-        pick_from(vec![(Provider::Limusic, Ok(None)), (Provider::Unison, Ok(None))]),
+        pick_from(vec![
+            (Provider::Limusic, Ok(None)),
+            (Provider::Unison, Ok(None))
+        ]),
         Err(Error::NotFound)
     );
     assert_eq!(
-        pick_from(vec![(Provider::Limusic, failed()), (Provider::Unison, Ok(None))]),
+        pick_from(vec![
+            (Provider::Limusic, failed()),
+            (Provider::Unison, Ok(None))
+        ]),
         Err(failed().unwrap_err())
     );
     assert!(
@@ -253,7 +253,9 @@ async fn finds_lyrics_live() {
         println!(
             "{}: {:?} in {:?}",
             track.title,
-            found.as_ref().map(|l| (&l.source, l.quality(), l.lines.len())),
+            found
+                .as_ref()
+                .map(|l| (&l.source, l.quality(), l.lines.len())),
             started.elapsed()
         );
     }

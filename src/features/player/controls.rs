@@ -1,5 +1,3 @@
-//! The player's buttons, shared by the bottom player and the fullscreen one.
-
 mod morph;
 mod morph_paths;
 
@@ -26,26 +24,20 @@ use crate::{
 
 type Handler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// Colors and box of a transport button.
 #[derive(Clone, Copy, Debug)]
 pub struct ButtonLook {
     pub width: Pixels,
     pub height: Pixels,
     pub color: Hsla,
     pub hover_color: Hsla,
-    /// Of a toggle that is on.
     pub active_color: Hsla,
     pub hover_bg: Option<Hsla>,
-    /// Of a plain button at rest.
     pub opacity: f32,
-    /// Of a toggle that is off.
     pub off_opacity: f32,
-    /// Toggles that are on carry a dot under the icon.
     pub dot: bool,
 }
 
 impl ButtonLook {
-    /// The bottom player's 30px buttons.
     pub fn mini(cx: &App) -> Self {
         let colors = cx.colors();
         Self {
@@ -65,7 +57,6 @@ impl ButtonLook {
         }
     }
 
-    /// The fullscreen player's white 36px buttons.
     pub fn fullscreen() -> Self {
         Self {
             width: px(36.),
@@ -80,7 +71,6 @@ impl ButtonLook {
         }
     }
 
-    /// The same look in another box.
     pub fn sized(mut self, side: Pixels) -> Self {
         self.width = side;
         self.height = side;
@@ -88,7 +78,6 @@ impl ButtonLook {
     }
 }
 
-/// An icon button of the player.
 #[derive(IntoElement)]
 pub struct ControlButton {
     id: ElementId,
@@ -124,19 +113,16 @@ impl ControlButton {
         }
     }
 
-    /// Makes it a toggle that is on or off.
     pub fn toggle(mut self, on: bool) -> Self {
         self.toggle = Some(on);
         self
     }
 
-    /// A steady background with the icon in the hover color.
     pub fn fill(mut self, fill: Option<Hsla>) -> Self {
         self.fill = fill;
         self
     }
 
-    /// A small dot on the icon's corner.
     pub fn badge(mut self, color: Option<Hsla>) -> Self {
         self.badge = color;
         self
@@ -179,7 +165,11 @@ impl RenderOnce for ControlButton {
             Some(false) => look.off_opacity,
             None => look.opacity,
         };
-        let opacity = if self.disabled { opacity * 0.5 } else { opacity };
+        let opacity = if self.disabled {
+            opacity * 0.5
+        } else {
+            opacity
+        };
         let hover_color = if on { color } else { look.hover_color };
         let group = SharedString::from("player-control");
         let icon = div()
@@ -257,7 +247,6 @@ impl RenderOnce for ControlButton {
     }
 }
 
-/// Shuffle on and off.
 pub fn shuffle_button(
     id: impl Into<ElementId>,
     icon_size: Pixels,
@@ -277,7 +266,6 @@ pub fn shuffle_button(
         })
 }
 
-/// Previous track, or back to the start.
 pub fn previous_button(
     id: impl Into<ElementId>,
     icon_size: Pixels,
@@ -287,13 +275,11 @@ pub fn previous_button(
         .on_click(|_, _, cx| Player::global(cx).update(cx, |p, cx| p.previous(cx)))
 }
 
-/// Next track.
 pub fn next_button(id: impl Into<ElementId>, icon_size: Pixels, look: ButtonLook) -> ControlButton {
     ControlButton::new(id, "icons/player/skip-next-bold.svg", icon_size, look)
         .on_click(|_, _, cx| Player::global(cx).update(cx, |p, cx| p.next(cx)))
 }
 
-/// Off, all, one. `outline` picks the heavier icon of the bottom player.
 pub fn repeat_button(
     id: impl Into<ElementId>,
     icon_size: Pixels,
@@ -333,12 +319,14 @@ pub fn press_like(track: Track, cx: &mut App) {
         }
     });
     if let Some(service) = account {
-        let text = t_with("sign_in_window.account_like", &[("service", service.name())]);
+        let text = t_with(
+            "sign_in_window.account_like",
+            &[("service", service.name())],
+        );
         show_toast(cx, text, ToastVariant::Info, ToastOptions::default());
     }
 }
 
-/// The heart of `track`; filled in the brand color once liked.
 pub fn like_button(
     id: impl Into<ElementId>,
     track: &Track,
@@ -372,7 +360,6 @@ pub fn like_button(
         })
 }
 
-/// The background of a toggle whose popup is open or whose effect is on.
 fn lit(on: bool, cx: &App) -> Option<Hsla> {
     on.then(|| {
         if cx.theme().is_dark {
@@ -383,7 +370,6 @@ fn lit(on: bool, cx: &App) -> Option<Hsla> {
     })
 }
 
-/// The equalizer toggle: bold while the curve is heard, dotted when saved for the track.
 pub fn equalizer_button(
     id: impl Into<ElementId>,
     open: bool,
@@ -405,7 +391,6 @@ pub fn equalizer_button(
         .tooltip(t("player.equalizer"))
 }
 
-/// The speed and pitch toggle.
 pub fn speed_button(
     id: impl Into<ElementId>,
     open: bool,
@@ -435,7 +420,6 @@ pub fn speed_button(
         ))
 }
 
-/// A titled switch with a hint under it (`speed/OptionToggle.tsx`).
 pub fn option_row(
     id: impl Into<ElementId>,
     title: impl IntoElement,
@@ -484,7 +468,6 @@ pub fn option_row(
         )
 }
 
-/// Play or pause, with a ring turning over the icon while a track loads.
 #[derive(IntoElement)]
 pub struct PlayPauseButton {
     id: ElementId,
@@ -498,7 +481,6 @@ pub struct PlayPauseButton {
 }
 
 impl PlayPauseButton {
-    /// The bottom player's filled 34px circle.
     pub fn mini(id: impl Into<ElementId>, cx: &App) -> Self {
         Self {
             id: id.into(),
@@ -512,7 +494,6 @@ impl PlayPauseButton {
         }
     }
 
-    /// The fullscreen player's bare white 44px button.
     pub fn fullscreen(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
@@ -551,7 +532,6 @@ impl RenderOnce for PlayPauseButton {
             MorphShape::Play
         };
         let loading = status == PlayerStatus::Loading;
-        // the icon stays mounted under the spinner, so that it still morphs when loading ends
         let color = if loading {
             self.color.opacity(0.)
         } else {

@@ -1,5 +1,3 @@
-//! Artist pages and their discography (`artist.ts`).
-
 use std::{collections::HashSet, sync::LazyLock};
 
 use regex::Regex;
@@ -24,14 +22,12 @@ static LISTENERS: LazyLock<Option<Regex>> = LazyLock::new(|| {
     )
 });
 
-/// A page behind a "more" link.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ArtistBrowse {
     pub browse_id: String,
     pub params: Option<String>,
 }
 
-/// The full discography pages an artist page links to.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DiscographyBrowses {
     pub albums: Option<ArtistBrowse>,
@@ -126,7 +122,6 @@ fn carousel_header(carousel: &Value) -> Option<&Value> {
     )
 }
 
-// the artist page's album and single carousels; other carousels are left out
 fn release_carousels(body: &Value) -> Vec<(ReleaseShelf, &Value)> {
     let mut found = Vec::new();
     walk_records(body, &mut |record| {
@@ -146,7 +141,6 @@ fn release_carousels(body: &Value) -> Vec<(ReleaseShelf, &Value)> {
     found
 }
 
-/// Releases of `raw` items, once each; `singles` marks them single or EP.
 fn releases<'a>(
     raw: impl Iterator<Item = &'a Value>,
     singles: bool,
@@ -195,7 +189,6 @@ pub fn map_artist_details(id: &str, body: &Value) -> Option<ArtistDetails> {
     })
 }
 
-/// The full songs list behind the top songs shelf.
 pub fn artist_top_songs_browse(body: &Value) -> Option<ArtistBrowse> {
     let mut found = None;
     walk_records(body, &mut |record| {
@@ -217,7 +210,6 @@ pub fn artist_top_songs_browse(body: &Value) -> Option<ArtistBrowse> {
     found
 }
 
-/// The pages behind the carousels' "more" links: they hold every release.
 pub fn artist_discography_browses(body: &Value) -> DiscographyBrowses {
     let mut found = DiscographyBrowses::default();
     for (kind, carousel) in release_carousels(body) {
@@ -256,7 +248,6 @@ fn discography_items(body: &Value) -> Vec<&Value> {
     found
 }
 
-/// Every album of an albums discography page, in its order.
 pub fn map_discography_albums(body: &Value) -> Vec<Release> {
     releases(
         discography_items(body).into_iter(),
@@ -265,7 +256,6 @@ pub fn map_discography_albums(body: &Value) -> Vec<Release> {
     )
 }
 
-/// Every single and EP of a singles discography page, in its order.
 pub fn map_discography_singles(body: &Value) -> Vec<Release> {
     releases(
         discography_items(body).into_iter(),

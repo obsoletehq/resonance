@@ -1,5 +1,3 @@
-//! Home, charts and search suggestions (no original file).
-
 use serde_json::{Value, json};
 
 use super::transport::{Live, Transport};
@@ -15,13 +13,11 @@ use crate::{
 
 const HOME_CONTINUATIONS: usize = 3;
 
-/// The section list of a browse page or of one of its continuations.
 fn section_list(body: &Value) -> Option<&Value> {
     record(body, &["continuationContents", "sectionListContinuation"])
         .or_else(|| find_object(body, "sectionListRenderer"))
 }
 
-/// The shelves of one page and the token of the next.
 fn page(body: &Value) -> (Vec<Shelf>, Option<String>) {
     let Some(list) = section_list(body) else {
         return (Vec::new(), None);
@@ -46,7 +42,6 @@ pub async fn home_with(transport: &impl Transport) -> Result<Vec<Shelf>> {
         let Some(token) = next else {
             break;
         };
-        // a section list token is the old style: it goes in the url, not only the body
         let query = format!("&ctoken={token}&continuation={token}");
         let answer = transport
             .send(
@@ -56,7 +51,6 @@ pub async fn home_with(transport: &impl Transport) -> Result<Vec<Shelf>> {
                 &query,
             )
             .await;
-        // the pages so far are the answer
         let Ok(body) = answer else {
             break;
         };
@@ -67,7 +61,6 @@ pub async fn home_with(transport: &impl Transport) -> Result<Vec<Shelf>> {
     Ok(shelves)
 }
 
-/// The rows of YouTube Music's home page.
 pub async fn home() -> Result<Vec<Shelf>> {
     home_with(&Live).await
 }
@@ -79,12 +72,10 @@ pub async fn charts_with(transport: &impl Transport) -> Result<Vec<Shelf>> {
     Ok(page(&body).0)
 }
 
-/// The charts of YouTube Music.
 pub async fn charts() -> Result<Vec<Shelf>> {
     charts_with(&Live).await
 }
 
-/// The texts of a `music/get_search_suggestions` answer.
 fn suggestion_texts(body: &Value) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     walk_records(body, &mut |entry| {
@@ -103,7 +94,6 @@ fn suggestion_texts(body: &Value) -> Vec<String> {
     found
 }
 
-/// What YouTube Music would complete `query` with; nothing for a blank query.
 pub async fn suggestions(query: &str) -> Result<Vec<String>> {
     if query.trim().is_empty() {
         return Ok(Vec::new());

@@ -1,5 +1,3 @@
-//! Port of `CollectionPage.tsx`: an album or a catalog playlist.
-
 use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{
@@ -16,7 +14,11 @@ use super::{
     track_tools::{SortOption, matches, search_empty, search_field, sort_options, sorted_order},
 };
 use crate::{
-    features::{artist::ArtistAvatar, home::daily_mix, player::{PlaylistRef, SongCard}},
+    features::{
+        artist::ArtistAvatar,
+        home::daily_mix,
+        player::{PlaylistRef, SongCard},
+    },
     i18n::t,
     innertube::{self, catalog},
     models::{CollectionDetails, Track, TrackArtist},
@@ -39,12 +41,9 @@ use crate::{
     util::format,
 };
 
-/// Rows drawn beyond the visible ones.
 const OVERSCAN: f32 = 400.;
-/// The next page is asked for when this many rows are left below.
 const PAGE_AHEAD: usize = 20;
 const ROW: f32 = 64.;
-/// A row without the artists line.
 const SHORT_ROW: f32 = 56.;
 
 pub struct CollectionPage {
@@ -52,7 +51,6 @@ pub struct CollectionPage {
     id: SharedString,
     preview: Preview,
     data: Option<Arc<CollectionDetails>>,
-    /// The first page and every page after it.
     tracks: Vec<Track>,
     continuation: Option<String>,
     error: Option<innertube::Error>,
@@ -64,14 +62,10 @@ pub struct CollectionPage {
     input: Entity<TextInput>,
     query: String,
     sort: SortOption,
-    /// Indices into `tracks` as listed.
     visible: Vec<usize>,
-    /// Top of every listed row, and the end of the last one.
     tops: Vec<f32>,
-    /// The credit most tracks of an album share: their rows leave it out.
     album_artists: Option<String>,
     added: Option<Task<()>>,
-    /// The data arrived after the skeleton: fade it in.
     faded: bool,
     playback: (Option<SharedString>, PlayerStatus),
     _subscriptions: [Subscription; 5],
@@ -134,7 +128,6 @@ impl CollectionPage {
                     TextInputEvent::Focus | TextInputEvent::Blur => cx.notify(),
                 },
             ),
-            // ctrl/cmd+f, like find in page
             cx.intercept_keystrokes(move |event, window, cx| {
                 let key = &event.keystroke;
                 if key.key != "f"
@@ -155,7 +148,6 @@ impl CollectionPage {
                 input.update(cx, |input, cx| input.select_everything(cx));
             }),
         ];
-        // a playlist of this library has its own page
         if kind == CollectionKind::Playlist && Library::global(cx).read(cx).playlist(&id).is_some()
         {
             let id = id.clone();
@@ -198,7 +190,6 @@ impl CollectionPage {
             self.reload_youtube_playlist(cx);
             return;
         }
-        // a local mix: nothing to ask for
         if self.kind == CollectionKind::Playlist && self.id.starts_with("daily-mix-") {
             match local_mix(&self.id) {
                 Some(data) => self.show(Arc::new(data)),
@@ -245,7 +236,9 @@ impl CollectionPage {
 
     fn is_youtube_account_playlist(&self, cx: &gpui::App) -> bool {
         self.kind == CollectionKind::Playlist
-            && YoutubeLibrary::global(cx).read(cx).is_account_playlist(&self.id)
+            && YoutubeLibrary::global(cx)
+                .read(cx)
+                .is_account_playlist(&self.id)
     }
 
     fn details_from_library(&self, cx: &gpui::App) -> CollectionDetails {
@@ -264,12 +257,8 @@ impl CollectionPage {
             artists: playlist
                 .map(|playlist| playlist.artists.clone())
                 .unwrap_or_default(),
-            author: playlist.and_then(|playlist| {
-                playlist
-                    .artists
-                    .first()
-                    .map(|artist| artist.name.clone())
-            }),
+            author: playlist
+                .and_then(|playlist| playlist.artists.first().map(|artist| artist.name.clone())),
             cover: playlist.and_then(|playlist| playlist.cover.clone()),
             track_count: Some(tracks.len() as u32),
             tracks,
@@ -329,7 +318,9 @@ impl CollectionPage {
             let mut details = self.details_from_library(cx);
             details.tracks = tracks;
             self.show(Arc::new(details));
-        } else if let Some(error) = error && self.data.is_none() {
+        } else if let Some(error) = error
+            && self.data.is_none()
+        {
             self.error = Some(error);
         }
         if !loading {
@@ -388,7 +379,6 @@ impl CollectionPage {
         if short { SHORT_ROW } else { ROW }
     }
 
-    /// Recomputes which rows are listed and where.
     fn arrange(&mut self) {
         let mut order = sorted_order(&self.tracks, self.sort);
         if !self.query.is_empty() {
@@ -409,7 +399,6 @@ impl CollectionPage {
             .set_offset(point(self.scroll.offset().x, px(0.)));
     }
 
-    /// Every loaded track in the chosen order, whatever the search.
     fn sorted(&self) -> Vec<Track> {
         sorted_order(&self.tracks, self.sort)
             .into_iter()
@@ -445,7 +434,6 @@ impl CollectionPage {
             .unwrap_or_default()
     }
 
-    /// The artists, or the playlist's author.
     fn credit(&self) -> Option<String> {
         let data = self.data.as_ref()?;
         data.author.clone().or_else(|| {
@@ -477,7 +465,10 @@ impl CollectionPage {
 
     fn toggle_play(&self, cx: &mut Context<Self>) {
         let context = self.context();
-        let active = Player::global(cx).read(cx).state().is_context_active(&context);
+        let active = Player::global(cx)
+            .read(cx)
+            .state()
+            .is_context_active(&context);
         if active {
             Player::global(cx).update(cx, |player, cx| player.toggle_play_pause(cx));
         } else {
@@ -608,7 +599,6 @@ impl CollectionPage {
                     }),
             );
         }
-        // a share link opens in YouTube Music
         if !personal && !is_soundcloud_id(&self.id) {
             let shared = SharedItem {
                 kind: if album {
@@ -637,7 +627,6 @@ impl CollectionPage {
             && (self.id.starts_with("daily-mix") || self.id.starts_with("mix-"))
     }
 
-    /// The number of tracks, counting the pages not loaded yet.
     fn track_total(&self) -> u32 {
         let loaded = self.tracks.len() as u32;
         match &self.data {
@@ -824,7 +813,6 @@ impl CollectionPage {
         banner
     }
 
-    /// The rows on screen between two spacers.
     fn list(&mut self, window: &mut Window, cx: &mut Context<Self>) -> ListPanel {
         let panel = ListPanel::new().mt(px(0.));
         if !self.query.is_empty() && self.visible.is_empty() {
@@ -1006,7 +994,6 @@ impl Render for CollectionPage {
     }
 }
 
-/// A mix of the day as a collection: its artists are the author, its first picture the cover.
 fn local_mix(id: &str) -> Option<CollectionDetails> {
     let mix = daily_mix(id)?;
     Some(CollectionDetails {
@@ -1019,7 +1006,6 @@ fn local_mix(id: &str) -> Option<CollectionDetails> {
     })
 }
 
-/// One artist of the byline; a link when YouTube names a page.
 fn artist_name(artist: &TrackArtist, index: usize, hover: gpui::Hsla) -> gpui::Div {
     let name = SharedString::from(artist.name.clone());
     let link = match artist.id.clone() {
@@ -1054,7 +1040,6 @@ fn most_common_credit(tracks: &[Track]) -> Option<String> {
     best.map(|(line, _)| line.clone())
 }
 
-/// "1 hr 12 min" above an hour, else "41 min 5 sec".
 fn total_time(tracks: &[Track]) -> String {
     let ms: u64 = tracks.iter().map(|track| track.duration_ms).sum();
     let minutes = ms / 60_000;

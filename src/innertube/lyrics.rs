@@ -1,20 +1,13 @@
-//! Lyrics of a video: `next` names the lyrics page (`MPLYt…`), `browse` answers it.
-//!
-//! The web client gets plain text. The mobile music client gets line timings, but only when
-//! YouTube has turned them on for the current anonymous session. It is asked once, with the
-//! session the rest of the app uses; without timings the plain text is shown.
-
 use serde_json::{Value, json};
 
 use super::{
-    Error, Result,
+    Error, RequestOptions, Result,
     json::{find, find_all, list, text},
-    RequestOptions, post, post_as,
+    post, post_as,
     profiles::Profile,
 };
 use crate::models::{LyricLine, Lyrics};
 
-/// YouTube Music for Android: timed lyrics. No authorization.
 pub static ANDROID_MUSIC: Profile = Profile {
     name: "ANDROID_MUSIC",
     version: "7.21.50",
@@ -26,7 +19,6 @@ pub static ANDROID_MUSIC: Profile = Profile {
     accepts_oauth: false,
 };
 
-/// A shorter text is a placeholder, not lyrics.
 pub(crate) const FEWEST_WRITTEN_LINES: usize = 3;
 
 pub(crate) fn written_lines(lyrics: &Lyrics) -> usize {
@@ -54,7 +46,6 @@ fn runs_text(value: &Value) -> String {
         .collect()
 }
 
-/// The plain lyrics of a web answer as untimed lines.
 fn plain_lyrics(page: &Value) -> Option<Lyrics> {
     let shelf = find(page, "musicDescriptionShelfRenderer")?;
     let body = shelf.get("description").map(runs_text).unwrap_or_default();
@@ -85,7 +76,6 @@ fn milliseconds(value: &Value, pointer: &str) -> Option<u64> {
     found.as_u64().or_else(|| found.as_str()?.parse().ok())
 }
 
-/// Lines of a mobile answer, sorted by start; a missing end is left at zero.
 fn timed_lyrics(page: &Value) -> Option<Lyrics> {
     let data = find(page, "lyricsData")?;
     let mut lines: Vec<LyricLine> = list(data, "/timedLyricsData")

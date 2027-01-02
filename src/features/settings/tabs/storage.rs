@@ -1,5 +1,3 @@
-//! `StorageTab.tsx`: what the app keeps on this computer, its limits and its removal.
-
 mod downloads;
 mod folder_button;
 mod format;
@@ -39,7 +37,6 @@ const MIN_SONG_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_SONG_BYTES: u64 = 12 * 1024 * 1024;
 const MEASURE_DELAY: Duration = Duration::from_millis(600);
 
-/// What is being removed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClearKind {
     Cache,
@@ -47,7 +44,6 @@ pub enum ClearKind {
     Local,
 }
 
-/// The title and subtitle keys of a removal, while it runs and once done.
 fn copy(kind: ClearKind, done: bool) -> (&'static str, &'static str) {
     match (kind, done) {
         (ClearKind::Cache, false) => (
@@ -84,7 +80,6 @@ enum Screen {
     Cleared { kind: ClearKind, freed: u64 },
 }
 
-/// The storage settings.
 pub struct StorageTab {
     screen: Screen,
     disk: DiskUsage,
@@ -137,7 +132,6 @@ impl StorageTab {
         }
     }
 
-    /// Removes one kind of files behind the progress screen.
     pub fn clear(&mut self, kind: ClearKind, expected: u64, cx: &mut Context<Self>) {
         self.screen = Screen::Clearing {
             kind,
@@ -192,7 +186,6 @@ impl StorageTab {
         let saved = SavedTracks::global(cx).read(cx);
         let saved_usage = (saved.total_bytes(), saved.records().len());
         let (local_count, local_bytes) = LocalTracks::global(cx).read(cx).usage();
-        // before the folder is measured the records stand in for it
         let downloads = if self.measured {
             self.disk.downloads
         } else {
@@ -312,7 +305,6 @@ impl StorageTab {
     }
 }
 
-/// The centred column of the progress and result screens.
 fn notice(
     mark: Option<&'static str>,
     title: gpui::SharedString,

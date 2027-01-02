@@ -1,5 +1,3 @@
-//! Draws the deck: three stacked cards, their springs, swipe and leaving animation.
-
 use std::{
     collections::HashMap,
     time::{Duration, Instant},
@@ -25,7 +23,6 @@ const LEAVE: Duration = Duration::from_millis(180);
 const SWIPE_DISMISS_OFFSET_Y: f32 = -12.;
 const SWIPE_DISMISS_VELOCITY_Y: f32 = -120.;
 
-/// Where a card of a given depth rests: offset, scale, opacity.
 fn rest(index: usize, in_settings: bool) -> (f32, f32, f32) {
     let shift = if in_settings { -19. } else { 0. };
     let (y, scale, opacity) = match index {
@@ -58,13 +55,11 @@ struct Swipe {
     moved: bool,
 }
 
-/// The overlay that shows toasts. Create one and keep it as a child of the window's root view.
 pub struct ToastLayer {
     store: Entity<ToastStore>,
     cards: Vec<Card>,
     leaving: Vec<Leaving>,
     swipe: Option<Swipe>,
-    /// The press that just ended dragged the card: its click does not count.
     dragged: bool,
     active: Size<Pixels>,
     stepped: Instant,
@@ -72,7 +67,6 @@ pub struct ToastLayer {
 }
 
 impl ToastLayer {
-    /// The layer over the shared toast store.
     pub fn new(cx: &mut Context<Self>) -> Self {
         let store = store(cx);
         let observe = cx.observe(&store, |_, _, cx| cx.notify());
@@ -88,7 +82,6 @@ impl ToastLayer {
         }
     }
 
-    /// Moves the springs towards the store's deck; true while something is still moving.
     fn advance(&mut self, cx: &App) -> bool {
         let now = Instant::now();
         let elapsed = now.duration_since(self.stepped).as_secs_f32().min(0.05);
@@ -406,7 +399,6 @@ impl ToastLayer {
     }
 }
 
-/// The 16px mark of a variant in its own color.
 fn variant_icon(variant: ToastVariant, muted: Hsla) -> AnyElement {
     let size = px(16.);
     match variant {
@@ -518,10 +510,8 @@ impl Render for ToastLayer {
             let element = self.card(&card, false, window, cx);
             rows.push(row(card.y.position, element));
         }
-        // the back of the deck first, so the newest card is on top
         for card in self.cards.iter().rev() {
             let lift = if card.index > 0 {
-                // cards shrink towards their bottom edge
                 f32::from(self.active.height) * (1. - card.scale.position)
             } else {
                 0.

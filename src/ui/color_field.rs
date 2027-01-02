@@ -1,5 +1,3 @@
-//! Port of `ColorField.tsx`: a hue by saturation field with a knob.
-
 use std::rc::Rc;
 
 use gpui::{
@@ -63,7 +61,6 @@ fn parse_hex(hex: &str) -> u32 {
 type ChangeHandler = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
 type CommitHandler = Rc<dyn Fn(Hsv, &mut Window, &mut App)>;
 
-/// A color picker field; values are `#RRGGBB`.
 #[derive(IntoElement)]
 pub struct ColorField {
     id: ElementId,
@@ -72,7 +69,6 @@ pub struct ColorField {
 }
 
 impl ColorField {
-    /// A field showing `#rrggbb`.
     pub fn new(id: impl Into<ElementId>, value: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -81,7 +77,6 @@ impl ColorField {
         }
     }
 
-    /// Receives the picked color as `#RRGGBB`.
     pub fn on_change(
         mut self,
         handler: impl Fn(SharedString, &mut Window, &mut App) + 'static,
@@ -97,7 +92,6 @@ impl RenderOnce for ColorField {
         let focus = control_focus(&self.id, window, cx);
         let value = parse_hex(&self.value);
         let state = window.use_keyed_state(self.id.clone(), cx, |_, _| rgb_to_hsv(value));
-        // the hue survives greys and rounding: it only moves when the value really differs
         if hsv_to_rgb(*state.read(cx)) != value {
             state.update(cx, |hsv, _| *hsv = rgb_to_hsv(value));
         }

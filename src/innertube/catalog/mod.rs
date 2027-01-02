@@ -1,10 +1,6 @@
-//! The YouTube Music catalog (`packages/ytmusic/src/catalog`): search, tracks, artists, albums,
-//! playlists, radio, home and charts. Dropping a returned future cancels its requests.
-
 pub mod artist_score;
 pub mod artist_title;
 pub mod artists;
-// the module name matches the upstream `catalog` it ports; renaming it would churn every path
 #[allow(clippy::module_inception)]
 pub mod catalog;
 pub mod channel_uploads;

@@ -1,5 +1,3 @@
-//! `EntityHero.tsx`: cover, name, facts and actions at the top of a page.
-
 use gpui::{
     AnyElement, App, Div, ElementId, FontWeight, Hsla, InteractiveElement, IntoElement,
     ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::FluentBuilder as _, px,
@@ -11,7 +9,6 @@ use crate::{
     ui::ScrollableText,
 };
 
-/// The 30px page name (`HERO_TITLE_CLASS`).
 pub fn hero_title(title: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .min_w_0()
@@ -24,7 +21,6 @@ pub fn hero_title(title: impl Into<SharedString>, cx: &App) -> Div {
         .child(title.into())
 }
 
-/// A static one-line subtitle (`HERO_SUBTITLE_CLASS`).
 pub fn hero_subtitle_line(subtitle: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .min_w_0()
@@ -36,7 +32,6 @@ pub fn hero_subtitle_line(subtitle: impl Into<SharedString>, cx: &App) -> Div {
         .child(subtitle.into())
 }
 
-/// The subtitle that scrolls on hover when it does not fit (`HeroSubtitle`).
 #[derive(IntoElement)]
 pub struct HeroSubtitle {
     id: ElementId,
@@ -63,7 +58,6 @@ impl RenderOnce for HeroSubtitle {
     }
 }
 
-/// One line of facts joined by "·".
 #[derive(IntoElement, Default)]
 pub struct HeroMeta {
     items: Vec<AnyElement>,
@@ -74,7 +68,6 @@ impl HeroMeta {
         Self::default()
     }
 
-    /// Empty text is skipped.
     pub fn text(mut self, value: impl Into<SharedString>) -> Self {
         let value = value.into();
         if !value.is_empty() {
@@ -114,7 +107,6 @@ impl RenderOnce for HeroMeta {
     }
 }
 
-/// Layout of a hero button (`HERO_BUTTON_CLASS`).
 pub fn hero_button<E: Styled>(element: E) -> E {
     element
         .h(px(32.))
@@ -128,7 +120,6 @@ pub fn hero_button<E: Styled>(element: E) -> E {
         .gap(px(7.))
 }
 
-/// Fill and hover fill of the glass hero buttons (`HERO_GLASS_BUTTON_CLASS`).
 pub fn hero_glass_colors(cx: &App) -> (Hsla, Hsla) {
     if cx.theme().is_dark {
         (white(0.1), white(0.16))
@@ -137,13 +128,11 @@ pub fn hero_glass_colors(cx: &App) -> (Hsla, Hsla) {
     }
 }
 
-/// Applies the glass fill to an element that has no hover style of its own.
 pub fn hero_glass_button<E: Styled + InteractiveElement>(element: E, cx: &App) -> E {
     let (rest, hover) = hero_glass_colors(cx);
     element.bg(rest).hover(move |style| style.bg(hover))
 }
 
-/// The glass surface of hero tiles (`HERO_GLASS_CLASS`).
 pub fn hero_glass(cx: &App) -> Hsla {
     if cx.theme().is_dark {
         white(0.09)
@@ -152,7 +141,6 @@ pub fn hero_glass(cx: &App) -> Hsla {
     }
 }
 
-/// 140px cover on the left; name, subtitle, facts and actions on the right.
 #[derive(IntoElement, Default)]
 pub struct EntityHero {
     cover: Option<AnyElement>,
@@ -169,7 +157,6 @@ impl EntityHero {
         Self::default()
     }
 
-    /// Shown in the 140px box; round images with radius 10 yourself.
     pub fn cover(mut self, cover: impl IntoElement) -> Self {
         self.cover = Some(cover.into_any_element());
         self
@@ -180,7 +167,6 @@ impl EntityHero {
         self
     }
 
-    /// Usually [`hero_title`].
     pub fn title(mut self, title: impl IntoElement) -> Self {
         self.title = Some(title.into_any_element());
         self
@@ -245,7 +231,6 @@ impl RenderOnce for EntityHero {
                     .flex_col()
                     .flex_1()
                     .min_w_0()
-                    // puts the cap height of the name level with the top of the cover
                     .child(div().mt(px(-7.)).min_w_0().children(self.title))
                     .when_some(self.subtitle, |column, subtitle| {
                         column.child(div().mt(px(4.)).min_w_0().child(subtitle))

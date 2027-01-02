@@ -1,6 +1,3 @@
-//! The popup of the equalizer and speed pickers (`PlayerPopup` in `MiniPlayer.tsx`): its panel
-//! grows out of the toggle that opened it and shrinks back, the content fades in on top.
-
 use std::time::Duration;
 
 use gpui::{
@@ -14,13 +11,10 @@ use crate::{
     util::ease,
 };
 
-/// The popups' width.
 pub const POPUP_WIDTH: f32 = 300.;
 const PADDING: f32 = 16.;
-/// How long a popup stays mounted after it was told to close.
 pub const POPUP_EXIT: Duration = Duration::from_millis(220);
 
-/// The toggle the panel grows from, relative to the popup's bottom left corner.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PopupOrigin {
     pub left: f32,
@@ -29,10 +23,8 @@ pub struct PopupOrigin {
     pub height: f32,
 }
 
-/// Height of the measured content, kept between frames.
 struct Measured(f32);
 
-/// Draws `child` and reports its height to `state`.
 fn measured(state: gpui::Entity<Measured>, child: AnyElement) -> impl IntoElement {
     div()
         .on_children_prepainted(move |bounds: Vec<Bounds<Pixels>>, window, cx| {
@@ -53,7 +45,6 @@ fn measured(state: gpui::Entity<Measured>, child: AnyElement) -> impl IntoElemen
         .child(child)
 }
 
-/// The panel and its content. Place it with an absolute parent; `open` false plays the way out.
 #[derive(IntoElement)]
 pub struct PlayerPopup {
     id: ElementId,
@@ -108,7 +99,6 @@ impl RenderOnce for PlayerPopup {
                 move |panel, t: f32| {
                     let t = t.clamp(0., 1.);
                     let mix = |from: f32, to: f32| px(from + (to - from) * t);
-                    // until the content is measured there is nothing to grow to
                     let height = full + 2. * PADDING;
                     let shown = if full > 0. { (t * 6.).min(1.) } else { 0. };
                     panel
@@ -150,7 +140,6 @@ impl RenderOnce for PlayerPopup {
     }
 }
 
-/// A box whose height glides to that of its content; closed, it glides to nothing.
 #[derive(IntoElement)]
 pub struct AnimatedHeight {
     id: ElementId,
@@ -178,7 +167,6 @@ impl RenderOnce for AnimatedHeight {
         let content = self.content.map(|content| measured(state, content));
         let outer = div().flex().flex_col().overflow_hidden().children(content);
         if ready {
-            // about the original's 260ms ease
             outer
                 .with_spring(
                     self.id,

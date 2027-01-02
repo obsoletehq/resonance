@@ -1,5 +1,3 @@
-//! `ShortcutsTab.tsx`: the key bindings of the app and the miniplayer, and the volume keys.
-
 mod recorder;
 mod rows;
 
@@ -30,18 +28,15 @@ use crate::{
 
 const ERROR_TIME: Duration = Duration::from_millis(2500);
 
-/// The binding being recorded.
 struct Recording {
     scope: ShortcutScope,
     action: &'static str,
     held: String,
     error: Option<SharedString>,
-    /// Takes every key press while this lives.
     _keys: Subscription,
     expiry: Option<Task<()>>,
 }
 
-/// Recorders for every binding, a search over them, and the volume key options.
 pub struct ShortcutsTab {
     scope: ShortcutScope,
     search: Entity<TextInput>,
@@ -144,7 +139,6 @@ impl ShortcutsTab {
             .is_some_and(|r| r.scope == scope && r.action == action)
     }
 
-    /// A click on a card starts recording its binding, or stops it.
     pub(in crate::features::settings) fn record(
         &mut self,
         scope: ShortcutScope,
@@ -157,7 +151,6 @@ impl ShortcutsTab {
         if again {
             return;
         }
-        // Escape cancels the recording instead of closing the dialog
         set_escape_guard(cx, true);
         Shortcuts::global(cx).update(cx, |shortcuts, cx| shortcuts.set_is_recording(true, cx));
         let tab = cx.weak_entity();
@@ -226,7 +219,6 @@ impl ShortcutsTab {
         self.stop(cx);
     }
 
-    /// Back to the defaults, with a toast that undoes it.
     fn reset_all(&mut self, cx: &mut Context<Self>) {
         self.stop(cx);
         let store = Shortcuts::global(cx);
@@ -242,7 +234,6 @@ impl ShortcutsTab {
             })
             .collect();
         store.update(cx, |shortcuts, cx| shortcuts.reset_all(cx));
-        // the original has these two sentences inline, without a locale key
         let message = if i18n::locale() == "ru" {
             "Все горячие клавиши сброшены"
         } else {

@@ -1,5 +1,3 @@
-//! Port of `shortcuts/utils/{shortcutMatching,volumeStep}.ts` and `overlay/lib/shortcutUtils.ts`.
-
 use gpui::Keystroke;
 
 const MAC: bool = cfg!(target_os = "macos");
@@ -16,7 +14,6 @@ pub fn step_volume_level(level: f32, direction: i8, step: f32) -> f32 {
     (next * 100.).round() / 100.
 }
 
-/// Cyrillic keys (ЙЦУКЕН, with the Ukrainian additions) to the QWERTY key at the same place.
 fn qwerty(key: &str) -> Option<&'static str> {
     const PAIRS: [(char, &str); 37] = [
         ('й', "Q"),
@@ -83,7 +80,6 @@ fn modifier(lower: &str) -> Option<&'static str> {
     }
 }
 
-/// Canonical English accelerator: modifiers in the order typed, then the key.
 pub fn normalize_shortcut_to_english(shortcut: &str) -> String {
     let mut modifiers: Vec<String> = Vec::new();
     let mut main = None;
@@ -144,7 +140,6 @@ fn english_key(key: &str) -> Option<String> {
     (is_function || is_single).then(|| key.to_uppercase())
 }
 
-/// The accelerator a key press spells; `None` for a lone modifier or an unsupported key.
 pub fn accelerator_from_keystroke(keystroke: &Keystroke) -> Option<String> {
     let key = english_key(&keystroke.key)?;
     let modifiers = &keystroke.modifiers;
@@ -163,7 +158,6 @@ pub fn accelerator_from_keystroke(keystroke: &Keystroke) -> Option<String> {
     Some(normalize_shortcut_to_english(&parts.join("+")))
 }
 
-/// Layout independent, modifiers must match exactly.
 pub fn matches_shortcut(keystroke: &Keystroke, target: &str) -> bool {
     let target = normalize_shortcut_to_english(target);
     !target.is_empty()
@@ -190,7 +184,6 @@ pub fn format_accelerator_for_display(accelerator: &str) -> String {
         .join(" + ")
 }
 
-/// Keycap labels, e.g. `["⇧", "Ctrl", "L"]`.
 pub fn accelerator_keycaps(accelerator: &str) -> Vec<String> {
     if accelerator.is_empty() {
         return vec!["None".into()];
@@ -227,7 +220,6 @@ pub struct KeyCapDisplay {
     pub is_modifier: bool,
 }
 
-/// Label and symbol of one accelerator part, for the recorder's keycaps.
 pub fn key_display(part: &str) -> KeyCapDisplay {
     let cap = |label: &str, symbol, is_modifier| KeyCapDisplay {
         label: label.into(),

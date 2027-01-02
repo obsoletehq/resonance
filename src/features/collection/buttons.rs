@@ -1,10 +1,7 @@
-//! The hero buttons of the album, playlist and artist pages.
-
 use gpui::{App, ElementId, Styled as _, px};
 
 use crate::ui::{Button, hero_glass_colors};
 
-/// `HERO_BUTTON_CLASS` over a [`Button`].
 pub fn hero_sized(button: Button) -> Button {
     button
         .h(px(32.))
@@ -14,7 +11,6 @@ pub fn hero_sized(button: Button) -> Button {
         .flex_none()
 }
 
-/// A 52px icon button on the glass fill.
 pub fn glass_action(id: impl Into<ElementId>, icon: &'static str, size: f32, cx: &App) -> Button {
     let (rest, hover) = hero_glass_colors(cx);
     hero_sized(Button::new(id).secondary())

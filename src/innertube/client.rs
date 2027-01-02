@@ -1,5 +1,3 @@
-//! The transport: one POST to `<origin>/youtubei/v1/<endpoint>` as a given profile (`client.ts`).
-
 use std::{
     net::{IpAddr, Ipv4Addr},
     sync::LazyLock,
@@ -18,7 +16,6 @@ use super::{
 
 const TIMEOUT: Duration = Duration::from_secs(12);
 
-/// The browser requests with cookies come from; the profile itself names none.
 const BROWSER: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 
 static HTTP: LazyLock<Client> = LazyLock::new(|| {
@@ -36,9 +33,6 @@ static HTTP_V4: LazyLock<Client> = LazyLock::new(|| {
         .unwrap_or_default()
 });
 
-/// Sends over IPv4, or over whatever there is on a network without it. YouTube ties a session and
-/// its audio urls to the address that asked, so all of them must leave from the same one.
-/// The catalog asks for no audio and lets the system choose the way.
 pub async fn send_v4(build: impl Fn(&Client) -> RequestBuilder) -> reqwest::Result<Response> {
     match build(&HTTP_V4).send().await {
         Err(error) if error.is_connect() => build(http()).send().await,
@@ -46,14 +40,12 @@ pub async fn send_v4(build: impl Fn(&Client) -> RequestBuilder) -> reqwest::Resu
     }
 }
 
-/// The shared http client (connection pool) of everything that talks to YouTube.
 pub fn http() -> &'static Client {
     &HTTP
 }
 
 #[derive(Clone, Copy, Default)]
 pub struct RequestOptions<'a> {
-    /// Appended to the url, e.g. `&continuation=…`.
     pub query: &'a str,
 }
 
@@ -64,7 +56,6 @@ fn client_context(profile: &Profile, visitor: &str) -> Value {
     };
     put("clientName", profile.name.into());
     put("clientVersion", profile.version.into());
-    // the mappers read English texts ("1.6B plays"), so the language is fixed
     put("hl", "en".into());
     put("gl", "US".into());
     if !visitor.is_empty() {
@@ -125,7 +116,6 @@ async fn send(
     Ok(request.send().await?)
 }
 
-/// One request as `profile`. A 401/403 forgets the visitor data and is sent once more.
 pub async fn post_as(
     profile: &Profile,
     endpoint: &str,
@@ -163,7 +153,6 @@ pub async fn post_as(
     Ok(response.json().await?)
 }
 
-/// Whether an answer was given to nobody: refused cookies get public pages, not an error.
 fn is_signed_out(body: &Value) -> bool {
     list(body, "/responseContext/serviceTrackingParams")
         .iter()
@@ -171,8 +160,6 @@ fn is_signed_out(body: &Value) -> bool {
         .any(|param| param["key"] == "logged_in" && param["value"] == "0")
 }
 
-/// One request as the account of a web page's `cookies`; [`Error::SignInRequired`] when they
-/// are refused. The anonymous visitor data stays out of it: the cookies name their own visitor.
 pub(super) async fn post_with_cookies(
     profile: &Profile,
     endpoint: &str,
@@ -218,7 +205,6 @@ pub(super) async fn post_with_cookies(
     Ok(answer)
 }
 
-/// One request to YouTube Music as [`WEB_REMIX`].
 pub async fn post(endpoint: &str, body: Value) -> Result<Value> {
     post_as(&WEB_REMIX, endpoint, body, RequestOptions::default()).await
 }

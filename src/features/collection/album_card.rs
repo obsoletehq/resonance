@@ -1,4 +1,3 @@
-//! The square card of an album or public playlist (`AlbumCard.tsx`, `ReleaseCard.tsx`). Fills its parent's width.
 use gpui::{
     AnyElement, App, ElementId, IntoElement, ParentElement as _, RenderOnce, SharedString,
     Styled as _, Window, div,

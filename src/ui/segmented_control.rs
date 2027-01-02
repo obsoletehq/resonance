@@ -1,5 +1,3 @@
-//! Port of `SegmentedControl.tsx`, and the sliding selection pill shared by the tab-like controls.
-
 use std::rc::Rc;
 
 use gpui::{
@@ -9,14 +7,12 @@ use gpui::{
 
 use crate::theme::{self, ActiveTheme, radius};
 
-/// Where each option of a track was last laid out, relative to the track.
 #[derive(Default)]
 pub(crate) struct PillTrack {
     origin: gpui::Point<Pixels>,
     items: Vec<gpui::Bounds<Pixels>>,
 }
 
-/// The measurements kept for the control with this id.
 pub(crate) fn use_pill_track(
     id: &ElementId,
     window: &mut Window,
@@ -26,7 +22,6 @@ pub(crate) fn use_pill_track(
     window.use_keyed_state(key, cx, |_, _| PillTrack::default())
 }
 
-/// Child of the track that records where the track starts.
 pub(crate) fn measure_track(track: &Entity<PillTrack>) -> impl IntoElement {
     let track = track.clone();
     canvas(
@@ -46,7 +41,6 @@ pub(crate) fn measure_track(track: &Entity<PillTrack>) -> impl IntoElement {
     .size_full()
 }
 
-/// Child of option `ix` that records where it is.
 pub(crate) fn measure_item(track: &Entity<PillTrack>, ix: usize) -> impl IntoElement {
     let track = track.clone();
     canvas(
@@ -69,7 +63,6 @@ pub(crate) fn measure_item(track: &Entity<PillTrack>, ix: usize) -> impl IntoEle
     .size_full()
 }
 
-/// The pill behind the active option, gliding on a spring. `None` until it has been measured.
 pub(crate) fn sliding_pill(
     track: &Entity<PillTrack>,
     active: Option<usize>,
@@ -104,7 +97,6 @@ pub(crate) fn sliding_pill(
 
 type ChangeHandler<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 
-/// A row of exclusive options with a gliding highlight.
 #[derive(IntoElement)]
 pub struct SegmentedControl<T: Clone + PartialEq + 'static> {
     id: ElementId,
@@ -115,7 +107,6 @@ pub struct SegmentedControl<T: Clone + PartialEq + 'static> {
 }
 
 impl<T: Clone + PartialEq + 'static> SegmentedControl<T> {
-    /// A control showing `value` as picked.
     pub fn new(id: impl Into<ElementId>, value: T) -> Self {
         Self {
             id: id.into(),
@@ -126,19 +117,16 @@ impl<T: Clone + PartialEq + 'static> SegmentedControl<T> {
         }
     }
 
-    /// Adds an option.
     pub fn option(mut self, value: T, label: impl Into<SharedString>) -> Self {
         self.options.push((value, label.into()));
         self
     }
 
-    /// Runs when an option is clicked.
     pub fn on_change(mut self, handler: impl Fn(&T, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(handler));
         self
     }
 
-    /// Dims the control and ignores the pointer.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self

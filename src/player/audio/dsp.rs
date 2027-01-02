@@ -1,12 +1,8 @@
-//! The effects chain: playback rate and pitch, reverb, 10-band equalizer (the order of the
-//! original graph; volume is applied last, in the output).
-
 use std::f64::consts::PI;
 
 use super::reverb::Reverb;
 use crate::player::equalizer::{EQ_BAND_Q, EQ_BANDS, FLAT_EQ, eq_preamp_db, is_eq_active};
 
-/// What the chain does, taken from the player state.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DspParams {
     pub rate: f32,
@@ -32,7 +28,6 @@ impl Default for DspParams {
     }
 }
 
-/// Catmull-Rom resampling; `ratio` is input frames per output frame.
 #[derive(Default)]
 struct Resampler {
     buffer: Vec<[f32; 2]>,
@@ -72,7 +67,6 @@ impl Resampler {
     }
 }
 
-/// WSOLA time stretch: what `preservesPitch` does for the original's unlinked speed.
 #[derive(Default)]
 struct Stretch {
     input: Vec<[f32; 2]>,
@@ -138,7 +132,6 @@ impl Stretch {
         }
     }
 
-    /// The offset near `nominal` that continues `target` best.
     fn best_offset(&self, nominal: usize, target: usize, hop: usize, search: usize) -> usize {
         let mono = |i: usize| self.input[i][0] + self.input[i][1];
         let score = |start: usize| {
@@ -287,7 +280,6 @@ impl Biquad {
                 )
             }
             Filter::LowShelf | Filter::HighShelf => {
-                // shelf slope 1
                 let k = 2.0 * a.sqrt() * sin / 2.0 * std::f64::consts::SQRT_2;
                 let s = if matches!(kind, Filter::LowShelf) {
                     1.0
@@ -332,7 +324,6 @@ impl Biquad {
 struct Equalizer {
     bands: [Biquad; 10],
     gains: [f32; 10],
-    /// The gains the coefficients were last computed for.
     applied: [f32; 10],
     applied_rate: f64,
     preamp: f32,
@@ -370,9 +361,8 @@ impl Equalizer {
             }
             for (i, band) in self.bands.iter_mut().enumerate() {
                 self.gains[i] += (self.target[i] - self.gains[i]) * step;
-                // the coefficients only depend on the gain and the sample rate, so once the
-                // smoothing has settled there is nothing to recompute
-                if (self.gains[i] - self.applied[i]).abs() > 0.001 || self.applied_rate != sample_rate
+                if (self.gains[i] - self.applied[i]).abs() > 0.001
+                    || self.applied_rate != sample_rate
                 {
                     self.applied[i] = self.gains[i];
                     let kind = match i {
@@ -404,7 +394,6 @@ impl Equalizer {
     }
 }
 
-/// Source frames in, device frames out.
 pub struct Chain {
     source_rate: u32,
     output_rate: u32,
@@ -463,7 +452,6 @@ impl Chain {
         f64::from(self.params.rate) / f64::from(self.output_rate)
     }
 
-    /// Appends the processed frames to `out`.
     pub fn process(&mut self, input: &[[f32; 2]], out: &mut Vec<[f32; 2]>) {
         if self.source_rate == 0 || self.output_rate == 0 {
             out.extend_from_slice(input);
@@ -481,7 +469,6 @@ impl Chain {
                 .process(self.source_rate, input, rate, &mut self.stretched);
             self.resampler.process(&self.stretched, base, out);
         } else {
-            // linked pitch is plain resampling
             let ratio = if self.params.pitch_linked {
                 base * rate
             } else {
@@ -521,7 +508,6 @@ mod tests {
         (frames.iter().map(|f| f[0] * f[0]).sum::<f32>() / frames.len() as f32).sqrt()
     }
 
-    /// Zero crossings per second of the middle part.
     fn pitch_of(frames: &[[f32; 2]]) -> f64 {
         let middle = &frames[9600..frames.len() - 4800];
         let crossings = middle
@@ -601,7 +587,6 @@ mod tests {
         chain.process(&vec![[0.1; 2]; 1024], &mut out);
         assert!(chain.reverb.as_ref().unwrap().is_active());
         chain.set_params(DspParams::default());
-        // Reverb fades out smoothly instead of snapping off, then frees its convolver.
         assert!(chain.reverb.as_ref().unwrap().is_active());
         for _ in 0..48 {
             out.clear();

@@ -1,5 +1,3 @@
-//! `EntityHeroSkeleton.tsx`.
-
 use gpui::{
     AnyElement, App, IntoElement, ParentElement as _, RenderOnce, SharedString, Styled as _,
     Window, div, px, relative,
@@ -10,7 +8,6 @@ use crate::{
     ui::{Skeleton, hero_subtitle_line, hero_title},
 };
 
-/// [`crate::ui::EntityHero`] while the page loads; a preview fills in what is known.
 #[derive(IntoElement, Default)]
 pub struct EntityHeroSkeleton {
     cover: Option<AnyElement>,

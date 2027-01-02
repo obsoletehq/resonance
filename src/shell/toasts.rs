@@ -1,6 +1,3 @@
-//! The toasts of store and player events (`playerEngine.ts`, `useLocalImport.ts`,
-//! `usePlaylistCover.tsx`, `importPendingTrack.ts` and the `ImportToastBridge` of `Toast.tsx`).
-
 use std::time::Duration;
 
 use gpui::{App, Context, SharedString, Subscription, WeakEntity};
@@ -23,7 +20,6 @@ use crate::{
 
 const IMPORT_TOAST: &str = "import-job-card";
 
-/// What the import card has been told, so a dismissed card is not posted again.
 #[derive(Default)]
 pub(super) struct ImportCard {
     posted: Option<(SharedString, SharedString)>,
@@ -31,7 +27,6 @@ pub(super) struct ImportCard {
     dismissed_progress: Option<String>,
 }
 
-/// Turns the events into toasts for as long as the frame lives.
 pub(super) fn subscribe(cx: &mut Context<AppFrame>) -> Vec<Subscription> {
     let player = Player::global(cx);
     let library = Library::global(cx);
@@ -103,7 +98,6 @@ fn playback_error(failure: &Failure, cx: &mut App) {
         ToastVariant::Info
     } else {
         if failure.title_key == "player.youtube_refused_title" {
-            // the tracks skipped after it fail the same way: one toast for all of them
             options = options.id("youtube-refused");
         }
         ToastVariant::Error
@@ -205,7 +199,6 @@ fn reset_import(cx: &mut App) {
 }
 
 impl AppFrame {
-    /// Keeps the one import card in step with the job.
     fn sync_import_toast(&mut self, cx: &mut Context<Self>) {
         let job = Import::global(cx).read(cx).job.clone();
         let reviewing = matches!(

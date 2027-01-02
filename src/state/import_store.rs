@@ -1,7 +1,3 @@
-//! Port of `library/store/{importStore,importPendingTrack}.ts` and
-//! `services/import/manager/*`. YouTube and SoundCloud tracks are taken as they are; those of
-//! Spotify, Apple Music and Deezer are looked up by name.
-
 use futures::StreamExt as _;
 use gpui::{App, Context, EventEmitter, Task};
 
@@ -19,7 +15,6 @@ use crate::{
 };
 
 const MAX_PAGES: usize = 200;
-/// Tracks looked up at the same time.
 const LOOKUPS: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +37,6 @@ pub struct ImportResult {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImportError {
-    /// `NO_MATCHES`, `IMPORT_FAILED` or `FINALIZE_FAILED`.
     pub code: &'static str,
     pub message: String,
 }
@@ -62,28 +56,21 @@ pub struct ImportJob {
     pub finished_at: Option<String>,
 }
 
-/// A source track that needs the person's decision.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImportReview {
     pub id: String,
     pub source_title: String,
     pub source_artists: String,
     pub proposed_track: Option<Track>,
-    /// Likely enough to be added unless the person skips it.
     pub likely: bool,
-    /// The place in the source playlist.
     pub position: usize,
 }
 
-/// What an import link points at.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ImportLink {
-    /// With the `VL` prefix of a browse id.
     Playlist(String),
     Video(String),
-    /// A playlist, a profile (its likes) or a track.
     SoundCloud(url::Url),
-    /// A playlist whose tracks are looked up by name.
     Named(Service, url::Url),
 }
 
@@ -97,7 +84,6 @@ impl ImportLink {
     }
 }
 
-/// Reads a link of a known service; the error is the text to show.
 pub fn parse_import_url(raw: &str) -> Result<ImportLink, String> {
     let raw = raw.trim();
     if let Some((service, url)) = playlist_import::parse_link(raw) {
@@ -164,28 +150,18 @@ pub fn parse_import_url(raw: &str) -> Result<ImportLink, String> {
 /// Progress changes of the import.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ImportEvent {
-    Completed {
-        playlist_id: String,
-    },
-    NeedsReview {
-        job_id: String,
-    },
-    /// The track waiting for this playlist was added, or could not be.
-    PendingTrackAdded {
-        title: String,
-        added: bool,
-    },
+    Completed { playlist_id: String },
+    NeedsReview { job_id: String },
+    PendingTrackAdded { title: String, added: bool },
     Failed,
 }
 
-/// The playlist import in progress.
 #[derive(Default)]
 pub struct Import {
     pub job: Option<ImportJob>,
     pub error: Option<String>,
     pub pending_track: Option<Track>,
     pub review_items: Vec<ImportReview>,
-    /// With their places in the source playlist.
     pub approved_tracks: Vec<(usize, Track)>,
     task: Option<Task<()>>,
 }
@@ -232,7 +208,6 @@ impl Import {
         cx.notify();
     }
 
-    /// Stops the running import.
     pub fn cancel(&mut self, cx: &mut Context<Self>) {
         self.task = None;
         if self.is_polling() {
@@ -312,7 +287,6 @@ impl Import {
         }
     }
 
-    /// Takes the matched tracks: waits for decisions, or says whether to finalize now.
     fn matched(&mut self, approved: Vec<(usize, Track)>, review: Vec<ImportReview>) -> bool {
         let has_candidates =
             !approved.is_empty() || review.iter().any(|item| item.proposed_track.is_some());
@@ -374,7 +348,6 @@ impl Import {
         cx.notify();
     }
 
-    /// Creates the playlist from the approved tracks and the reviewed ones in `decided`.
     pub fn finalize(&mut self, decided: Vec<(usize, Track)>, cx: &mut Context<Self>) {
         let mut tracks = std::mem::take(&mut self.approved_tracks);
         tracks.extend(decided);
@@ -423,7 +396,6 @@ impl Import {
         cx.notify();
     }
 
-    /// Opens the review dialog of the waiting job.
     pub fn open_review(&mut self, cx: &mut Context<Self>) {
         let Some(job_id) = self.job.as_ref().map(|job| job.id.clone()) else {
             return;
@@ -439,7 +411,6 @@ impl Import {
     }
 }
 
-/// Every page of a playlist, reporting the count as it grows.
 async fn load_playlist(
     id: String,
     this: &gpui::WeakEntity<Import>,
@@ -471,7 +442,6 @@ async fn load_playlist(
     Ok(Source::new(first.title, first.description, tracks))
 }
 
-/// Reads a playlist of another service and looks its tracks up, reporting the count.
 async fn look_up_playlist(
     service: Service,
     url: url::Url,
@@ -520,7 +490,6 @@ async fn look_up_playlist(
             }
         });
     }
-    // offline is not the same as "no such songs"
     if let Some(error) = failure
         && tracks.is_empty()
         && review.iter().all(|item| item.proposed_track.is_none())

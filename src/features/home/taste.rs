@@ -1,5 +1,3 @@
-//! What the listener likes, read from likes and history: seeds and styles of the wave and mixes.
-
 use std::collections::{HashMap, HashSet};
 
 use gpui::App;
@@ -13,7 +11,6 @@ const LIKE_WEIGHT: u32 = 3;
 const PLAY_WEIGHT: u32 = 1;
 const STYLE_COUNT: usize = 5;
 
-/// One primary artist of the listener's tracks.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ArtistTaste {
     pub name: String,
@@ -21,7 +18,6 @@ pub struct ArtistTaste {
     pub tracks: Vec<Track>,
 }
 
-/// A wave style: a corner of the taste and its share of all listening.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Style {
     pub id: String,
@@ -29,11 +25,9 @@ pub struct Style {
     pub share: f32,
 }
 
-/// Likes and history of the shown service, without local files and hidden tracks.
 #[derive(Default)]
 pub struct Taste {
     pub liked: Vec<Track>,
-    /// Newest first, one entry per play.
     pub plays: Vec<Track>,
 }
 
@@ -58,12 +52,10 @@ impl Taste {
         }
     }
 
-    /// Every track once: likes first, then history.
     pub fn distinct(&self) -> Vec<Track> {
         unique(self.liked.iter().chain(&self.plays))
     }
 
-    /// Primary artists, the heaviest first; ties keep the order of first appearance.
     pub fn artists(&self) -> Vec<ArtistTaste> {
         let mut order: Vec<ArtistTaste> = Vec::new();
         let mut index: HashMap<String, usize> = HashMap::new();
@@ -94,7 +86,6 @@ impl Taste {
         order
     }
 
-    /// The top artists as wave styles.
     pub fn styles(&self) -> Vec<Style> {
         let artists = self.artists();
         let total: u32 = artists.iter().map(|artist| artist.weight).sum();
@@ -109,7 +100,6 @@ impl Taste {
             .collect()
     }
 
-    /// Where the wave may start. `chart` stands in for an empty library and freshens `Fresh`.
     pub fn wave_seeds(
         &self,
         style: Option<&str>,

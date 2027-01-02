@@ -1,5 +1,3 @@
-//! An HLS stream downloaded segment by segment and read as one file.
-
 use std::{
     future::Future,
     io::{self, Read, Seek, SeekFrom},
@@ -19,32 +17,25 @@ use crate::{
     soundcloud::media::{Piece, Segments},
 };
 
-/// How many segments past the reader the download may run.
 const READ_AHEAD: usize = 4;
-/// How many already played segments stay in memory, so short seeks back do not refetch them.
 const KEEP_BEHIND: usize = 1;
 const RETRIES: u32 = 3;
 
 struct Inner {
     init: Option<Arc<Vec<u8>>>,
     parts: Vec<Option<Arc<Vec<u8>>>>,
-    /// The header and the segments before this one are in the progressive cache.
     init_written: bool,
     next_to_write: usize,
     write_offset: u64,
     cache_complete: bool,
-    /// The segment being read.
     want: usize,
     received: u64,
-    /// Whether every segment has to stay for `on_complete` to assemble the whole file.
     retain: bool,
-    /// Segments before this one have been dropped.
     evicted: usize,
     error: Option<innertube::Error>,
 }
 
 impl Inner {
-    /// The first missing segment from the reader on, wrapping to 0 when retaining the full track.
     fn next_missing(&self) -> Option<usize> {
         (self.want..self.parts.len())
             .find(|ix| self.parts[*ix].is_none())
@@ -55,7 +46,6 @@ impl Inner {
             })
     }
 
-    /// The bytes the progressive cache has not seen yet, in file order.
     fn pending_progressive_writes(&mut self) -> Vec<(u64, Arc<Vec<u8>>)> {
         let mut writes = Vec::new();
         let Some(init) = &self.init else {
@@ -79,7 +69,6 @@ impl Inner {
         writes
     }
 
-    /// Drops the segments that the reader has already played, keeping a small window behind it.
     fn evict(&mut self, part: usize) {
         if self.retain {
             return;
@@ -100,7 +89,6 @@ struct HlsBuffer {
     started: AtomicBool,
 }
 
-/// A download in progress; dropping it stops the download.
 pub struct HlsSource {
     segments: Segments,
     buffer: Arc<HlsBuffer>,
@@ -108,7 +96,6 @@ pub struct HlsSource {
 }
 
 impl HlsSource {
-    /// `fetch` downloads one piece.
     pub fn start<F>(
         segments: Segments,
         on_complete: Option<OnComplete>,
@@ -120,7 +107,6 @@ impl HlsSource {
         Self::start_with_cache(segments, on_complete, None, fetch)
     }
 
-    /// Like [`Self::start`], but writes the segments to a cache as they arrive.
     pub fn start_with_cache<F>(
         segments: Segments,
         on_complete: Option<OnComplete>,
@@ -133,7 +119,6 @@ impl HlsSource {
         Self::run(segments, on_complete, progressive, fetch, false)
     }
 
-    /// Like [`Self::start`], but the download only starts when the track is played.
     pub fn start_lazy<F>(
         segments: Segments,
         on_complete: Option<OnComplete>,
@@ -145,7 +130,6 @@ impl HlsSource {
         Self::start_lazy_with_cache(segments, on_complete, None, fetch)
     }
 
-    /// Like [`Self::start_lazy`], but writes the segments to a cache as they arrive.
     pub fn start_lazy_with_cache<F>(
         segments: Segments,
         on_complete: Option<OnComplete>,
@@ -201,7 +185,6 @@ impl HlsSource {
         }
     }
 
-    /// A reader of the header and the segments from the first on; `cancel` unblocks it.
     pub fn cursor(&self, cancel: Arc<AtomicBool>) -> Cursor {
         self.buffer.started.store(true, Ordering::Release);
         self.buffer.wanted.notify_one();
@@ -237,7 +220,6 @@ impl HlsSource {
         }
     }
 
-    /// Why the download gave up.
     pub fn error(&self) -> Option<innertube::Error> {
         self.buffer.inner.lock().error.clone()
     }
@@ -274,7 +256,6 @@ async fn download<F>(
                 if buffer.inner.lock().retain {
                     break;
                 }
-                // everything is here; a seek wakes us up again
                 buffer.wanted.notified().await;
                 continue;
             }
@@ -290,10 +271,7 @@ async fn download<F>(
                         Some(ix) if !header => inner.parts[ix] = bytes,
                         _ => inner.init = bytes,
                     }
-                    (
-                        inner.pending_progressive_writes(),
-                        inner.cache_complete,
-                    )
+                    (inner.pending_progressive_writes(), inner.cache_complete)
                 };
                 for (offset, bytes) in writes {
                     progressive.write(offset, &bytes);
@@ -343,12 +321,9 @@ async fn download<F>(
     }
 }
 
-/// `Read` over an [`HlsSource`], blocking on missing segments. Its offsets are segment numbers:
-/// seeking to `n` continues with the header and then segment `n`.
 pub struct Cursor {
     buffer: Arc<HlsBuffer>,
     cancel: Arc<AtomicBool>,
-    /// The segment being read, `None` for the header.
     part: Option<usize>,
     next: usize,
     offset: usize,
@@ -452,7 +427,6 @@ mod tests {
         Decoder::open(Input::Hls(Arc::new(source)), Arc::default()).unwrap()
     }
 
-    /// Upward zero crossings per second.
     fn pitch(samples: &[[f32; 2]]) -> f64 {
         let crossings = samples
             .windows(2)
@@ -504,7 +478,6 @@ mod tests {
         plays_and_seeks(|| segments("mp3", "mp3", false));
     }
 
-    /// The cache keeps the segments joined; each of them carries an index of itself only.
     #[test]
     fn a_saved_stream_keeps_its_length_and_seeks() {
         let segments = segments("aac", "m4s", true);
@@ -520,13 +493,36 @@ mod tests {
         std::fs::write(&path, bytes).unwrap();
 
         let mut decoder = Decoder::open(Input::File(path.clone()), Arc::default()).unwrap();
-        assert!((5.9..6.3).contains(&decoder.duration), "{} s", decoder.duration);
+        assert!(
+            (5.9..6.3).contains(&decoder.duration),
+            "{} s",
+            decoder.duration
+        );
         for (second, expected) in [(4.5, 1760.0), (0.5, 440.0), (2.5, 880.0)] {
             decoder.seek(second).unwrap();
             let samples = read(&mut decoder, RATE as usize);
             assert_pitch(&samples[..RATE as usize], expected);
         }
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn a_saved_mp3_stream_keeps_its_length() {
+        let segments = segments("mp3", "mp3", false);
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/hls");
+        let bytes: Vec<u8> = segments
+            .list
+            .into_iter()
+            .flat_map(|segment| std::fs::read(format!("{folder}/{}", segment.piece.url)).unwrap())
+            .collect();
+        let path = std::env::temp_dir().join(format!("resonance-hls-{}.mp3", std::process::id()));
+        std::fs::write(&path, bytes).unwrap();
+
+        let mut decoder = Decoder::open(Input::File(path.clone()), Arc::default()).unwrap();
+        let samples = read(&mut decoder, usize::MAX);
+        let seconds = samples.len() as f64 / RATE;
+        std::fs::remove_file(path).unwrap();
+        assert!((5.9..6.2).contains(&seconds), "{seconds} s");
     }
 
     #[test]
@@ -541,8 +537,10 @@ mod tests {
         assert_eq!(source.buffered_fraction(), 1.0);
     }
 
+    type RecordedWrites = Arc<Mutex<Vec<(u64, Vec<u8>)>>>;
+
     struct CollectingSink {
-        writes: Arc<Mutex<Vec<(u64, Vec<u8>)>>>,
+        writes: RecordedWrites,
         finished: Arc<Mutex<Option<bool>>>,
     }
 
@@ -608,7 +606,6 @@ mod tests {
         assert_eq!(source.error(), Some(innertube::Error::NotFound));
     }
 
-    /// Needs the network: `cargo test live_soundcloud -- --ignored --nocapture`.
     #[test]
     #[ignore = "talks to SoundCloud"]
     fn live_soundcloud_plays_and_seeks() {
@@ -632,7 +629,8 @@ mod tests {
                 ..stream.clone()
             });
             let saved = runtime::io(saved).await.unwrap().unwrap();
-            let path = std::env::temp_dir().join(format!("resonance-live-{}.m4a", std::process::id()));
+            let path =
+                std::env::temp_dir().join(format!("resonance-live-{}.m4a", std::process::id()));
             std::fs::write(&path, saved).unwrap();
             let mut file = Decoder::open(Input::File(path.clone()), Arc::default()).unwrap();
             println!("saved: {:.1} s of {seconds:.1} s", file.duration);

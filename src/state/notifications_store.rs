@@ -1,6 +1,3 @@
-//! Port of `notifications/store/notificationsStore.ts`. Notifications came from the original
-//! app's server: the list is always empty.
-
 use super::Notify;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -9,7 +6,6 @@ pub struct Notification {
     pub actor_id: String,
 }
 
-/// Unread notifications.
 #[derive(Default)]
 pub struct Notifications {
     items: Vec<Notification>,

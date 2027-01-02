@@ -1,13 +1,11 @@
-//! Playback: port of `src/features/player/{store,engine}`.
 #![allow(unused_imports)]
 
-pub mod audio;
 pub mod analysis;
+pub mod audio;
 mod commands;
 pub mod equalizer;
 mod hooks;
 pub mod overrides;
-// the module name matches the feature it ports; renaming it would churn every `player::player` path
 #[allow(clippy::module_inception)]
 mod player;
 mod queue;

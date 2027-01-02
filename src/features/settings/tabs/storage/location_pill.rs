@@ -1,6 +1,3 @@
-//! `StorageLocationPill.tsx`. Storage cannot be moved here, so the pill names the folder and,
-//! under the pointer, opens it.
-
 use std::path::PathBuf;
 
 use gpui::{App, FontWeight, IntoElement, RenderOnce, SharedString, Window, div, prelude::*, px};
@@ -28,7 +25,6 @@ impl StorageLocationPill {
     }
 }
 
-/// `…/parent/name` of a long path.
 pub fn short_path(dir: &std::path::Path) -> String {
     let parts: Vec<_> = dir
         .components()
@@ -63,7 +59,6 @@ impl RenderOnce for StorageLocationPill {
         };
         let full: SharedString = self.folder.display().to_string().into();
         let folder = self.folder;
-        // as wide as the longer of its two texts
         let sizers = div()
             .flex()
             .flex_col()

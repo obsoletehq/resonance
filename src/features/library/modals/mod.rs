@@ -1,5 +1,3 @@
-//! Port of `library/ui/modals/**`.
-
 mod add_to_playlist;
 mod confirm;
 mod create_playlist;

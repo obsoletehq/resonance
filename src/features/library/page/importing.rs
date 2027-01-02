@@ -1,5 +1,3 @@
-//! `ImportingPlaylistCard.tsx`.
-
 use gpui::{
     AnyElement, App, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
     SharedString, StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _,
@@ -56,7 +54,6 @@ fn spinner(side: f32, cx: &App) -> Spinner {
         .track(cx.colors().text_tertiary.opacity(0.2))
 }
 
-/// "Review required" opens the review of the job.
 pub(super) fn importing_card(
     job: &ImportJob,
     view: ViewMode,

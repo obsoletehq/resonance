@@ -1,5 +1,3 @@
-//! Port of `electron/window-state.ts`: the window's size and place, kept when the setting is on.
-
 use std::sync::{
     OnceLock,
     atomic::{AtomicBool, Ordering},
@@ -11,7 +9,6 @@ use serde::{Deserialize, Serialize};
 use crate::storage;
 
 const KEY: &str = "resonance_window_state_v1";
-/// Less than this much of the window on a screen does not count.
 const MIN_VISIBLE: f32 = 64.;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -54,7 +51,6 @@ fn overlap(a: Rect, b: Rect) -> f32 {
     width * height
 }
 
-/// The saved place, moved and shrunk into the screen that shows most of it.
 fn restorable(state: Saved, screens: &[Rect], minimum: (f32, f32)) -> Option<Rect> {
     let saved = state
         .bounds
@@ -84,7 +80,6 @@ pub fn remembers() -> bool {
     remember_flag().load(Ordering::Relaxed)
 }
 
-/// Turning it on keeps the present place, turning it off forgets it.
 pub fn set_remember(remember: bool, window: &Window) {
     remember_flag().store(remember, Ordering::Relaxed);
     storage::save(
@@ -113,7 +108,6 @@ pub fn track(window: &Window) {
     );
 }
 
-/// Where the window opens.
 pub fn initial(default: Size<Pixels>, minimum: (f32, f32), cx: &App) -> WindowBounds {
     let state = saved();
     let screens: Vec<Rect> = cx.displays().iter().map(|d| d.bounds().into()).collect();
@@ -136,23 +130,36 @@ mod tests {
     use super::*;
 
     const fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
-        Rect { x, y, width, height }
+        Rect {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 
     #[test]
     fn restores_into_the_nearest_screen() {
         let screens = [rect(0., 0., 1440., 900.), rect(1440., 0., 1920., 1080.)];
         let at = |bounds, remember| {
-            let state = Saved { remember, bounds: Some(bounds), maximized: false };
+            let state = Saved {
+                remember,
+                bounds: Some(bounds),
+                maximized: false,
+            };
             restorable(state, &screens, (1100., 705.))
         };
         let inside = rect(100., 50., 1200., 780.);
         assert_eq!(at(inside, true), Some(inside));
         assert_eq!(at(inside, false), None);
-        // mostly on the second screen, over its right edge
-        assert_eq!(at(rect(2500., 100., 1200., 800.), true), Some(rect(2160., 100., 1200., 800.)));
-        // too small, and on a screen that is gone
-        assert_eq!(at(rect(0., 0., 300., 300.), true), Some(rect(0., 0., 1100., 705.)));
+        assert_eq!(
+            at(rect(2500., 100., 1200., 800.), true),
+            Some(rect(2160., 100., 1200., 800.))
+        );
+        assert_eq!(
+            at(rect(0., 0., 300., 300.), true),
+            Some(rect(0., 0., 1100., 705.))
+        );
         assert_eq!(at(rect(9000., 0., 1200., 800.), true), None);
     }
 }

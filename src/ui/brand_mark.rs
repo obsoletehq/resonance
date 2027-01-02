@@ -1,5 +1,3 @@
-//! The Resonance mark, tinted for the active theme.
-
 use std::sync::{Arc, LazyLock};
 
 use gpui::{Hsla, Img, ObjectFit, RenderImage, Rgba, StyledImage as _, img};
@@ -13,7 +11,9 @@ const CACHE_SIZE: usize = 16;
 
 static SOURCE: LazyLock<Option<RgbaImage>> = LazyLock::new(|| {
     let file = Assets::get(MARK)?;
-    image::load_from_memory(&file.data).ok().map(|image| image.to_rgba8())
+    image::load_from_memory(&file.data)
+        .ok()
+        .map(|image| image.to_rgba8())
 });
 
 static CACHE: LazyLock<Mutex<Lru<u32, Arc<RenderImage>>>> =
@@ -55,7 +55,6 @@ fn image(color: Hsla) -> Option<Arc<RenderImage>> {
     Some(image)
 }
 
-/// The Resonance mark in `color`, fitted into its box.
 pub fn brand_mark(color: Hsla) -> Img {
     match image(color) {
         Some(image) => img(image).object_fit(ObjectFit::Contain),

@@ -1,6 +1,3 @@
-//! `LocalDropZone.tsx`, `LocalDropStack.tsx` and `useAudioFileDrop.ts`: audio files and folders
-//! dropped anywhere over the window.
-
 use std::{path::PathBuf, time::Duration};
 
 use gpui::{
@@ -16,19 +13,16 @@ use crate::{
     ui::{LibraryCover, LibraryCoverKind, ToastOptions, ToastVariant, show_toast},
 };
 
-/// Set once a zone covers the whole app, so the local page adds none of its own.
 pub(super) struct AppWideDropZone;
 
 impl Global for AppWideDropZone {}
 
-/// The full window drop target; invisible until files are dragged over the window.
 #[derive(Default)]
 pub struct LocalDropZone {
     file_count: usize,
 }
 
 impl LocalDropZone {
-    /// The one the shell mounts above every page.
     pub fn new(_: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.set_global(AppWideDropZone);
         Self::default()
@@ -66,7 +60,6 @@ impl LocalDropZone {
 impl Render for LocalDropZone {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let viewport = window.viewport_size();
-        // no backdrop blur: the dimming is made denser
         let shade = theme::black(0.92);
         let zone = div()
             .id("local-drop-zone")
@@ -95,7 +88,6 @@ impl Render for LocalDropZone {
     }
 }
 
-/// The pulsing outline around the window.
 fn ring() -> impl IntoElement {
     div()
         .absolute()
@@ -110,7 +102,6 @@ fn ring() -> impl IntoElement {
         )
 }
 
-/// Up to three covers fanned behind each other; the front one bobs.
 fn stack(file_count: usize) -> impl IntoElement {
     const FAN: [(f32, f32, f32); 2] = [(-34., 10., 0.55), (34., 8., 0.7)];
     let fanned = file_count.min(3).saturating_sub(1);

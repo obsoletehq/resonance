@@ -1,6 +1,3 @@
-//! Port of `DailyMixCover.tsx`: the cover as a Bayer-dithered dot matrix under a tinted gradient,
-//! with the logo, "MIX" and the number.
-
 use std::sync::Arc;
 
 use gpui::{
@@ -19,7 +16,6 @@ use crate::{
 };
 
 const SIDE: u32 = 175;
-/// Device pixels per logical one.
 const SCALE: u32 = 2;
 const CELL: f32 = 5.;
 const BAYER: [[u8; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
@@ -36,7 +32,6 @@ impl Asset for MixArt {
     type Source = SharedString;
     type Output = Option<Art>;
 
-    // the trait needs a `Send + 'static` future; an `async fn` would capture `&mut App`
     #[allow(clippy::manual_async_fn)]
     fn load(url: SharedString, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         async move {
@@ -56,7 +51,6 @@ impl Asset for MixArt {
     }
 }
 
-/// A dot per 5px cell, coloured by the picture and sized by its lightness, on near black.
 fn dither(image: &DynamicImage) -> RgbaImage {
     let source = image
         .resize_to_fill(SIDE, SIDE, FilterType::Triangle)
@@ -89,7 +83,6 @@ fn dither(image: &DynamicImage) -> RgbaImage {
     canvas
 }
 
-/// An anti-aliased filled circle.
 fn dot(canvas: &mut RgbaImage, (cx, cy): (f32, f32), radius: f32, color: [u8; 3]) {
     let low = |v: f32| (v - radius - 1.).floor().max(0.) as u32;
     let high = |v: f32, side: u32| ((v + radius + 1.).ceil().max(0.) as u32).min(side);
@@ -109,7 +102,6 @@ fn dot(canvas: &mut RgbaImage, (cx, cy): (f32, f32), radius: f32, color: [u8; 3]
     }
 }
 
-/// The 175px square of a mix card.
 #[derive(IntoElement)]
 pub struct DailyMixCover {
     url: SharedString,
@@ -118,7 +110,6 @@ pub struct DailyMixCover {
 }
 
 impl DailyMixCover {
-    /// `group` is the hover group of the card.
     pub fn new(
         url: impl Into<SharedString>,
         number: impl Into<SharedString>,

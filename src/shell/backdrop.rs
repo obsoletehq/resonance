@@ -1,10 +1,3 @@
-//! Port of `DynamicBlurBackground.tsx` and `PageCoverBackdrop.tsx`: the blurred cover glowing
-//! behind the top half of a page. A cover change crossfades.
-//!
-//! CSS `filter` and `mask-image` become: blurred thumbnails with brightness and saturation applied
-//! to their pixels, the top layer's own mask baked into its alpha, and the box's fade drawn as
-//! gradients of the page color.
-
 use std::{
     sync::Arc,
     time::{Duration, Instant},
@@ -25,13 +18,10 @@ use crate::{
 const FADE: Duration = Duration::from_millis(380);
 const DEFAULT_BLUR: f32 = 56.;
 const DEFAULT_DIM: f32 = 0.22;
-/// CSS px of the page that 64 thumbnail pixels are stretched over.
 const BOX_WIDTH: f32 = 1050.;
-/// The box is about three times wider than tall; the square cover is cropped to it.
 const ASPECT: u32 = 3;
 const SIDE: u32 = 256;
 
-/// The two pictures of one cover.
 struct Art {
     base: Arc<RenderImage>,
     top: Arc<RenderImage>,
@@ -42,13 +32,11 @@ struct Layer {
     url: SharedString,
     art: Art,
     shown_at: Instant,
-    /// Set once it is on its way out: when, and how visible it was then.
     leaving: Option<(Instant, f32)>,
 }
 
 fn fade_progress(since: Instant) -> f32 {
     let t = (since.elapsed().as_secs_f32() / FADE.as_secs_f32()).min(1.);
-    // CSS `ease-out`
     crate::util::ease::cubic_bezier(0., 0., 0.58, 1.)(t)
 }
 
@@ -68,7 +56,6 @@ impl Layer {
     }
 }
 
-/// The backdrop layer; the shell puts it behind the page, filling the page's box.
 pub struct PageBackdropLayer {
     layers: Vec<Layer>,
     wanted: Option<SharedString>,
@@ -93,7 +80,6 @@ fn luma(pixels: &RgbaImage) -> f32 {
     total / 255. / (pixels.width() * pixels.height()).max(1) as f32
 }
 
-/// CSS `brightness()` then `saturate()`.
 fn filter(pixels: &mut RgbaImage, brightness: f32, saturation: f32) {
     for pixel in pixels.pixels_mut() {
         let [r, g, b] = [0, 1, 2].map(|i| (f32::from(pixel[i]) * brightness).min(255.));
@@ -104,8 +90,6 @@ fn filter(pixels: &mut RgbaImage, brightness: f32, saturation: f32) {
     }
 }
 
-/// `buildSliceShiftUrl`: vertical strips of the cover, each shifted by its own amount, their
-/// seams smeared. Works at half the original's 512px canvas.
 fn slice_shift(source: &RgbaImage) -> RgbaImage {
     let noise = |seed: f64| {
         let h = seed.sin() * 43758.5453;
@@ -145,7 +129,6 @@ fn slice_shift(source: &RgbaImage) -> RgbaImage {
     })
 }
 
-/// The middle of the square cover as the box shows it after CSS `scale(zoom)`.
 fn crop(square: &RgbaImage, zoom: f32) -> RgbaImage {
     let side = square.width();
     let width = (side as f32 / zoom) as u32;
@@ -160,7 +143,6 @@ fn crop(square: &RgbaImage, zoom: f32) -> RgbaImage {
     .to_image()
 }
 
-/// The top layer's own `mask-image`: 0.35 at the top, 0.82 at 32%, solid from 65%.
 fn mask_alpha(at: f32) -> f32 {
     if at < 0.32 {
         0.35 + (0.82 - 0.35) * at / 0.32
@@ -171,7 +153,6 @@ fn mask_alpha(at: f32) -> f32 {
     }
 }
 
-/// RGBA pixels of a `RenderImage`, which holds BGRA.
 fn pixels_of(image: &RenderImage) -> Option<RgbaImage> {
     let size = image.size(0);
     let mut bytes = image.as_bytes(0)?.to_vec();
@@ -206,7 +187,6 @@ fn compose(sharp: &RenderImage, soft: &RenderImage) -> Option<Art> {
 
 async fn load(url: String, radius: f32) -> anyhow::Result<Art> {
     let sharp = blur::blurred(url.clone(), 0.5).await?;
-    // a CSS blur of `radius` px over the box, in thumbnail pixels
     let soft = blur::blurred(url, radius * 64. / BOX_WIDTH).await?;
     blur::blocking(move || compose(&sharp, &soft))
         .await?
@@ -248,7 +228,6 @@ impl PageBackdropLayer {
             return;
         }
         let radius = (options.blur.unwrap_or(DEFAULT_BLUR) + 8.).max(60.);
-        // what is on screen stays until the next cover is ready
         self.load = Some(cx.spawn(async move |this, cx| {
             let art = load(url.to_string(), radius).await;
             let _ = this.update(cx, |this, cx| {
@@ -272,7 +251,6 @@ impl PageBackdropLayer {
         }
     }
 
-    /// At most two layers live at once: the new one and the one it replaces.
     fn show(&mut self, url: SharedString, art: Art, cx: &mut Context<Self>) {
         self.hide();
         while self.layers.len() > 1 {
@@ -318,7 +296,6 @@ fn drop_art(art: Art, cx: &mut Context<PageBackdropLayer>) {
     cx.drop_image(art.top, None);
 }
 
-/// A vertical gradient strip of the box, `from`..`to` in fractions of its height.
 fn fade(color: Hsla, from: f32, to: f32, alpha: (f32, f32)) -> impl IntoElement {
     div()
         .absolute()
@@ -346,7 +323,6 @@ impl Render for PageBackdropLayer {
             .size_full()
             .overflow_hidden()
             .rounded(radius::XL2);
-        // `has_page_backdrop`, plus a cover still fading out after its page has gone
         if !cx.theme().is_dark || self.layers.is_empty() {
             return root;
         }
@@ -384,7 +360,6 @@ impl Render for PageBackdropLayer {
                         .rounded_t(px(14.))
                         .bg(theme::black(dim)),
                 )
-                // the box's mask: solid at the top, 0.9 at 45%, gone at the bottom
                 .child(fade(page, 0., 0.45, (0., 0.1)))
                 .child(fade(page, 0.45, 1., (0.1, 1.))),
         )

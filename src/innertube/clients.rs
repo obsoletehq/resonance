@@ -1,6 +1,3 @@
-//! The clients that ask for audio (`clients.json`) and which of them are resting after a refusal.
-//! From Resonance's `src-tauri/src/yt/clients.rs`.
-
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -26,7 +23,6 @@ const GATE_TTL: Duration = Duration::from_secs(10 * 60);
 pub const TV_KEY: &str = "TVHTML5_SAMSUNG";
 const TV_USER_AGENT: &str = "Mozilla/5.0 (SMART-TV; Linux; Tizen 2.4.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/2.4.0 TV Safari/538.1";
 
-/// One client of `clients.json`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Client {
@@ -51,7 +47,6 @@ pub struct Client {
     pub send_cookie: bool,
     #[serde(default)]
     pub is_embedded: bool,
-    /// Its urls are always ciphered, so the player script must be there before it is asked.
     #[serde(skip)]
     pub needs_player: bool,
 }
@@ -99,7 +94,6 @@ impl Client {
         }
     }
 
-    /// The Samsung TV client: ciphered urls, works without an account.
     pub fn tv() -> Self {
         Self {
             key: TV_KEY.into(),
@@ -125,9 +119,7 @@ impl Client {
 pub struct Registry {
     #[serde(default)]
     schema_version: u32,
-    /// Asked without an account, best first.
     pub stream_ladder: Vec<Client>,
-    /// Asked last, with the YouTube Music cookies.
     pub web_remix: Client,
 }
 
@@ -154,12 +146,12 @@ impl Registry {
 static REGISTRY: LazyLock<RwLock<Registry>> = LazyLock::new(|| RwLock::new(Registry::load()));
 
 pub fn registry() -> Registry {
-    REGISTRY
-        .read()
-        .map_or_else(|poisoned| poisoned.into_inner().clone(), |guard| guard.clone())
+    REGISTRY.read().map_or_else(
+        |poisoned| poisoned.into_inner().clone(),
+        |guard| guard.clone(),
+    )
 }
 
-/// The user agent a googlevideo url was made for: its `c` parameter names the client.
 pub fn user_agent_of(client_name: &str) -> Option<String> {
     if client_name.eq_ignore_ascii_case("TVHTML5") {
         return Some(TV_USER_AGENT.into());
@@ -183,7 +175,6 @@ fn unix_secs() -> u64 {
         .map_or(0, |since| since.as_secs())
 }
 
-/// Fetches `clients.json` twice a day; a failure keeps what is there.
 pub async fn sync() {
     let stamp = data_dir().join("clients_last_sync.txt");
     let synced = std::fs::read_to_string(&stamp)
@@ -195,7 +186,11 @@ pub async fn sync() {
         return;
     }
     let answer = async {
-        let response = http().get(REMOTE_URL).timeout(REMOTE_TIMEOUT).send().await?;
+        let response = http()
+            .get(REMOTE_URL)
+            .timeout(REMOTE_TIMEOUT)
+            .send()
+            .await?;
         response.error_for_status()?.text().await
     };
     let raw = match answer.await {
@@ -217,13 +212,14 @@ pub async fn sync() {
     }
 }
 
-/// Clients YouTube refused lately: the next tracks do not lose time on them.
 #[derive(Default)]
 pub struct Gates(Mutex<HashMap<String, Instant>>);
 
 impl Gates {
     pub fn close(&self, key: &str) {
-        self.0.lock().insert(key.to_owned(), Instant::now() + GATE_TTL);
+        self.0
+            .lock()
+            .insert(key.to_owned(), Instant::now() + GATE_TTL);
     }
 
     pub fn is_open(&self, key: &str) -> bool {

@@ -1,6 +1,3 @@
-//! What the profile's cards show, computed from the local listening history
-//! (`lib/formatProfileStats.ts` and the server's statistics).
-
 use std::collections::HashMap;
 
 use chrono::{DateTime, Duration, Utc};
@@ -12,7 +9,6 @@ use crate::{
     state::{history::HistoryItem, profile::ProfileRange},
 };
 
-/// The oldest play that counts for `range`.
 pub fn range_start(range: ProfileRange, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
     match range {
         ProfileRange::Week => Some(now - Duration::days(7)),
@@ -30,7 +26,6 @@ fn within(
         .filter(move |item| since.is_none_or(|since| item.played_at >= since))
 }
 
-/// The most played tracks; ties go to the one played last. `items` are newest first.
 pub fn top_tracks(items: &[HistoryItem], since: Option<DateTime<Utc>>, limit: usize) -> Vec<Track> {
     let mut seen: HashMap<&str, usize> = HashMap::new();
     let mut ranked: Vec<(usize, &Track)> = Vec::new();
@@ -43,7 +38,6 @@ pub fn top_tracks(items: &[HistoryItem], since: Option<DateTime<Utc>>, limit: us
             }
         }
     }
-    // stable: equal counts keep the newest first
     ranked.sort_by_key(|(plays, _)| std::cmp::Reverse(*plays));
     ranked
         .into_iter()
@@ -52,29 +46,24 @@ pub fn top_tracks(items: &[HistoryItem], since: Option<DateTime<Utc>>, limit: us
         .collect()
 }
 
-/// The length of everything played.
 pub fn listened_ms(items: &[HistoryItem], since: Option<DateTime<Utc>>) -> u64 {
     within(items, since)
         .map(|item| item.track.duration_ms)
         .sum()
 }
 
-/// How many plays fall inside the range.
 pub fn plays(items: &[HistoryItem], since: Option<DateTime<Utc>>) -> usize {
     within(items, since).count()
 }
 
-/// One of the most played artists.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ArtistStat {
     pub id: Option<String>,
     pub name: String,
     pub plays: usize,
-    /// The cover of their last played track, until the artist's own picture arrives.
     pub cover_url: String,
 }
 
-/// The most played artists; every credited artist of a play counts.
 pub fn top_artists(
     items: &[HistoryItem],
     since: Option<DateTime<Utc>>,
@@ -109,7 +98,6 @@ pub fn top_artists(
     ranked
 }
 
-/// The last played tracks, each once.
 pub fn recent(items: &[HistoryItem], limit: usize) -> Vec<HistoryItem> {
     let mut out: Vec<HistoryItem> = Vec::new();
     for item in items {
@@ -128,7 +116,6 @@ fn counted(key: &str, count: u64) -> SharedString {
     t_with(&format!("{key}_{form}"), &[("count", &count.to_string())])
 }
 
-/// "2H 5 Min", or "41 Min" below an hour.
 pub fn listened_label(ms: u64) -> SharedString {
     let minutes = ms / 60_000;
     let hours = minutes / 60;
@@ -147,7 +134,6 @@ pub fn listened_label(ms: u64) -> SharedString {
     )
 }
 
-/// "12 tracks · 1 hr 4 min".
 pub fn playlist_meta(tracks: usize, duration_ms: u64) -> SharedString {
     let minutes = duration_ms / 60_000;
     let length = if minutes >= 60 {
@@ -164,7 +150,6 @@ pub fn playlist_meta(tracks: usize, duration_ms: u64) -> SharedString {
     format!("{} · {length}", counted("profile.tracks", tracks as u64)).into()
 }
 
-/// How long ago a track was played.
 pub fn played_ago(played_at: DateTime<Utc>, now: DateTime<Utc>) -> SharedString {
     let minutes = (now - played_at).num_minutes().max(1) as u64;
     if minutes < 60 {
@@ -176,7 +161,6 @@ pub fn played_ago(played_at: DateTime<Utc>, now: DateTime<Utc>) -> SharedString 
     }
 }
 
-/// `3:07`, or `1:02:09` past an hour.
 pub fn clock(ms: u64) -> String {
     let total = ms / 1000;
     let (hours, minutes, seconds) = (total / 3600, total % 3600 / 60, total % 60);

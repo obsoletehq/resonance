@@ -1,8 +1,8 @@
 [package]
 name = "resonance-gpui"
-version = "2.0.1"
+version = "1.0.7"
 edition = "2024"
-description = "Resonance Music Player: GPUI port on YouTube InnerTube"
+description = "Resonance Music Player on YouTube InnerTube"
 publish = false
 
 [[bin]]
@@ -17,26 +17,26 @@ anyhow = "1"
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip", "brotli", "stream", "http2"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "query", "form", "gzip", "brotli", "stream", "http2"] }
 tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros", "fs", "process", "io-util"] }
 futures = "0.3"
 bytes = "1"
-parking_lot = "0.12"
+parking_lot = "0.13"
 regex = "1"
-rquickjs = "0.14.0"
-sha1 = "0.10"
+rquickjs = "0.15.0"
+sha1 = "0.11"
 url = "2"
-rand = "0.9"
+rand = "0.10"
 chrono = { version = "0.4", features = ["serde"] }
-dirs = "6"
+dirs = "7"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 unicode-segmentation = "1"
 unicode-normalization = "0.1"
-cpal = "0.16"
+cpal = "0.18"
 opus-pure = "0.2"
-symphonia = { version = "0.5", default-features = false, features = ["mkv", "aac", "isomp4", "mp3", "flac", "ogg", "vorbis", "wav", "pcm", "alac"] }
+symphonia = { version = "0.6", default-features = false, features = ["mkv", "aac", "isomp4", "mp3", "flac", "ogg", "vorbis", "wav", "pcm", "alac"] }
 m3u8-rs = "6.0.1"
-qrcode = { version = "0.14", default-features = false }
+qrcode = { version = "0.15", default-features = false }
 log = "0.4"
 env_logger = "0.11"
 rust-embed = "8"

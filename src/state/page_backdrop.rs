@@ -1,5 +1,3 @@
-//! Port of `shared/lib/pageBackdrop.ts`: which cover the page shows behind itself.
-
 use gpui::{App, SharedString};
 
 use super::Notify;
@@ -7,13 +5,11 @@ use crate::theme::ActiveTheme as _;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct BackdropOptions {
-    /// Blur radius in px (default 32).
     pub blur: Option<f32>,
     /// Extra darkening on top of the cover, 0..1 (default 0).
     pub dim: Option<f32>,
 }
 
-/// The page backdrop.
 #[derive(Default)]
 pub struct PageBackdrop {
     pub cover_url: Option<SharedString>,
@@ -39,7 +35,6 @@ impl PageBackdrop {
     }
 }
 
-/// A page shows its cover glow: only in the dark theme.
 pub fn has_page_backdrop(cx: &App) -> bool {
     cx.theme().is_dark && PageBackdrop::global(cx).read(cx).cover_url.is_some()
 }

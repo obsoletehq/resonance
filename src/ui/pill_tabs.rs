@@ -1,5 +1,3 @@
-//! Port of `PillTabs.tsx`: tabs with a pill that glides to the active one.
-
 use std::rc::Rc;
 
 use gpui::{
@@ -10,31 +8,22 @@ use gpui::{
 use super::{measure_item, measure_track, sliding_pill, use_pill_track};
 use crate::theme::{self, ActiveTheme};
 
-/// The container style of [`PillTabs`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PillVariant {
-    /// Elevated fill.
     Solid,
-    /// Light glass.
     Glass,
-    /// Dark glass.
     #[default]
     Expressive,
 }
 
-/// The height preset of [`PillTabs`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PillSize {
-    /// 30px tabs.
     Sm,
-    /// 36px tabs.
     #[default]
     Md,
-    /// 42px tabs.
     Lg,
 }
 
-/// One tab.
 #[derive(Clone, Debug)]
 pub struct PillTab<T> {
     id: T,
@@ -45,7 +34,6 @@ pub struct PillTab<T> {
 }
 
 impl<T> PillTab<T> {
-    /// A tab with a label.
     pub fn new(id: T, label: impl Into<SharedString>) -> Self {
         Self {
             id,
@@ -56,19 +44,16 @@ impl<T> PillTab<T> {
         }
     }
 
-    /// A monochrome icon before the label.
     pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
         self.icon = Some(path.into());
         self
     }
 
-    /// Text after the label, such as a count.
     pub fn badge(mut self, badge: impl Into<SharedString>) -> Self {
         self.badge = Some(badge.into());
         self
     }
 
-    /// Dims the tab and ignores the pointer.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
@@ -77,7 +62,6 @@ impl<T> PillTab<T> {
 
 type ChangeHandler<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 
-/// A tab bar. `Styled` methods restyle the container.
 #[derive(IntoElement)]
 pub struct PillTabs<T: Clone + PartialEq + 'static> {
     id: ElementId,
@@ -90,7 +74,6 @@ pub struct PillTabs<T: Clone + PartialEq + 'static> {
 }
 
 impl<T: Clone + PartialEq + 'static> PillTabs<T> {
-    /// A bar with `active` selected.
     pub fn new(id: impl Into<ElementId>, active: T) -> Self {
         Self {
             id: id.into(),
@@ -103,25 +86,21 @@ impl<T: Clone + PartialEq + 'static> PillTabs<T> {
         }
     }
 
-    /// Adds a tab.
     pub fn tab(mut self, tab: PillTab<T>) -> Self {
         self.tabs.push(tab);
         self
     }
 
-    /// Container style.
     pub fn variant(mut self, variant: PillVariant) -> Self {
         self.variant = variant;
         self
     }
 
-    /// Height preset.
     pub fn pill_size(mut self, size: PillSize) -> Self {
         self.size = size;
         self
     }
 
-    /// Runs when a tab is clicked.
     pub fn on_change(mut self, handler: impl Fn(&T, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(handler));
         self
@@ -251,7 +230,6 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for PillTabs<T> {
             .p(px(pad))
             .gap(px(pad))
             .rounded(px(14.));
-        // no backdrop blur: the glass tints are a little denser
         bar = match self.variant {
             PillVariant::Solid => bar.bg(colors.bg_elevated),
             PillVariant::Glass => bar

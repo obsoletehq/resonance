@@ -1,9 +1,7 @@
-//! Port of `updater/store/updaterStore.ts`, fed by the GitHub releases (`crate::updates`).
-
 use std::{path::PathBuf, time::Duration};
 
 use futures::{StreamExt as _, channel::mpsc};
-use gpui::{App, AppContext as _, Context, EventEmitter, Task};
+use gpui::{App, Context, EventEmitter, Task};
 
 use super::Notify;
 use crate::{
@@ -29,7 +27,6 @@ pub enum UpdaterStatus {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DownloadProgress {
-    /// Whole percents.
     pub percent: u64,
     pub transferred: u64,
     pub total: u64,
@@ -45,13 +42,11 @@ impl DownloadProgress {
     }
 }
 
-/// What a check asked for by the listener found, besides an update.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UpdaterEvent {
     UpToDate,
 }
 
-/// The app updater.
 #[derive(Default)]
 pub struct Updater {
     pub status: UpdaterStatus,
@@ -60,9 +55,7 @@ pub struct Updater {
     pub download_progress: Option<DownloadProgress>,
     pub error: Option<String>,
     pub dismissed_version: Option<String>,
-    /// The checked update beside the executable, and the executable it replaces.
     downloaded: Option<(PathBuf, PathBuf)>,
-    /// The running check or download; dropping it stops the work.
     work: Option<Task<()>>,
     _timer: Option<Task<()>>,
 }
@@ -94,7 +87,6 @@ pub(super) fn init(cx: &mut App) {
 }
 
 impl Updater {
-    /// Checks at the listener's request: says so when there is nothing new.
     pub fn check_for_updates(&mut self, cx: &mut Context<Self>) {
         self.check(true, cx);
     }
@@ -104,7 +96,6 @@ impl Updater {
             UpdaterStatus::Checking | UpdaterStatus::Downloading | UpdaterStatus::Installing => {
                 return;
             }
-            // an update already on offer or downloaded stays as it is on background checks
             UpdaterStatus::Available | UpdaterStatus::Downloaded if !asked => return,
             UpdaterStatus::Idle
             | UpdaterStatus::Available
@@ -168,7 +159,6 @@ impl Updater {
         self.error = Some(i18n::t(error.message_key()).to_string());
     }
 
-    /// Downloads the offered update.
     pub fn download(&mut self, cx: &mut Context<Self>) {
         let Some(update) = self.update_info.clone() else {
             return;
@@ -213,7 +203,6 @@ impl Updater {
             .await
         });
         self.work = Some(cx.spawn(async move |this, cx| {
-            // the sender goes away with the download
             while let Some(step) = steps.next().await {
                 let _ = this.update(cx, |this, cx| {
                     this.download_progress = Some(step);
@@ -234,7 +223,6 @@ impl Updater {
         }));
     }
 
-    /// Puts the downloaded update in place and starts it.
     pub fn install(&mut self, cx: &mut Context<Self>) {
         if self.status == UpdaterStatus::Installing {
             return;
@@ -306,7 +294,6 @@ impl Updater {
         cx.notify();
     }
 
-    /// Offers this version no more, unless the listener checks by hand.
     pub fn skip_update(&mut self, cx: &mut impl Notify) {
         self.dismissed_version = self.update_info.as_ref().map(|info| info.version.clone());
         storage::save(DISMISSED_KEY, &self.dismissed_version);
@@ -320,7 +307,6 @@ impl Updater {
         cx.changed();
     }
 
-    /// Closes the offer or downloaded prompt while keeping any cached download on disk.
     pub fn close_dialog(&mut self, cx: &mut impl Notify) {
         self.is_dialog_open = false;
         if self.status == UpdaterStatus::Downloaded {
@@ -329,7 +315,6 @@ impl Updater {
         cx.changed();
     }
 
-    /// Clears a shown error without deleting any cached download on disk.
     pub fn clear_error(&mut self, cx: &mut impl Notify) {
         if self.status == UpdaterStatus::Error {
             self.status = UpdaterStatus::Idle;
@@ -338,7 +323,6 @@ impl Updater {
         cx.changed();
     }
 
-    /// Stops a download and drops what it left.
     pub fn reset(&mut self, cx: &mut impl Notify) {
         if let Some((downloaded, _)) = self.downloaded.take()
             && let Err(error) = updates::remove(&downloaded)

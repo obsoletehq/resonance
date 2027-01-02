@@ -1,5 +1,3 @@
-//! ListenBrainz API v1 client (`https://api.listenbrainz.org`).
-
 use std::{sync::OnceLock, time::Duration};
 
 use serde::Serialize;
@@ -11,7 +9,6 @@ const API_BASE: &str = "https://api.listenbrainz.org";
 pub const TOKEN_SETTINGS_URL: &str = "https://listenbrainz.org/settings/";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// Maximum listens submitted in one `import` batch.
 pub const MAX_LISTEN_BATCH: usize = 50;
 
 pub fn profile_url(username: &str) -> String {
@@ -23,15 +20,11 @@ pub fn profile_url(username: &str) -> String {
     url.into()
 }
 
-fn app_version() -> &'static str {
-    option_env!("RESONANCE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
-}
-
 fn http_client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT.get_or_init(|| {
         reqwest::Client::builder()
-            .user_agent(format!("Resonance/{}", app_version()))
+            .user_agent(format!("Resonance/{}", crate::updates::VERSION))
             .timeout(REQUEST_TIMEOUT)
             .build()
             .expect("ListenBrainz HTTP client initializes")
@@ -97,7 +90,7 @@ struct SubmitBody<'a> {
 }
 
 fn additional_info(duration_ms: Option<u64>) -> AdditionalInfo {
-    let version = app_version();
+    let version = crate::updates::VERSION;
     AdditionalInfo {
         media_player: "Resonance",
         media_player_version: version,
@@ -125,7 +118,6 @@ pub fn is_valid_token_syntax(token: &str) -> bool {
     !trimmed.is_empty() && trimmed.bytes().all(|b| (0x21..=0x7e).contains(&b))
 }
 
-/// Validates a ListenBrainz user token and returns the associated username.
 pub async fn validate_token(token: &str) -> Result<String, ListenBrainzError> {
     if !is_valid_token_syntax(token) {
         return Err(ListenBrainzError::InvalidToken);
@@ -159,7 +151,6 @@ pub async fn validate_token(token: &str) -> Result<String, ListenBrainzError> {
         .ok_or_else(|| ListenBrainzError::Rejected("missing user_name".into()))
 }
 
-/// Fetches the total listen count for `username`.
 pub async fn get_listen_count(username: &str) -> Result<u64, ListenBrainzError> {
     let mut url = url::Url::parse(API_BASE).expect("static API_BASE is valid");
     if let Ok(mut segments) = url.path_segments_mut() {
@@ -186,11 +177,7 @@ pub async fn get_listen_count(username: &str) -> Result<u64, ListenBrainzError> 
         .ok_or_else(|| ListenBrainzError::Rejected("missing count".into()))
 }
 
-/// Submits a `playing_now` notification to ListenBrainz.
-pub async fn submit_now_playing(
-    token: &str,
-    track: &ListenTrack,
-) -> Result<(), ListenBrainzError> {
+pub async fn submit_now_playing(token: &str, track: &ListenTrack) -> Result<(), ListenBrainzError> {
     let body = SubmitBody {
         listen_type: "playing_now",
         payload: vec![ListenPayload {
@@ -206,7 +193,6 @@ pub async fn submit_now_playing(
     post_listens(token, &body).await
 }
 
-/// Submits one (`single`) or multiple (`import`, up to 50) listens to ListenBrainz.
 pub async fn submit_batch(
     token: &str,
     items: &[PendingListen],
@@ -266,15 +252,14 @@ mod tests {
         assert!(!is_valid_token_syntax("abc\ndef"));
         assert!(!is_valid_token_syntax("abc def"));
         assert!(!is_valid_token_syntax("token-🔑"));
-        assert!(is_valid_token_syntax("  12345678-abcd-ef01-2345-6789abcdef01  "));
+        assert!(is_valid_token_syntax(
+            "  12345678-abcd-ef01-2345-6789abcdef01  "
+        ));
     }
 
     #[test]
     fn builds_encoded_profile_url() {
-        assert_eq!(
-            profile_url("alice"),
-            "https://listenbrainz.org/user/alice"
-        );
+        assert_eq!(profile_url("alice"), "https://listenbrainz.org/user/alice");
         assert_eq!(
             profile_url("user name"),
             "https://listenbrainz.org/user/user%20name"

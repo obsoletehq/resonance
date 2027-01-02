@@ -1,5 +1,3 @@
-//! `CreatePlaylistModal.tsx`: a playlist from scratch, or imported from a link.
-
 use std::{cell::Cell, path::PathBuf, rc::Rc, time::Duration};
 
 use gpui::{
@@ -37,7 +35,6 @@ enum Tab {
     Import,
 }
 
-/// What the pasted link points at.
 #[derive(Clone, PartialEq)]
 enum Preview {
     None,
@@ -50,7 +47,6 @@ enum Preview {
     Failed(&'static str),
 }
 
-/// The form of a new playlist.
 pub(super) struct CreatePlaylist {
     tab: Tab,
     title: Entity<TextInput>,
@@ -72,7 +68,6 @@ pub(super) struct CreatePlaylist {
     _subscriptions: Vec<Subscription>,
 }
 
-/// The service a pasted link belongs to.
 fn service_of(raw: &str) -> Option<&'static str> {
     parse_import_url(raw).ok().map(|link| link.service())
 }
@@ -234,7 +229,6 @@ impl CreatePlaylist {
         this
     }
 
-    /// Reads what the link points at, after a pause in typing.
     fn look_up(&mut self, delay: Duration, cx: &mut Context<Self>) {
         self.preview_task = None;
         let Ok(link) = parse_import_url(self.link.read(cx).text()) else {
@@ -398,7 +392,6 @@ impl CreatePlaylist {
             .on_click(|_, _, cx| close(cx))
     }
 
-    /// The two-way switch under the header.
     fn tabs(&self, cx: &mut Context<Self>) -> gpui::Div {
         let colors = cx.colors().clone();
         let tab = |tab: Tab, id: &'static str, label: &str| {

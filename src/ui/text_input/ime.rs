@@ -1,5 +1,3 @@
-//! The platform input handler: plain typing and IME composition.
-
 use std::{ops::Range, time::Instant};
 
 use gpui::{Bounds, Context, EntityInputHandler, Pixels, Point, UTF16Selection, Window, point};

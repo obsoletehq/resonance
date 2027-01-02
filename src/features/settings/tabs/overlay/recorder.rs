@@ -1,5 +1,3 @@
-//! The overlay shortcut: its reset button and the field that records a new one.
-
 use gpui::{
     App, Context, FocusHandle, FontWeight, IntoElement, Modifiers, ModifiersChangedEvent, Render,
     SharedString, Subscription, Window, div, prelude::*, px, svg,
@@ -29,20 +27,25 @@ fn store(shortcut: &str, cx: &mut App) {
     });
 }
 
-/// The held modifiers, named as the recorder shows them.
 fn held(modifiers: &Modifiers) -> Vec<&'static str> {
     [
         (modifiers.control, "Ctrl"),
         (modifiers.alt, "Alt"),
         (modifiers.shift, "Shift"),
-        (modifiers.platform, if cfg!(target_os = "macos") { "Cmd" } else { "Win" }),
+        (
+            modifiers.platform,
+            if cfg!(target_os = "macos") {
+                "Cmd"
+            } else {
+                "Win"
+            },
+        ),
     ]
     .into_iter()
     .filter_map(|(down, name)| down.then_some(name))
     .collect()
 }
 
-/// A function key may be bound alone.
 fn is_function_key(accelerator: &str) -> bool {
     accelerator
         .strip_prefix('F')
@@ -91,7 +94,6 @@ impl ShortcutRecorder {
         }
     }
 
-    /// Waits for a key combination; the global shortcuts are suspended meanwhile.
     pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.keys.is_some() {
             return;
@@ -147,7 +149,6 @@ impl Render for ShortcutRecorder {
         } else {
             format!("{} + ...", self.modifiers.join(" + ")).into()
         };
-        // `border-alpha-20` sits between the two tokens
         let pressed = colors
             .border_alpha_14
             .opacity(1.)

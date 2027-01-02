@@ -1,5 +1,3 @@
-//! Port of `src/features/home`.
-
 mod daily_mix_cover;
 mod daily_mixes;
 mod daily_mixes_section;

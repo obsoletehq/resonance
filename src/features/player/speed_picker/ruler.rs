@@ -1,5 +1,3 @@
-//! `speed/TickRuler.tsx`: a ruler dragged under a fixed marker.
-
 use std::rc::Rc;
 
 use gpui::{
@@ -22,7 +20,6 @@ fn snap(value: f32, min: f32, max: f32, step: f32) -> f32 {
     ((stepped * 1000.).round() / 1000.).clamp(min, max)
 }
 
-/// A value picked by dragging or scrolling a row of ticks.
 #[derive(IntoElement)]
 pub(super) struct TickRuler {
     id: ElementId,
@@ -54,7 +51,6 @@ impl TickRuler {
     }
 }
 
-/// The pointer and value at the press that started a drag.
 #[derive(Default)]
 struct Origin(Option<(Pixels, f32)>);
 
@@ -115,7 +111,6 @@ impl RenderOnce for TickRuler {
                 .into_any_element()
         };
 
-        // the edges fade into the popup's panel
         let fade = |angle: f32| {
             let color = colors.bg_panel;
             div()

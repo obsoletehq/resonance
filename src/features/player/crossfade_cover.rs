@@ -1,5 +1,3 @@
-//! `CrossfadeCover.tsx`: the track's cover, the new one fading in over the old once it is loaded.
-
 use std::time::Duration;
 
 use gpui::{
@@ -16,7 +14,6 @@ struct Layers {
     generation: usize,
 }
 
-/// A square cover that fills its `side`; an empty url shows the empty tile.
 #[derive(IntoElement)]
 pub struct CrossfadeCover {
     id: ElementId,
@@ -79,8 +76,6 @@ impl RenderOnce for CrossfadeCover {
                     .child(stacked.child(cover(under).placeholder(gpui::transparent_black()))),
             )
         };
-        // nothing to hold on screen: the pulsing tile until the picture is there. It must go
-        // once the picture is, or it redraws the window from under it for as long as the track
         let top = if first {
             let empty = colors.bg_elevated;
             cover(top).placeholder(empty).pulse().fallback(move |_, _| {

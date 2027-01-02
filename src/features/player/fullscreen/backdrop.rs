@@ -1,7 +1,3 @@
-//! The stand-in for `KawarpWrapper.tsx`: a small frame is composed from three turning, drifting
-//! and warped samples of the blurred cover and stretched over the window. It is composed only
-//! while drawn, so a hidden player costs nothing.
-
 use std::{
     sync::Arc,
     time::{Duration, Instant},
@@ -23,7 +19,6 @@ const SATURATION: f32 = 1.3;
 const SWITCH: Duration = Duration::from_millis(1_000);
 const FADE_IN: Duration = Duration::from_millis(500);
 
-/// The pixels of a blurred cover, in the BGRA order of `RenderImage`.
 struct Source<'a> {
     bytes: &'a [u8],
     width: usize,
@@ -59,7 +54,6 @@ impl<'a> Source<'a> {
     }
 }
 
-/// One turning and drifting copy of the source.
 struct Layer {
     sin: f32,
     cos: f32,
@@ -71,7 +65,6 @@ struct Layer {
 
 /// The layers at `t` seconds; their trigonometry is the same for every pixel of a frame.
 fn layers(t: f32) -> [Layer; 3] {
-    // (turn per second, zoom, drift, share)
     [
         (0.045_f32, 1.0_f32, 0.0_f32, 0.5_f32),
         (-0.07, 0.72, 0.23, 0.3),
@@ -112,7 +105,6 @@ fn saturate([b, g, r]: [f32; 3]) -> [u8; 4] {
     [push(b), push(g), push(r), 255]
 }
 
-/// One frame, mixing from `previous` while a new cover arrives.
 fn compose(
     source: &Source,
     previous: Option<(&Source, f32)>,
@@ -136,7 +128,6 @@ fn compose(
     Some(frame)
 }
 
-/// The animated background of the fullscreen player.
 pub(super) struct Backdrop {
     url: String,
     source: Option<Arc<RenderImage>>,
@@ -146,7 +137,6 @@ pub(super) struct Backdrop {
     started: Instant,
     composed: Option<(Instant, u32)>,
     frame: Option<Arc<RenderImage>>,
-    /// The frame before, still referenced by the last drawn scene.
     retired: Option<Arc<RenderImage>>,
     load: Option<Task<()>>,
     tick: Option<Task<()>>,
@@ -169,7 +159,6 @@ impl Backdrop {
         }
     }
 
-    /// Stops the animation and frees the frames; the next `element` starts it again.
     pub(super) fn stop(&mut self, window: &mut Window) {
         self.tick = None;
         self.composed = None;
@@ -249,7 +238,6 @@ impl Backdrop {
         self.shown.get_or_insert(now);
     }
 
-    /// The layer filling its parent; asks for the next frame of `V` while it is drawn.
     pub(super) fn element<V: 'static>(
         &mut self,
         url: &str,

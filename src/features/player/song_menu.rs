@@ -1,4 +1,3 @@
-//! The menu of a track (`useSongMenuItems.tsx`).
 use std::{rc::Rc, slice};
 
 use gpui::{App, AppContext as _, ClipboardItem, SharedString, Window, px};
@@ -18,21 +17,15 @@ use crate::{
     ui::{MenuItem, ToastAction, ToastOptions, ToastVariant, show_toast},
 };
 
-/// Runs when the menu action of a row is picked.
 type RemoveHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// What a row adds to the menu of its track.
 #[derive(Default)]
 pub struct MenuExtras {
-    /// Play queue rows: adds "Remove from queue".
     pub remove_from_queue: Option<RemoveHandler>,
-    /// Local files: adds "Remove from device".
     pub remove_from_device: Option<RemoveHandler>,
-    /// Lyrics of the track are on disk (read off the UI thread by the caller).
     pub lyrics_stored: bool,
 }
 
-/// "Title — A, B", the second half of a toast about a track.
 pub fn track_description(track: &Track) -> SharedString {
     let artists = track.artists_line();
     if artists.is_empty() {
@@ -42,7 +35,6 @@ pub fn track_description(track: &Track) -> SharedString {
     }
 }
 
-/// A check toast naming what it happened to.
 pub(super) fn checkmark(cx: &mut App, key: &str, description: SharedString) {
     show_toast(
         cx,
@@ -152,13 +144,11 @@ fn share_item(
             artwork_url: Some(cover.clone()).filter(|s| !s.is_empty()),
         };
         if !open_share(shared, cx) {
-            // nothing public to link to: at least keep the name
             cx.write_to_clipboard(ClipboardItem::new_string(title.clone()));
         }
     })
 }
 
-/// The menu of an album, artist or playlist shown as a row: add to library and share.
 pub fn collection_menu_items(detail: &LibraryItemDetail) -> Vec<MenuItem> {
     let kind = match detail.kind {
         crate::state::SavedKind::Album => ShareKind::Album,
@@ -188,7 +178,6 @@ pub fn collection_menu_items(detail: &LibraryItemDetail) -> Vec<MenuItem> {
     ]
 }
 
-/// Radio, play next, queue, like, playlist, cache, share and hide entries for `track`.
 pub fn song_menu_items(
     track: &Track,
     playlist: Option<&PlaylistRef>,
@@ -197,7 +186,6 @@ pub fn song_menu_items(
     song_menu_items_with(track, playlist, MenuExtras::default(), cx)
 }
 
-/// [`song_menu_items`] with the entries only some rows have.
 pub fn song_menu_items_with(
     track: &Track,
     playlist: Option<&PlaylistRef>,
@@ -267,7 +255,6 @@ pub fn song_menu_items_with(
             },
         ));
         items.push(match track.permalink.clone() {
-            // the share dialog makes YouTube Music links only
             Some(link) => item(
                 "share",
                 "common.share",
@@ -309,7 +296,10 @@ pub fn song_menu_items_with(
 
     match playlist {
         Some(playlist) if !local => {
-            if YoutubeLibrary::global(cx).read(cx).is_account_playlist(&playlist.id) {
+            if YoutubeLibrary::global(cx)
+                .read(cx)
+                .is_account_playlist(&playlist.id)
+            {
                 if YoutubeLibrary::can_mutate() {
                     let playlist_id = playlist.id.to_string();
                     let track = track.clone();

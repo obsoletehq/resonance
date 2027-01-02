@@ -1,6 +1,3 @@
-//! Port of `Toast.tsx`: the deck of notifications at the top of the window. Call [`init`] once,
-//! render one [`ToastLayer`] above the app, and post with [`show`].
-
 mod deck;
 mod layer;
 
@@ -15,23 +12,15 @@ pub use layer::ToastLayer;
 
 const DURATION: Duration = Duration::from_secs(3);
 
-/// A duration that never runs out: the toast stays until it is closed (`TOAST_PERSISTENT`).
 pub const TOAST_PERSISTENT: Duration = Duration::from_millis(999_999);
 
-/// The kind of a toast; it picks the icon, its color and the default lifetime.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToastVariant {
-    /// Green check.
     Success,
-    /// Red cross.
     Error,
-    /// Muted information mark.
     Info,
-    /// Spinner, stays until replaced.
     Loading,
-    /// Green check.
     Checkmark,
-    /// Spinner, stays until replaced.
     Loader,
 }
 
@@ -39,7 +28,6 @@ type Run = Rc<dyn Fn(&mut Window, &mut App)>;
 type DismissHandler = Rc<dyn Fn(&mut App)>;
 type IconBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
-/// The button of a toast. Clicking it also closes the toast.
 #[derive(Clone)]
 pub struct ToastAction {
     label: SharedString,
@@ -48,7 +36,6 @@ pub struct ToastAction {
 }
 
 impl ToastAction {
-    /// A button with a label.
     pub fn new(
         label: impl Into<SharedString>,
         on_click: impl Fn(&mut Window, &mut App) + 'static,
@@ -60,14 +47,12 @@ impl ToastAction {
         }
     }
 
-    /// A monochrome icon before the label.
     pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
         self.icon = Some(path.into());
         self
     }
 }
 
-/// Everything about a toast besides its text and variant.
 #[derive(Clone, Default)]
 pub struct ToastOptions {
     id: Option<SharedString>,
@@ -81,7 +66,6 @@ pub struct ToastOptions {
 }
 
 impl ToastOptions {
-    /// Posting again with the same id updates the toast in place.
     pub fn id(mut self, id: impl Into<SharedString>) -> Self {
         self.id = Some(id.into());
         self
@@ -93,42 +77,35 @@ impl ToastOptions {
         self
     }
 
-    /// Stays until closed.
     pub fn persistent(self) -> Self {
         self.duration(TOAST_PERSISTENT)
     }
 
-    /// A muted second part after the text.
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
     }
 
-    /// Adds a button.
     pub fn action(mut self, action: ToastAction) -> Self {
         self.action = Some(action);
         self
     }
 
-    /// A custom element in place of the variant's icon (an avatar).
     pub fn icon(mut self, icon: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self {
         self.icon = Some(Rc::new(icon));
         self
     }
 
-    /// A 20px artwork (asset path or url) in place of the variant's icon.
     pub fn cover(mut self, url: impl Into<SharedString>) -> Self {
         self.cover = Some(url.into());
         self
     }
 
-    /// Makes the icon and text a button.
     pub fn on_click(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(Rc::new(handler));
         self
     }
 
-    /// Runs when the toast times out, is swiped away or its button is used.
     pub fn on_dismiss(mut self, handler: impl Fn(&mut App) + 'static) -> Self {
         self.on_dismiss = Some(Rc::new(handler));
         self
@@ -166,7 +143,6 @@ impl Toast {
 
 #[derive(Default)]
 struct ToastStore {
-    /// Newest first.
     toasts: Vec<Toast>,
     posted: u64,
     hovered: bool,
@@ -280,12 +256,10 @@ fn store(cx: &mut App) -> Entity<ToastStore> {
     cx.global::<Toasts>().0.clone()
 }
 
-/// Creates the toast store.
 pub fn init(cx: &mut App) {
     store(cx);
 }
 
-/// Posts a toast and returns its id.
 pub fn show(
     cx: &mut App,
     text: impl Into<SharedString>,
@@ -296,14 +270,12 @@ pub fn show(
     store(cx).update(cx, |store, cx| store.post(text, variant, options, cx))
 }
 
-/// Closes a toast without running its `on_dismiss`.
 pub fn dismiss(cx: &mut App, id: &str) {
     store(cx).update(cx, |store, cx| {
         store.remove(id, cx);
     });
 }
 
-/// While settings are open new toasts sit higher (`inSettings`).
 pub fn set_toasts_in_settings(cx: &mut App, open: bool) {
     store(cx).update(cx, |store, _| store.settings_open = open);
 }

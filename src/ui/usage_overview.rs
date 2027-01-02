@@ -1,5 +1,3 @@
-//! `UsageOverview.tsx`: a big number, a segment bar and its legend.
-
 use std::time::Duration;
 
 use gpui::{
@@ -19,13 +17,10 @@ const MIN_SHARE: f32 = 0.015;
 pub struct UsageSegment {
     pub key: SharedString,
     pub value: f64,
-    /// Color of the bar segment and its legend dot.
     pub color: Hsla,
-    /// Segments without one stay out of the legend.
     pub label: Option<SharedString>,
 }
 
-/// Flex weight of each segment; tiny non-zero values keep a sliver.
 fn shares(segments: &[UsageSegment]) -> Vec<f32> {
     let total: f64 = segments.iter().map(|segment| segment.value).sum();
     segments
@@ -113,7 +108,6 @@ impl RenderOnce for SegmentBar {
     }
 }
 
-/// The storage summary: number and unit, a note on the right, the bar, the legend.
 #[derive(IntoElement)]
 pub struct UsageOverview {
     id: ElementId,

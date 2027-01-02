@@ -1,5 +1,3 @@
-//! `SidebarLibrary.tsx`: likes, cached and local songs and the playlists, as 40px covers.
-
 use std::rc::Rc;
 
 use gpui::{
@@ -23,7 +21,6 @@ use crate::{
     },
 };
 
-/// Which shortcut: the key of the original (`likes`, `playlist:<id>`, …).
 pub(super) type ItemKey = SharedString;
 
 #[derive(Clone)]
@@ -48,7 +45,6 @@ struct Item {
     cover: Cover,
     menu: Menu,
     pinned: bool,
-    /// RFC 3339; empty for the built-in ones.
     added_at: String,
 }
 
@@ -71,7 +67,6 @@ fn builtin(
 }
 
 impl Sidebar {
-    /// The shortcuts in the order of the library page.
     fn items(&self, cx: &gpui::App) -> Vec<Item> {
         let prefs = SidebarPrefs::global(cx);
         let prefs = prefs.read(cx);
@@ -108,9 +103,7 @@ impl Sidebar {
         let saved = library
             .saved(SavedKind::Playlist)
             .iter()
-            .filter(|saved| {
-                library.playlist(&saved.id).is_none() && services.shows(&saved.id, cx)
-            })
+            .filter(|saved| library.playlist(&saved.id).is_none() && services.shows(&saved.id, cx))
             .map(|saved| {
                 let cover = (!saved.cover_url.is_empty()).then(|| saved.cover_url.clone());
                 let route = Route::Collection {
@@ -189,7 +182,6 @@ impl Sidebar {
                 added_at,
             })
             .collect();
-        // newest first; RFC 3339 of one writer sorts as text
         playlists.sort_by(|a, b| b.added_at.cmp(&a.added_at));
         let playlists = pinned_first(playlists, prefs.pinned_playlist_ids(), |item| {
             item.key.strip_prefix("playlist:").unwrap_or_default()
@@ -288,7 +280,6 @@ impl Sidebar {
                     })
                     .child(cover),
             )
-            // the canvas ring stands for the circular cutout of the cover
             .when(item.pinned, |tile| {
                 tile.child(
                     div()
@@ -321,7 +312,6 @@ impl Sidebar {
             .into_any_element()
     }
 
-    /// The entries of the open context menu.
     fn menu_entries(&self, items: &[Item], cx: &gpui::App) -> Vec<MenuItem> {
         let Some((key, _)) = &self.menu else {
             return Vec::new();
@@ -361,7 +351,6 @@ impl Sidebar {
         }
     }
 
-    /// The separator, the scrolling column and its context menu.
     pub(super) fn library(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = cx.colors().clone();
         let items = Rc::new(self.items(cx));
@@ -369,7 +358,6 @@ impl Sidebar {
         let position = self.menu.as_ref().map(|menu| menu.1);
         let count = items.len();
 
-        // the edges fade only on the side that has more to scroll
         let (offset, max_offset) = {
             let handle = self.scroll.0.borrow();
             (
@@ -395,7 +383,6 @@ impl Sidebar {
                     clear,
                 ))
         };
-        // the first frame has no scroll extent yet
         let handle = self.scroll.clone();
         let entity = cx.entity();
         let sidebar = cx.weak_entity();

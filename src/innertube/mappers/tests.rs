@@ -1,5 +1,3 @@
-//! Ports of `packages/ytmusic/test/{plays,audioVariant,collection,track,search}.test.ts`.
-
 use std::io::Read;
 
 use serde_json::{Value, json};

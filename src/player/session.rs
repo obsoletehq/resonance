@@ -1,5 +1,3 @@
-//! The persisted session and resume position, under the original storage keys.
-
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
@@ -15,7 +13,6 @@ pub const SESSION_KEY: &str = "resonance_player_session_v2";
 pub const RESUME_KEY: &str = "resonance_player_resume_v1";
 pub const RESUME_SAVE_INTERVAL_MS: u64 = 10_000;
 
-/// What `resonance_player_session_v2` holds. The queue is left out unless the session is resumed.
 pub fn serialize(state: &PlayerState) -> Value {
     let mut out = Map::new();
     if state.resume_on_start {
@@ -61,7 +58,6 @@ pub fn serialize(state: &PlayerState) -> Value {
     Value::Object(out)
 }
 
-/// What `resonance_player_resume_v1` holds, `None` when it should be removed.
 pub fn resume_value(state: &PlayerState) -> Option<Value> {
     let track = state.current_track().filter(|_| state.resume_on_start)?;
     Some(json!({ "trackId": track.id, "positionMs": state.position_ms }))
@@ -76,7 +72,6 @@ fn read<T: DeserializeOwned>(raw: &Value, key: &str, into: &mut T) {
     }
 }
 
-/// The state after a restart: broken fields take their defaults, a saved track comes back paused.
 pub fn restore(session: Option<&Value>, resume: Option<&Value>) -> PlayerState {
     let mut state = PlayerState::default();
     let Some(raw) = session else { return state };

@@ -1,6 +1,3 @@
-//! The queue list of `RightDrawer.tsx` with `useListReorder`: virtual rows, drag reordering, the
-//! removal and undo animations, and following the current track.
-
 use std::{
     ops::Range,
     time::{Duration, Instant},
@@ -27,7 +24,6 @@ const ROW: f32 = 68.;
 const PAD_TOP: f32 = 6.;
 const PAD_BOTTOM: f32 = 16.;
 const PAD_X: f32 = 10.;
-/// The list reaches this far past its clip on both sides, so rows that slide in are drawn.
 const OVERHANG: f32 = ROW;
 const MAX_SCROLL_SPEED: f32 = 18.;
 const DRAG_THRESHOLD: f32 = 6.;
@@ -62,22 +58,18 @@ struct Restore {
     started: Instant,
 }
 
-/// What the list remembers between frames.
 #[derive(Default)]
 pub(super) struct QueueState {
     scroll: UniformListScrollHandle,
     drag: Option<Drag>,
-    /// The last press ended a drag, so it is not a click.
     was_dragging: bool,
     removal: Option<Removal>,
     restore: Option<Restore>,
     current_id: Option<String>,
-    /// A smooth scroll: from, to, start.
     follow: Option<(f32, f32, Instant)>,
 }
 
 impl QueueState {
-    /// The drawer appeared: the current track is in the middle, without animation.
     pub(super) fn mount(&mut self, cx: &mut Context<RightDrawer>) {
         *self = Self::default();
         let state = Player::global(cx).read(cx).state();
@@ -108,7 +100,6 @@ impl QueueState {
     }
 }
 
-/// The scroll distance that centers row `index` in a viewport `height` tall over `count` rows.
 fn scroll_target(index: usize, count: usize, height: f32) -> f32 {
     let height = if height > 0. { height } else { 500. };
     let max = (count as f32 * ROW + PAD_TOP + PAD_BOTTOM - height).max(0.);
@@ -117,8 +108,6 @@ fn scroll_target(index: usize, count: usize, height: f32) -> f32 {
         .clamp(0., max)
 }
 
-/// The slot under `y` (measured from the first row's top); a slot is only left once the pointer is
-/// a quarter into the next one.
 fn drop_index(y: f32, count: usize, current: usize) -> usize {
     if count <= 1 {
         return 0;
@@ -132,7 +121,6 @@ fn drop_index(y: f32, count: usize, current: usize) -> usize {
     }
 }
 
-/// How far row `index` steps aside while row `from` is held over slot `to`.
 fn row_shift(index: usize, from: usize, to: usize) -> f32 {
     if index > from && index <= to {
         -ROW
@@ -143,7 +131,6 @@ fn row_shift(index: usize, from: usize, to: usize) -> f32 {
     }
 }
 
-/// Eased progress of an animation that starts `delay` after `started`.
 fn progress(started: Instant, delay: Duration, length: Duration) -> f32 {
     let t = started.elapsed().saturating_sub(delay).as_secs_f32() / length.as_secs_f32();
     ease::out_quint_ui()(t.min(1.))
@@ -250,7 +237,6 @@ impl RightDrawer {
         cx.notify();
     }
 
-    /// One frame of scrolling while the row is held near an edge.
     fn auto_scroll(&mut self, cx: &mut Context<Self>) {
         let Some(drag) = self.queue.drag.as_ref().filter(|drag| drag.active) else {
             return;
@@ -276,7 +262,6 @@ impl RightDrawer {
         self.update_drop(cx);
     }
 
-    /// Fades the row out, then takes it from the queue and offers to undo.
     pub(super) fn remove(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(id) = Player::global(cx)
             .read(cx)
@@ -302,7 +287,6 @@ impl RightDrawer {
 
     fn finish_removal(&mut self, index: usize, id: &str, cx: &mut Context<Self>) {
         let removed = Player::global(cx).update(cx, |player, cx| {
-            // only remove that same track
             let same = player.state().queue.get(index).is_some_and(|t| t.id == id);
             same.then(|| player.remove_from_queue(index, cx)).flatten()
         });
@@ -341,7 +325,6 @@ impl RightDrawer {
         );
     }
 
-    /// Vertical offset and opacity of row `index`, and whether it still moves.
     fn row_motion(&self, index: usize) -> (f32, f32, f32, bool) {
         let (mut y, mut x, mut opacity, mut moving) = (0., 0., 1., false);
         if let Some(drag) = self.queue.drag.as_ref().filter(|drag| drag.active) {
@@ -418,7 +401,6 @@ impl RightDrawer {
                             .update(cx, |player, cx| player.play_from_queue(index, cx));
                     }
                 });
-                // the row around the card draws the background
                 let mut card = SongCard::new(("queue-card", index), track)
                     .hover_background(gpui::transparent_black())
                     .on_play(move |window, cx| play(&(), window, cx));
@@ -474,7 +456,6 @@ impl RightDrawer {
             .collect()
     }
 
-    /// Window-wide pointer tracking while a row is pressed.
     fn drag_listeners(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity();
         canvas(
@@ -503,8 +484,6 @@ impl RightDrawer {
         .size_full()
     }
 
-    /// `FloatingDragCard`. The shared one is anchored by its own size, which flips it to the
-    /// other side of the pointer at the window's edge; a zero-sized anchor follows freely.
     fn floating_card(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let drag = self.queue.drag.as_ref().filter(|drag| drag.active)?;
         let colors = cx.colors();
@@ -535,7 +514,6 @@ impl RightDrawer {
         )
     }
 
-    /// The scrolling part under the header.
     pub(super) fn queue_area(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let colors = cx.colors();
         let (tertiary, canvas_color) = (colors.text_tertiary, colors.bg_canvas);
@@ -570,7 +548,6 @@ impl RightDrawer {
         let floating = self.floating_card(cx);
 
         let rows = cx.processor(|this, range, window, cx| this.rows(range, window, cx));
-        // the wheel takes over from a smooth scroll
         let wheel = cx.listener(|this: &mut Self, _: &ScrollEvent, _, cx| {
             this.queue.follow = None;
             cx.notify();

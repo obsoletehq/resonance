@@ -1,5 +1,3 @@
-//! `translator.ts`: the plural form of a counted text.
-
 use gpui::SharedString;
 
 use crate::i18n::{locale, t};
@@ -21,7 +19,6 @@ fn category(locale: &str, n: u64) -> &'static str {
     }
 }
 
-/// `t(key, { count })`: `key_<category>`, else `key_plural`, else `key`.
 pub(super) fn count_text(key: &str, count: usize) -> SharedString {
     let found = [
         format!("{key}_{}", category(locale(), count as u64)),

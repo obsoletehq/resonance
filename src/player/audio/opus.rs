@@ -1,16 +1,20 @@
-//! The Opus decoder symphonia does not have: its 0.5 release has no Opus codec, and the best
-//! streams of YouTube Music (itag 251 for everyone, 774 for Premium) are Opus in WebM.
-//!
-//! The mkv demuxer already recognizes those streams; this is only the codec, over the pure-Rust
-//! `opus-pure` decoder.
-
 use symphonia::core::{
-    audio::{AsAudioBufferRef, AudioBuffer, AudioBufferRef, Channels, Signal, SignalSpec},
+    audio::{
+        AudioBuffer, AudioMut as _, AudioSpec, GenericAudioBufferRef,
+        layouts::{CHANNEL_LAYOUT_MONO, CHANNEL_LAYOUT_STEREO},
+    },
     codecs::{
-        CODEC_TYPE_OPUS, CodecDescriptor, CodecParameters, Decoder, DecoderOptions, FinalizeResult,
+        CodecInfo,
+        audio::{AudioCodecParameters, AudioDecoder, FinalizeResult},
     },
     errors::{Error as SymphoniaError, Result},
-    formats::Packet,
+    packet::PacketRef,
+};
+
+const CODEC_INFO: CodecInfo = CodecInfo {
+    short_name: "opus",
+    long_name: "Opus",
+    profiles: &[],
 };
 
 /// Opus always decodes at 48 kHz, whatever rate the encoder was given.
@@ -19,10 +23,9 @@ const RATE: u32 = 48_000;
 const HEAD_LEN: usize = 19;
 
 pub struct OpusDecoder {
-    params: CodecParameters,
+    params: AudioCodecParameters,
     decoder: opus_pure::OpusDecoder,
-    spec: SignalSpec,
-    /// Samples at the front that are the encoder's delay, dropped as they come.
+    spec: AudioSpec,
     pre_skip: u64,
     head_skip: u64,
     pcm: Vec<f32>,
@@ -42,14 +45,14 @@ fn head(extra: Option<&[u8]>) -> (u32, u64) {
 }
 
 impl OpusDecoder {
-    pub fn new(params: &CodecParameters) -> Result<Self> {
+    pub fn new(params: &AudioCodecParameters) -> Result<Self> {
         let (channels, pre_skip) = head(params.extra_data.as_deref());
-        let spec = SignalSpec::new(
+        let spec = AudioSpec::new(
             RATE,
             if channels == 1 {
-                Channels::FRONT_LEFT
+                CHANNEL_LAYOUT_MONO
             } else {
-                Channels::FRONT_LEFT | Channels::FRONT_RIGHT
+                CHANNEL_LAYOUT_STEREO
             },
         );
         let decoder = opus_pure::OpusDecoder::new(RATE as i32, channels as usize)
@@ -57,82 +60,67 @@ impl OpusDecoder {
         Ok(Self {
             params: params.clone(),
             decoder,
-            spec,
+            spec: spec.clone(),
             pre_skip,
             head_skip: pre_skip,
             pcm: vec![0.0; opus_pure::MAX_PACKET_SAMPLES * channels as usize],
-            buffer: AudioBuffer::new(opus_pure::MAX_PACKET_SAMPLES as u64, spec),
+            buffer: AudioBuffer::new(spec, opus_pure::MAX_PACKET_SAMPLES),
         })
     }
 }
 
-impl Decoder for OpusDecoder {
-    fn try_new(params: &CodecParameters, _options: &DecoderOptions) -> Result<Self>
-    where
-        Self: Sized,
-    {
-        Self::new(params)
-    }
-
-    fn supported_codecs() -> &'static [CodecDescriptor]
-    where
-        Self: Sized,
-    {
-        &[CodecDescriptor {
-            codec: CODEC_TYPE_OPUS,
-            short_name: "opus",
-            long_name: "Opus",
-            inst_func: |params, options| {
-                Self::try_new(params, options).map(|decoder| Box::new(decoder) as Box<dyn Decoder>)
-            },
-        }]
-    }
-
+impl AudioDecoder for OpusDecoder {
     fn reset(&mut self) {
         let _ = self.decoder.reset_state();
         self.pre_skip = self.head_skip;
     }
 
-    fn codec_params(&self) -> &CodecParameters {
+    fn codec_info(&self) -> &CodecInfo {
+        &CODEC_INFO
+    }
+
+    fn codec_params(&self) -> &AudioCodecParameters {
         &self.params
     }
 
-    fn decode(&mut self, packet: &Packet) -> Result<AudioBufferRef<'_>> {
-        let channels = self.spec.channels.count();
+    fn decode_ref(&mut self, packet: &PacketRef<'_>) -> Result<GenericAudioBufferRef<'_>> {
+        let channels = self.spec.channels().count();
         let decoded = self
             .decoder
-            .decode(
-                packet.data.as_ref(),
-                opus_pure::MAX_PACKET_SAMPLES,
-                &mut self.pcm,
-            )
-            .map_err(|_| SymphoniaError::DecodeError("opus: bad packet"))?;
+            .decode(packet.data, opus_pure::MAX_PACKET_SAMPLES, &mut self.pcm)
+            .map_err(|_| {
+                self.buffer.clear();
+                SymphoniaError::DecodeError("opus: bad packet")
+            })?;
         let skip = self.pre_skip.min(decoded as u64) as usize;
         self.pre_skip -= skip as u64;
         let frames = decoded - skip;
         self.buffer.clear();
-        self.buffer.render_reserved(Some(frames));
-        for channel in 0..channels {
-            let plane = self.buffer.chan_mut(channel);
+        self.buffer.render_silence(Some(frames));
+        for (channel, plane) in self.buffer.iter_planes_mut().enumerate() {
             for (frame, sample) in plane.iter_mut().enumerate() {
                 *sample = self.pcm[(skip + frame) * channels + channel];
             }
         }
-        Ok(self.buffer.as_audio_buffer_ref())
+        Ok(GenericAudioBufferRef::F32(&self.buffer))
     }
 
     fn finalize(&mut self) -> FinalizeResult {
         FinalizeResult { verify_ok: None }
     }
 
-    fn last_decoded(&self) -> AudioBufferRef<'_> {
-        self.buffer.as_audio_buffer_ref()
+    fn last_decoded(&self) -> GenericAudioBufferRef<'_> {
+        GenericAudioBufferRef::F32(&self.buffer)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use symphonia::core::codecs::CodecParameters;
+    use symphonia::core::{
+        codecs::audio::{AudioCodecParameters, well_known::CODEC_ID_OPUS},
+        packet::Packet,
+        units::{Duration, Timestamp},
+    };
 
     use super::*;
 
@@ -155,14 +143,14 @@ mod tests {
         head.extend_from_slice(&0i16.to_le_bytes());
         head.push(0);
 
-        let mut params = CodecParameters::new();
-        params.codec = CODEC_TYPE_OPUS;
+        let mut params = AudioCodecParameters::new();
+        params.codec = CODEC_ID_OPUS;
         params.sample_rate = Some(RATE);
         params.extra_data = Some(head.into_boxed_slice());
         let mut decoder = OpusDecoder::new(&params).unwrap();
-        let packet = Packet::new_from_boxed_slice(0, 0, 0, packet[..len].into());
+        let packet = Packet::new(0, Timestamp::ZERO, Duration::new(0), packet[..len].to_vec());
         let frames = decoder.decode(&packet).unwrap().frames();
         assert_eq!(frames + pre_skip, 960);
-        assert_eq!(decoder.spec.channels.count(), 2);
+        assert_eq!(decoder.spec.channels().count(), 2);
     }
 }

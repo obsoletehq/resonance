@@ -14,7 +14,6 @@ use crate::{
     theme::{ActiveTheme as _, ThemeMode},
 };
 
-/// The page on the shell's page color.
 struct Frame(Entity<ArtistPage>);
 
 impl Render for Frame {

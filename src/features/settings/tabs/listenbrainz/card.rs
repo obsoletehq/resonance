@@ -1,5 +1,3 @@
-//! Account card, token entry row, and offline queue banner for the ListenBrainz settings tab.
-
 use gpui::{
     AnyElement, App, Entity, FontWeight, IntoElement, SharedString, div, prelude::*, px, rgb, svg,
 };
@@ -88,11 +86,9 @@ fn secondary_pill(
         base.hover(move |s| s.bg(hover))
             .on_click(move |_, _, cx| on_click(cx))
     };
-    el.children(
-        icon.map(|path| svg().path(path).size(px(13.)).text_color(fg)),
-    )
-    .child(label)
-    .into_any_element()
+    el.children(icon.map(|path| svg().path(path).size(px(13.)).text_color(fg)))
+        .child(label)
+        .into_any_element()
 }
 
 fn profile_link_button(url: String, cx: &App) -> impl IntoElement {
@@ -119,7 +115,6 @@ fn profile_link_button(url: String, cx: &App) -> impl IntoElement {
         )
 }
 
-/// The ListenBrainz account card, plus token input panel when disconnected.
 pub fn account_section(
     query: &str,
     token_input: &Entity<TextInput>,
@@ -237,7 +232,6 @@ pub fn account_section(
     )
 }
 
-/// Compact banner shown beneath the account card when offline listens are queued.
 pub fn queue_banner(query: &str, cx: &App) -> Option<AnyElement> {
     if !query.trim().is_empty() {
         return None;
@@ -251,7 +245,10 @@ pub fn queue_banner(query: &str, cx: &App) -> Option<AnyElement> {
     let syncing = store.is_syncing_queue();
     let online = Connectivity::global(cx).read(cx).is_online();
     let count_str = format_count(count as u64);
-    let label = t_with("settings.listenbrainz.queue_pending", &[("count", &count_str)]);
+    let label = t_with(
+        "settings.listenbrainz.queue_pending",
+        &[("count", &count_str)],
+    );
     let colors = cx.colors();
 
     let button_label = if syncing {

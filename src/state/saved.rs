@@ -1,6 +1,3 @@
-//! Port of `electron/saved-tracks/*`: downloaded songs with their covers and lyrics. All calls
-//! except `download_audio` block.
-
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -20,7 +17,6 @@ use crate::{
 
 const FOLDERS: [&str; 3] = ["audio", "covers", "lyrics"];
 
-/// The whole audio of a track.
 pub async fn download_audio(track_id: &str) -> innertube::Result<Vec<u8>> {
     let audio = sources::download(track_id).await?;
     if audio_extension(&audio).is_none() {
@@ -38,7 +34,6 @@ pub enum SavedLyricsState {
     Missing,
 }
 
-/// One downloaded song.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SavedTrackRecord {
@@ -46,12 +41,10 @@ pub struct SavedTrackRecord {
     pub audio_file: String,
     pub cover_file: Option<String>,
     pub byte_size: u64,
-    /// Unix milliseconds.
     pub saved_at: i64,
     pub lyrics: Option<SavedLyricsState>,
 }
 
-/// The downloads directory and its index.
 pub struct SavedLibrary {
     root: PathBuf,
     pub records: Vec<SavedTrackRecord>,
@@ -91,7 +84,6 @@ impl SavedLibrary {
         self.root.join("audio").join(&record.audio_file)
     }
 
-    /// The song as it plays offline: with the downloaded cover.
     pub fn track_of(&self, record: &SavedTrackRecord) -> Track {
         let mut track = record.track.clone();
         if let Some(file) = &record.cover_file {
@@ -114,7 +106,6 @@ impl SavedLibrary {
         )
     }
 
-    /// `cover` is the image bytes; their format is sniffed.
     pub fn save_track(
         &mut self,
         track: Track,
@@ -152,7 +143,6 @@ impl SavedLibrary {
         self.save()
     }
 
-    /// `None` records that the song has no lyrics.
     pub fn set_lyrics(&mut self, track_id: &str, lyrics: Option<&Lyrics>) -> std::io::Result<()> {
         let path = self.lyrics_path(track_id);
         let Some(record) = self.records.iter_mut().find(|r| r.track.id == track_id) else {

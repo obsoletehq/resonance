@@ -1,5 +1,3 @@
-//! Pure playback-to-listen state machine following ListenBrainz submission rules.
-
 use std::time::{Duration, Instant};
 
 use super::client::ListenTrack;
@@ -7,12 +5,9 @@ use crate::{models::Track, player::PlayerStatus, state::PendingListen};
 
 /// Tracks must be longer than 30 seconds to qualify as a listen.
 pub const MIN_LISTEN_DURATION_SECS: u64 = 30;
-/// Listens qualify at 50% of duration or 4 minutes, whichever comes first.
 pub const MAX_LISTEN_THRESHOLD_SECS: u64 = 240;
-/// Rewinding near the start after a submitted listen begins a fresh play session (repeat-one).
 const REPLAY_RESET_POS_MS: u64 = 5_000;
 
-/// Actions produced by one tracker update.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TrackerActions {
     pub now_playing: Option<ListenTrack>,
@@ -37,7 +32,6 @@ pub struct ListenTracker {
     active: Option<ActivePlay>,
 }
 
-/// Extracts artist, track, album, and duration metadata for ListenBrainz.
 pub fn listen_track_from(track: &Track, known_duration_ms: u64) -> Option<ListenTrack> {
     let title = track.title.trim();
     if title.is_empty() {

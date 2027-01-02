@@ -1,7 +1,3 @@
-//! The signed-in account's info, liked songs and playlists through the TV client: the port of
-//! `src/shared/youtube/account` and `youtubeAccount.ts`. Everything here **needs an account**: the
-//! one of the sign-in window ([`web`]) or, through the TV client, the one of a device code.
-
 pub(super) mod web;
 
 #[allow(unused_imports)]
@@ -27,7 +23,6 @@ const MAX_TRACK_PAGES: usize = 500;
 const MAX_LIST_PAGES: usize = 20;
 const COVER_SIZE: u32 = 512;
 
-/// One identity of the signed-in Google account.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AccountInfo {
@@ -35,13 +30,11 @@ pub struct AccountInfo {
     pub handle: Option<String>,
     pub avatar_url: Option<String>,
     pub email: Option<String>,
-    /// Set for brand accounts.
     pub page_id: Option<String>,
     pub has_channel: bool,
     pub is_selected: bool,
 }
 
-/// `simpleText`, or the joined `runs`.
 fn label(value: Option<&Value>) -> Option<String> {
     let value = value?;
     if let Some(simple) = text(value, "/simpleText")
@@ -109,7 +102,6 @@ fn mark_selected(mut accounts: Vec<AccountInfo>, page_id: Option<&str>) -> Vec<A
     accounts
 }
 
-/// The stored brand account is gone when YouTube lists accounts and it is not among them.
 fn is_stale(accounts: &[AccountInfo], page_id: &str) -> bool {
     !accounts.is_empty()
         && !accounts
@@ -117,7 +109,6 @@ fn is_stale(accounts: &[AccountInfo], page_id: &str) -> bool {
             .any(|a| a.page_id.as_deref() == Some(page_id))
 }
 
-/// Every identity of the account (main and brand accounts).
 pub async fn accounts() -> Result<Vec<AccountInfo>> {
     if web_session::is_signed_in() {
         return Ok(vec![web::info().await?]);
@@ -147,7 +138,6 @@ pub async fn accounts() -> Result<Vec<AccountInfo>> {
     Ok(mark_selected(accounts, page_id.as_deref()))
 }
 
-/// The selected identity.
 pub async fn info() -> Result<AccountInfo> {
     let accounts = accounts().await?;
     let selected = accounts.iter().position(|a| a.is_selected).unwrap_or(0);
@@ -173,7 +163,6 @@ fn is_artwork_host(url: &str) -> bool {
     url.contains(".googleusercontent.com") || url.contains("yt3.ggpht.com")
 }
 
-/// Rewrites the `=wN-hN` / `=sN` size of an artwork url to a 512 px square.
 fn square_url(url: &str) -> String {
     if !is_artwork_host(url) {
         return url.to_owned();
@@ -298,7 +287,6 @@ fn token(value: Option<&Value>, pointer: &str) -> Option<String> {
     (!token.is_empty()).then(|| token.to_owned())
 }
 
-/// The token of the next page, wherever YouTube put it this time.
 fn continuation_token(body: &Value) -> Option<String> {
     let command = "/continuationCommand/token";
     token(
@@ -361,7 +349,6 @@ fn song_count(subtitle: &str) -> Option<u32> {
     })
 }
 
-/// The TV subtitle ("Auto playlist • 5 songs") is kept as the one "artist" of the release.
 fn to_release(tile: Tile) -> Release {
     let subtitle = line_text(&tile, 0);
     Release {
@@ -381,7 +368,6 @@ async fn browse(body: Value) -> Result<Value> {
     post_as(&TV_ACCOUNT, "browse", body, RequestOptions::default()).await
 }
 
-/// Follows continuations until there is none, a page adds nothing, or `max_pages`.
 async fn browse_tiles<F>(
     browse_id: &str,
     kind: TileKind,
@@ -435,7 +421,6 @@ fn liked_page(page: &Value) -> (Vec<Track>, Option<String>) {
     (tracks, next)
 }
 
-/// One page of liked songs; pass the returned token back for the next one.
 pub async fn liked(continuation: Option<String>) -> Result<(Vec<Track>, Option<String>)> {
     if web_session::is_signed_in() {
         return web::liked(continuation).await;
@@ -447,7 +432,6 @@ pub async fn liked(continuation: Option<String>) -> Result<(Vec<Track>, Option<S
     Ok(liked_page(&browse(body).await?))
 }
 
-/// The account's playlists; empty when signed out.
 pub async fn playlists() -> Result<Vec<Release>> {
     if web_session::is_signed_in() {
         return web::playlists().await;
@@ -510,17 +494,14 @@ fn collection(playlist_id: &str, first: &Value, tiles: Vec<Tile>) -> Option<Coll
     })
 }
 
-/// One of the account's playlists with all its tracks.
 pub async fn playlist(playlist_id: impl AsRef<str>) -> Result<CollectionDetails> {
     Ok(playlist_pages(playlist_id, MAX_TRACK_PAGES).await?.0)
 }
 
-/// One page of an account playlist, for checking a mutation without reading the whole list.
 pub async fn playlist_page(playlist_id: impl AsRef<str>) -> Result<CollectionDetails> {
     Ok(playlist_pages(playlist_id, 1).await?.0)
 }
 
-/// Up to `max_pages` pages of an account playlist, and whether the end was reached.
 pub async fn playlist_pages(
     playlist_id: impl AsRef<str>,
     max_pages: usize,

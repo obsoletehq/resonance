@@ -1,6 +1,3 @@
-//! `ScrollableRow.tsx` with `useHorizontalScroll`: a horizontal shelf that scrolls by trackpad or
-//! drag (with momentum) and fades the edges that hide content.
-
 use std::{
     collections::VecDeque,
     time::{Duration, Instant},
@@ -29,14 +26,12 @@ struct Drag {
     samples: VecDeque<(f32, Instant)>,
 }
 
-/// Scroll state of one row; keep it to drive the row from outside (arrow buttons).
 #[derive(Default)]
 pub struct ScrollRowState {
     handle: ScrollHandle,
     drag: Option<Drag>,
     left: bool,
     right: bool,
-    /// The running momentum or paging animation.
     animation: Option<Task<()>>,
     /// The press that stopped the momentum must not click.
     swallow_click: bool,
@@ -92,12 +87,10 @@ impl ScrollRowState {
         }));
     }
 
-    /// Scrolls back by three quarters of the visible width.
     pub fn scroll_prev(&mut self, cx: &mut Context<Self>) {
         self.page(-1., cx);
     }
 
-    /// Scrolls forward by three quarters of the visible width.
     pub fn scroll_next(&mut self, cx: &mut Context<Self>) {
         self.page(1., cx);
     }
@@ -180,7 +173,6 @@ impl ScrollRowState {
     }
 }
 
-/// A horizontal shelf. Gaps and padding given to it apply to the scrolling content.
 #[derive(IntoElement)]
 pub struct ScrollableRow {
     id: ElementId,
@@ -203,13 +195,11 @@ impl ScrollableRow {
         }
     }
 
-    /// Uses a state owned by the caller.
     pub fn state(mut self, state: &Entity<ScrollRowState>) -> Self {
         self.state = Some(state.clone());
         self
     }
 
-    /// The background the edges fade into; `bg_primary` when unset.
     pub fn fade_color(mut self, color: Hsla) -> Self {
         self.fade = Some(color);
         self
@@ -237,7 +227,6 @@ impl RenderOnce for ScrollableRow {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let state = match self.state {
             Some(state) => {
-                // an outside state does not redraw this view by itself
                 let view = window.current_view();
                 window.use_keyed_state(self.id.clone(), cx, |_, cx| {
                     cx.observe(&state, move |_, _, cx| App::notify(cx, view))
@@ -253,7 +242,6 @@ impl RenderOnce for ScrollableRow {
             (row.handle.clone(), row.left, row.right, dragging)
         };
 
-        // listeners registered before the cards get the release first
         let input = {
             let state = state.clone();
             canvas(

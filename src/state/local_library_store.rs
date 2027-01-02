@@ -1,6 +1,8 @@
-//! Port of `library/local/store/localLibraryStore.ts`.
-
-use std::{collections::HashSet, path::PathBuf, sync::Arc};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use gpui::{App, AppContext as _, Context, EventEmitter, PathPromptOptions, Subscription};
 use parking_lot::Mutex;
@@ -8,10 +10,8 @@ use parking_lot::Mutex;
 use super::local::{self, LocalImportResult, LocalRecord};
 use crate::{models::Track, storage};
 
-/// An import finished.
 pub struct LocalImported(pub LocalImportResult);
 
-/// The audio files of this device, newest first.
 pub struct LocalTracks {
     root: PathBuf,
     records: Vec<LocalRecord>,
@@ -28,7 +28,7 @@ global_store!(LocalTracks);
 impl EventEmitter<LocalImported> for LocalTracks {}
 
 fn flush_pending(
-    root: &PathBuf,
+    root: &Path,
     pending_write: &Mutex<Option<Vec<LocalRecord>>>,
     write_lock: &Mutex<()>,
 ) {
@@ -85,7 +85,6 @@ impl LocalTracks {
         self.importing > 0
     }
 
-    /// The file of a `local:` track, `None` when unknown or gone.
     pub fn path_for(&self, track_id: &str) -> Option<PathBuf> {
         if self.missing.contains(track_id) {
             return None;
@@ -94,18 +93,15 @@ impl LocalTracks {
         Some(record.path.clone())
     }
 
-    /// The file was moved or deleted.
     pub fn is_missing(&self, track_id: &str) -> bool {
         self.missing.contains(track_id)
     }
 
-    /// `(tracks, bytes of their files)`.
     pub fn usage(&self) -> (usize, u64) {
         let bytes = self.records.iter().map(|record| record.byte_size).sum();
         (self.records.len(), bytes)
     }
 
-    /// Looks for moved or deleted files.
     pub fn refresh_missing(&mut self, cx: &mut Context<Self>) {
         let paths: Vec<_> = self
             .records
@@ -129,7 +125,6 @@ impl LocalTracks {
         .detach();
     }
 
-    /// Adds files and folders; answers with [`LocalImported`].
     pub fn import_paths(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         if paths.is_empty() {
             return;
@@ -143,11 +138,11 @@ impl LocalTracks {
             let mut result = work.await;
             let _ = this.update(cx, |this, cx| {
                 this.importing -= 1;
-                // two imports may have overlapped
                 let before = result.added.len();
-                let existing: HashSet<&str> =
-                    this.records.iter().map(|r| r.id.as_str()).collect();
-                result.added.retain(|new| !existing.contains(new.id.as_str()));
+                let existing: HashSet<&str> = this.records.iter().map(|r| r.id.as_str()).collect();
+                result
+                    .added
+                    .retain(|new| !existing.contains(new.id.as_str()));
                 result.duplicates += before - result.added.len();
                 if !result.added.is_empty() {
                     this.records.extend(result.added.iter().cloned());
@@ -160,7 +155,6 @@ impl LocalTracks {
         .detach();
     }
 
-    /// Asks for files or folders with the system dialog and imports them.
     pub fn pick_files(&mut self, cx: &mut Context<Self>) {
         let picked = cx.prompt_for_paths(PathPromptOptions {
             files: true,
@@ -178,7 +172,6 @@ impl LocalTracks {
         .detach();
     }
 
-    /// Forgets the tracks; their files stay.
     pub fn remove(&mut self, track_ids: &[String], cx: &mut Context<Self>) {
         let wanted: HashSet<&str> = track_ids.iter().map(String::as_str).collect();
         let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.records)
@@ -191,7 +184,6 @@ impl LocalTracks {
         self.changed(cx);
     }
 
-    /// Returns how many were forgotten.
     pub fn remove_all(&mut self, cx: &mut Context<Self>) -> usize {
         let ids: Vec<_> = self.records.iter().map(|r| r.id.clone()).collect();
         self.remove(&ids, cx);

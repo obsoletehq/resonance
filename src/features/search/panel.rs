@@ -1,5 +1,3 @@
-//! The search panel of `AppFrame.tsx`: the query, its requests and the growing popup.
-
 use std::{collections::HashMap, rc::Rc, time::Duration};
 
 use gpui::{
@@ -20,9 +18,7 @@ use crate::{
     util::ease,
 };
 
-/// The pause after the last keystroke before asking YouTube.
 const DEBOUNCE: Duration = Duration::from_millis(320);
-/// How long the query outlives a closed panel.
 const KEEP_QUERY: Duration = Duration::from_secs(60);
 const MIN_QUERY: usize = 2;
 
@@ -32,35 +28,28 @@ const BAR_WIDTH: f32 = 660.;
 const ISLAND_TOP: f32 = BAR_TOP + BAR_HEIGHT + 8.;
 const RESULTS_HEIGHT: f32 = 500.;
 const HISTORY_HEIGHT: f32 = 480.;
-/// Top of the sidebar Search button, relative to the window.
 const SEARCH_BUTTON_TOP: f32 = if cfg!(target_os = "macos") {
     layout::WINDOW_PADDING_F32 + layout::SIDEBAR_NAV_TOP + 36. + 8.
 } else {
     104.
 };
-/// The sidebar button the popup grows out of: x, y, width, height.
 const BUTTON: [f32; 4] = [12., SEARCH_BUTTON_TOP, 44., 36.];
 
-/// The search popup over the window, open while `Modals::search_open`.
 pub struct SearchPanel {
     pub(super) input: Entity<TextInput>,
     pub(super) query: String,
     pub(super) service: MusicService,
     pub(super) filter: Filter,
-    /// The last answer per filter, with the query it answered.
     pub(super) answers: HashMap<Filter, (String, Rc<Vec<Hit>>)>,
     pub(super) suggestions: Vec<String>,
-    /// The i18n key of the failure of the current request.
     pub(super) error: Option<&'static str>,
     pub(super) loading: bool,
-    /// The row chosen with the arrow keys.
     pub(super) selected: Option<usize>,
     pub(super) scroll: ScrollHandle,
     request: Option<Task<()>>,
     suggest: Option<Task<()>>,
     forget: Option<Task<()>>,
     open: bool,
-    /// Counts openings; each replays the popup animation.
     visit: usize,
     _subscriptions: Vec<Subscription>,
 }
@@ -92,7 +81,6 @@ impl SearchPanel {
                     this.set_filter(Filter::default_of(service), cx);
                 }
             }),
-            // moving to another page dismisses a panel with nothing typed
             cx.observe(&router, |this, _, cx| {
                 if this.open && this.query.trim().is_empty() {
                     cx.defer(super::open::close_search);
@@ -120,7 +108,6 @@ impl SearchPanel {
         }
     }
 
-    /// Shows an answer without asking YouTube.
     #[cfg(test)]
     pub(super) fn show(&mut self, query: &str, hits: Vec<Hit>, cx: &mut Context<Self>) {
         self.replace_query(query.to_owned(), cx);
@@ -132,7 +119,6 @@ impl SearchPanel {
         cx.notify();
     }
 
-    /// Shows a failed request.
     #[cfg(test)]
     pub(super) fn show_failure(&mut self, key: &'static str, cx: &mut Context<Self>) {
         self.answers.clear();
@@ -161,7 +147,6 @@ impl SearchPanel {
         cx.notify();
     }
 
-    /// Sets the field and the query together.
     pub(super) fn replace_query(&mut self, query: String, cx: &mut Context<Self>) {
         self.input
             .update(cx, |input, cx| input.set_text(query.clone(), cx));
@@ -186,7 +171,6 @@ impl SearchPanel {
         self.search(Duration::ZERO, cx);
     }
 
-    /// Asks for the current query unless it is answered already; a stale request is dropped.
     pub(super) fn search(&mut self, delay: Duration, cx: &mut Context<Self>) {
         self.error = None;
         self.selected = None;
@@ -211,7 +195,6 @@ impl SearchPanel {
             self.suggest = Some(cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(delay).await;
                 let answer = runtime::io(async move { source.suggestions(&typed).await }).await;
-                // the panel works without them, so a failure shows nothing
                 if let Ok(Ok(suggestions)) = answer {
                     let _ = this.update(cx, |this, cx| {
                         this.suggestions = suggestions.into_iter().take(6).collect();
@@ -247,7 +230,6 @@ impl SearchPanel {
         self.search(Duration::ZERO, cx);
     }
 
-    /// Puts a query into the history and searches it at once.
     pub(super) fn submit_query(&mut self, query: String, cx: &mut Context<Self>) {
         let Some(item) = query_item(&query) else {
             return;
@@ -264,7 +246,6 @@ impl SearchPanel {
         }
     }
 
-    /// Up and Down walk the rows.
     fn on_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let step: isize = match event.keystroke.key.as_str() {
             "up" => -1,
@@ -349,7 +330,6 @@ impl SearchPanel {
     }
 }
 
-/// A floating surface of the popup; a press inside keeps the field focused.
 fn surface(cx: &gpui::App) -> gpui::Div {
     let colors = cx.colors();
     div()
@@ -364,7 +344,6 @@ fn surface(cx: &gpui::App) -> gpui::Div {
         .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
 }
 
-/// Grows from the sidebar button into `to`, or drops in from above without the morph.
 fn appear(
     surface: gpui::Div,
     id: (&'static str, usize),
@@ -414,7 +393,6 @@ impl Render for SearchPanel {
         let morph = MotionPrefs::global(cx).read(cx).popup_morph();
         let viewport = f32::from(window.viewport_size().width);
         let width = BAR_WIDTH.min(viewport - 72.);
-        // centered in the window right of the sidebar
         let left = 58. + (viewport - 64. - width) / 2.;
         let visit = self.visit;
 

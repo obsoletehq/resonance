@@ -1,15 +1,11 @@
-//! Port of `overlayLyrics.ts`: the line being sung.
-
 use crate::models::LyricLine;
 
-/// The last line that has started at `position_ms`; `None` before the first.
 pub fn cursor(lines: &[LyricLine], position_ms: i64, offset_ms: i64) -> Option<usize> {
     lines
         .partition_point(|line| (line.start_ms as i64 + offset_ms).max(0) <= position_ms)
         .checked_sub(1)
 }
 
-/// What the tray writes for a line; empty for an instrumental break.
 pub fn text(line: &LyricLine) -> &str {
     let text = line.text.trim();
     if text.chars().all(|c| matches!(c, '♪' | '♫' | ' ')) {

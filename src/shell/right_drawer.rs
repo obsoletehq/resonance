@@ -1,8 +1,3 @@
-//! Port of `RightDrawer.tsx`: the play queue beside the page.
-//!
-//! Listening rooms (`QueueRoomCard`, `RoomMembersModal`) live on the original app's server, so no room card
-//! is shown, as for a signed-out user of the original.
-
 mod header;
 mod queue;
 
@@ -21,11 +16,9 @@ use crate::{
     util::ease,
 };
 
-/// How far the drawer travels, and how much of the page it covers: its width and the shell gap.
 const TRAVEL: f32 = 446.;
 const SLIDE: Duration = Duration::from_millis(280);
 
-/// The slide of the drawer between hidden (0) and shown (1).
 #[derive(Clone, Copy)]
 struct Slide {
     from: f32,
@@ -48,8 +41,6 @@ impl Slide {
     }
 }
 
-/// The queue drawer. It places itself at the right edge of its parent and renders nothing while
-/// closed.
 pub struct RightDrawer {
     slide: Slide,
     queue: QueueState,
@@ -80,13 +71,10 @@ impl RightDrawer {
         this
     }
 
-    /// How many pixels of the page's right side the drawer covers now; the shell clips the page
-    /// by this much.
     pub fn inset(&self) -> Pixels {
         px(TRAVEL * self.slide.value())
     }
 
-    /// Open, and neither search nor the fullscreen player is over it.
     fn wanted(cx: &Context<Self>) -> bool {
         let modals = Modals::global(cx).read(cx);
         modals.right_drawer_open
@@ -116,7 +104,6 @@ impl RightDrawer {
     }
 
     fn on_player(&mut self, player: &Entity<Player>, cx: &mut Context<Self>) {
-        // the fullscreen player closes the queue for good, search only hides it
         if player.read(cx).state().fullscreen && Modals::global(cx).read(cx).right_drawer_open {
             Modals::global(cx).update(cx, |modals, cx| modals.set_right_drawer_open(false, cx));
         }
@@ -127,8 +114,6 @@ impl RightDrawer {
         }
     }
 
-    /// A press on the page closes the drawer; the sidebar, the player, the window's top edge,
-    /// dialogs and toasts do not.
     fn closes_on(event: &MouseDownEvent, drawer: Bounds<Pixels>, window: &Window) -> bool {
         let at = event.position;
         let sidebar = layout::WINDOW_PADDING + layout::SIDEBAR;
@@ -260,7 +245,6 @@ mod tests {
             })
         };
 
-        // row 9 is centered: take it two slots down
         shot.update(|_, cx| {
             view.update(cx, |this, cx| {
                 this.grab(9, point(px(100.), px(345.)), cx);

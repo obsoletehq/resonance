@@ -1,5 +1,3 @@
-//! Port of `YoutubeSignInNotice.tsx` and `announceConnected.ts`: the floating sign-in card.
-
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use gpui::{
@@ -26,16 +24,13 @@ use crate::{
 const CARD_WIDTH: f32 = 600.;
 const CARD_TOP: f32 = 44.;
 const CARD_RADIUS: f32 = 26.;
-/// Above dialogs, under menus and toasts.
 const PRIORITY: usize = 300;
 const COPIED_FOR: Duration = Duration::from_millis(1600);
 
 pub struct YoutubeAuthDialog {
-    /// Kept so the card still shows its code after an error.
     code: Option<DeviceCode>,
     copied: Option<Task<()>>,
     pattern: Rc<RefCell<PatternCache>>,
-    /// Counts openings, to replay the entrance.
     opening: usize,
     was_open: bool,
     _subscriptions: [Subscription; 3],
@@ -76,7 +71,6 @@ impl YoutubeAuthDialog {
                     );
                 }
             }),
-            // the badge shows the cover of the track that waits
             cx.observe(&player, |this, _, cx| {
                 if this.was_open {
                     cx.notify();
@@ -135,7 +129,6 @@ impl YoutubeAuthDialog {
     }
 }
 
-/// `size-[60px]` artwork of the current track with a "!" badge.
 fn track_badge(cx: &App) -> impl IntoElement {
     let cover = Player::global(cx)
         .read(cx)
@@ -293,7 +286,6 @@ impl Render for YoutubeAuthDialog {
             .w(px(width))
             .p(px(18.))
             .rounded(px(CARD_RADIUS))
-            // no backdrop blur: the same surface nearly opaque
             .bg(colors.bg_elevated.opacity(0.97))
             .shadow(theme::dialog_shadow())
             .text_color(colors.text_primary)
@@ -343,7 +335,6 @@ mod tests {
         }
     }
 
-    /// The store is filled by hand: nothing here talks to YouTube.
     #[test]
     #[ignore = "draws pictures"]
     fn snapshot_youtube_sign_in() {

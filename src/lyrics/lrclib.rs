@@ -1,5 +1,3 @@
-//! LRCLIB, an open library of timed lyrics. Port of `fetchLyrics` and `searchLyricsManual`.
-
 use std::time::Duration;
 
 use serde::{Deserialize, Deserializer, de::DeserializeOwned};
@@ -16,19 +14,16 @@ use crate::{
 };
 
 pub const SOURCE: &str = "LRCLIB";
-/// What the player shows for a track without words.
 const INSTRUMENTAL: &str = "[Instrumental]";
 const RETRY_GAP: Duration = Duration::from_millis(250);
 const MANUAL_RESULTS: usize = 20;
 
-/// Null and a missing field are the same.
 fn or_default<'de, D: Deserializer<'de>, T: Deserialize<'de> + Default>(
     deserializer: D,
 ) -> std::result::Result<T, D::Error> {
     Ok(Option::deserialize(deserializer)?.unwrap_or_default())
 }
 
-/// One text of the library.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Record {
@@ -38,7 +33,6 @@ pub struct Record {
     pub artist_name: String,
     #[serde(deserialize_with = "or_default")]
     pub album_name: String,
-    /// Seconds.
     #[serde(deserialize_with = "or_default")]
     pub duration: f64,
     #[serde(deserialize_with = "or_default")]
@@ -80,7 +74,8 @@ impl Record {
                 ..Lyrics::default()
             })
         } else {
-            (self.has_word_sync()
+            (self
+                .has_word_sync()
                 .then(|| lyricsfile::read(&self.lyricsfile))
                 .flatten())
             .or_else(|| lrc::read(&self.synced_lyrics))
@@ -93,7 +88,6 @@ impl Record {
     }
 }
 
-/// Asks once more after a network error, a failing server or a broken answer.
 pub(super) async fn get<T: DeserializeOwned>(url: &Url) -> Result<T> {
     let once = || async {
         let response = innertube::http()
@@ -128,8 +122,6 @@ pub(super) async fn search(query: &[(&str, &str)]) -> Result<Vec<Record>> {
     Ok(get::<Option<Vec<Record>>>(&url).await?.unwrap_or_default())
 }
 
-/// The best record under any of the names. Word-synced beats line-synced, and line-synced beats
-/// plain, however the scores compare: losing timing is worse than a slightly weaker match.
 fn best(records: &[Record], wanted: &Wanted) -> Option<Lyrics> {
     let names = wanted.names();
     let mut best: Option<(Lyrics, f64, f64)> = None;
@@ -189,7 +181,6 @@ pub(super) async fn find(wanted: &Wanted) -> Result<Option<Lyrics>> {
     if let Some(lyrics) = best(&records, wanted) {
         return Ok(Some(lyrics));
     }
-    // the artist may be a nickname: the title alone, and the score decides
     if let Some(name) = names.first() {
         match search(&[("q", &name.title)]).await {
             Ok(records) => {
@@ -203,7 +194,6 @@ pub(super) async fn find(wanted: &Wanted) -> Result<Option<Lyrics>> {
     failure.map_or(Ok(None), Err)
 }
 
-/// What the library has for words somebody typed.
 pub async fn search_by_hand(query: &str) -> Result<Vec<Record>> {
     let query = query.trim();
     if query.is_empty() {
@@ -274,7 +264,8 @@ mod tests {
             lyricsfile: "version: '1.0'\nlines:\n- text: Hello world\n  start_ms: 10000\n  end_ms: 12000\n  words:\n  - text: 'Hello '\n    start_ms: 10000\n  - text: world\n    start_ms: 11000\n".into(),
             ..line_synced.clone()
         };
-        let found = best(&[line_synced, word_synced], &wanted("Song", "Artist", 200)).expect("match");
+        let found =
+            best(&[line_synced, word_synced], &wanted("Song", "Artist", 200)).expect("match");
         assert!(found.has_words());
         assert_eq!(found.source.as_deref(), Some("LRCLIB"));
         assert_eq!(found.lines[0].words.len(), 2);

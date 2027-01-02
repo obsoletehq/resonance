@@ -1,6 +1,3 @@
-//! Public playlists of Spotify, Apple Music and Deezer as lists of titles to look up.
-//! Port of `playlist_import.rs` of the Tauri app; runs inside [`crate::runtime::io`].
-
 use std::{collections::HashSet, sync::LazyLock, time::Duration};
 
 use reqwest::{Client, header, redirect::Policy};
@@ -33,12 +30,10 @@ impl Service {
     }
 }
 
-/// A track as the other service names it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SourceTrack {
     pub title: String,
     pub artists: String,
-    /// 0 when unknown.
     pub duration_ms: u64,
 }
 
@@ -66,7 +61,6 @@ static HTTP: LazyLock<Client> = LazyLock::new(|| {
         .unwrap_or_default()
 });
 
-/// The service of an https link; look-alike hosts and unusual ports are refused.
 pub fn service_of(url: &Url) -> Option<Service> {
     let plain = url.scheme() == "https"
         && url.username().is_empty()
@@ -93,8 +87,6 @@ fn is_short(url: &Url) -> bool {
     )
 }
 
-/// The link of a playlist of a known service. `spotify:playlist:<id>` works too; albums, songs
-/// and artists do not.
 pub fn parse_link(raw: &str) -> Option<(Service, Url)> {
     let raw = raw.trim();
     let full = if let Some(id) = raw.strip_prefix("spotify:playlist:") {
@@ -109,7 +101,6 @@ pub fn parse_link(raw: &str) -> Option<(Service, Url)> {
     (is_short(&url) || playlist_id(&url).is_some()).then_some((service, url))
 }
 
-/// The path segment after `playlist`; Apple Music puts the name between it and the id.
 fn playlist_id(url: &Url) -> Option<String> {
     let mut parts = url.path_segments()?.skip_while(|part| *part != "playlist");
     parts.next()?;
@@ -137,7 +128,6 @@ async fn page(url: &str) -> Result<String> {
     Ok(String::from_utf8_lossy(&body(url).await?).into_owned())
 }
 
-/// Follows a short link to the page of the playlist.
 async fn expand(url: Url) -> Result<Url> {
     if !is_short(&url) {
         return Ok(url);
@@ -145,7 +135,6 @@ async fn expand(url: Url) -> Result<Url> {
     Ok(HTTP.get(url).send().await?.url().clone())
 }
 
-/// The content of `<script id="…">`.
 fn script<'a>(html: &'a str, id: &str) -> Option<&'a str> {
     let at = html
         .find(&format!("id=\"{id}\""))
@@ -155,7 +144,6 @@ fn script<'a>(html: &'a str, id: &str) -> Option<&'a str> {
     Some(rest[..rest.find("</script>")?].trim())
 }
 
-/// The `content` of `<meta property="…">` or `<meta name="…">`.
 fn meta(html: &str, name: &str) -> Option<String> {
     let at = ["property", "name"].iter().find_map(|attribute| {
         html.find(&format!("{attribute}=\"{name}\""))
@@ -183,12 +171,10 @@ fn milliseconds(value: Option<&Value>) -> u64 {
     value.and_then(Value::as_u64).unwrap_or(0)
 }
 
-/// Reads the player that Spotify gives to other sites. It lists the first 100 tracks at most.
 fn read_spotify(html: &str) -> Result<SourcePlaylist> {
     let data = script(html, "__NEXT_DATA__")
         .ok_or_else(|| Error::Parse("Spotify's page has no playlist data".into()))?;
     let data: Value = serde_json::from_str(data)?;
-    // a private or deleted playlist has no entity
     let entity = json::at(&data, "/props/pageProps/state/data/entity").ok_or(Error::NotFound)?;
     let cover = json::list(entity, "/coverArt/sources")
         .iter()
@@ -224,7 +210,6 @@ fn apple_artwork(template: &str) -> String {
         .replace("{f}", "jpg")
 }
 
-/// The items of the sections of one kind: stored under the kind, or in sections naming it.
 fn apple_items<'a>(data: &'a Value, kind: &str) -> Vec<&'a Value> {
     let mut items = Vec::new();
     for found in json::find_all(data, kind) {
@@ -353,7 +338,6 @@ async fn fetch_deezer(id: &str) -> Result<SourcePlaylist> {
     })
 }
 
-/// Reads the playlist behind a link accepted by [`parse_link`].
 pub async fn fetch(service: Service, url: Url) -> Result<SourcePlaylist> {
     let url = expand(url).await?;
     let id = playlist_id(&url)
@@ -461,7 +445,6 @@ mod tests {
         assert_eq!(meta(html, "og:title").as_deref(), Some("Rock & Roll"));
     }
 
-    /// Needs the network: `cargo test live_import -- --ignored --nocapture`.
     #[tokio::test]
     #[ignore = "talks to Spotify, Apple Music and the catalogs"]
     async fn live_import() {

@@ -1,23 +1,17 @@
-//! Design tokens, transcribed from `src/app/globals.css` (`:root`, `[data-theme]`, `@theme inline`).
-
 use gpui::{App, BoxShadow, Global, Hsla, Pixels, WindowAppearance, hsla, point, px, rgb, rgba};
 
-/// `#rrggbb`.
 fn hex(value: u32) -> Hsla {
     rgb(value).into()
 }
 
-/// CSS `rgba(0, 0, 0, a)`.
 pub fn black(alpha: f32) -> Hsla {
     hsla(0., 0., 0., alpha)
 }
 
-/// CSS `rgba(255, 255, 255, a)`; also Tailwind `white/[a]`.
 pub fn white(alpha: f32) -> Hsla {
     hsla(0., 0., 1., alpha)
 }
 
-/// Colors of one theme. Field names are the CSS custom properties.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Colors {
     pub login_backdrop: Hsla,
@@ -36,9 +30,7 @@ pub struct Colors {
     pub border_primary: Hsla,
     pub border_secondary: Hsla,
     pub border_tertiary: Hsla,
-    /// `--border-white-alpha-14`, Tailwind `border-alpha-14`
     pub border_alpha_14: Hsla,
-    /// `--border-white-alpha-33`, Tailwind `border-alpha-33`
     pub border_alpha_33: Hsla,
     pub text_primary: Hsla,
     pub text_secondary: Hsla,
@@ -137,7 +129,6 @@ impl Colors {
         }
     }
 
-    /// The accent picked in settings replaces the brand colors (`accentTones`).
     pub fn with_accent(mut self, fill: Hsla, text: Hsla, ink: Hsla) -> Self {
         self.accent_brand = fill;
         self.accent_brand_text = text;
@@ -147,7 +138,6 @@ impl Colors {
     }
 }
 
-/// `--radius-*`.
 pub mod radius {
     use super::{Pixels, px};
     pub const XS: Pixels = px(4.);
@@ -160,7 +150,6 @@ pub mod radius {
     pub const FULL: Pixels = px(9999.);
 }
 
-/// `--text-*`.
 pub mod text {
     use super::{Pixels, px};
     pub const CAPTION: Pixels = px(12.);
@@ -170,13 +159,10 @@ pub mod text {
     pub const HEADING: Pixels = px(18.);
 }
 
-/// Bundled font families. `SANS` is the text cut of SF Pro, `DISPLAY` its large optical size (use from 20px up).
 pub mod font {
     pub const SANS: &str = "Resonance Sans";
     pub const DISPLAY: &str = "Resonance Display";
-    /// Bold display titles with `tracking-[-0.03em]` baked in (artist page, cover banner).
     pub const DISPLAY_TIGHT: &str = "Resonance Display Tight";
-    /// Roboto Flex cuts with the axes and tracking of the home headings. Weight BOLD is the accent word.
     pub const HEADING: &str = "Resonance Heading";
     pub const WAVE: &str = "Resonance Wave";
     pub const MIX_LABEL: &str = "Resonance Mix Label";
@@ -189,7 +175,6 @@ pub mod font {
     pub const COMIC: &str = "Comic Neue";
 }
 
-/// Shell metrics from `AppFrame.tsx`.
 pub mod layout {
     use super::{Pixels, px};
     pub const WINDOW_PADDING: Pixels = px(WINDOW_PADDING_F32);
@@ -202,11 +187,8 @@ pub mod layout {
     pub const MAC_TRAFFIC_LIGHTS: (f32, f32) = (14., 13.);
     /// Bottom of the native macOS titlebar container around the traffic lights.
     pub const MAC_TITLEBAR_CLEARANCE: Pixels = px(MAC_TRAFFIC_LIGHTS.1 * 2. + 14.);
-    /// Space above the sidebar navigation stack, inside the sidebar column.
     pub const SIDEBAR_NAV_TOP: f32 = if cfg!(target_os = "macos") { 32. } else { 11. };
-    /// Left inset of the history arrows inside the header.
     pub const HISTORY_INSET: f32 = if cfg!(target_os = "macos") { 22. } else { 8. };
-    /// Height of the drag strip at the top of the sidebar column.
     pub const SIDEBAR_DRAG: Pixels = if cfg!(target_os = "macos") {
         px(38.)
     } else {
@@ -223,7 +205,6 @@ pub enum ThemeMode {
     Dark,
 }
 
-/// The active theme, a GPUI global. Read it with `cx.theme()`.
 #[derive(Clone, Debug)]
 pub struct Theme {
     pub mode: ThemeMode,
@@ -246,11 +227,14 @@ impl Theme {
         Self {
             mode,
             is_dark,
-            colors: if is_dark { Colors::dark() } else { Colors::light() },
+            colors: if is_dark {
+                Colors::dark()
+            } else {
+                Colors::light()
+            },
         }
     }
 
-    /// Always-dark surfaces (fullscreen player, overlay): the CSS `.dark` scope.
     pub fn dark_scope(&self) -> Colors {
         Colors::dark().with_accent(
             self.colors.accent_brand,
@@ -260,7 +244,6 @@ impl Theme {
     }
 }
 
-/// `cx.theme()` from any context that derefs to [`App`].
 pub trait ActiveTheme {
     fn theme(&self) -> &Theme;
     fn colors(&self) -> &Colors {
@@ -274,12 +257,10 @@ impl ActiveTheme for App {
     }
 }
 
-/// `shadow-[0_24px_80px_rgba(0,0,0,0.35)]`, the dialog shadow.
 pub fn dialog_shadow() -> Vec<BoxShadow> {
     shadow(24., 80., 0.35)
 }
 
-/// One black drop shadow: `0 {y}px {blur}px rgba(0,0,0,alpha)`.
 pub fn shadow(y: f32, blur: f32, alpha: f32) -> Vec<BoxShadow> {
     vec![BoxShadow {
         color: black(alpha),

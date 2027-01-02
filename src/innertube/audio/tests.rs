@@ -35,22 +35,23 @@ fn format_choice() {
         format(139, AAC, 50_000),
     );
     assert_eq!(pick(vec![he.clone(), opus.clone(), aac.clone()]), Some(251));
-    // 141 is AAC 256 kbps and beats 139, but Opus 251 is the stream YouTube Music plays by default
     assert_eq!(pick(vec![format(141, AAC, 260_000), he.clone()]), Some(141));
     assert_eq!(
         pick(vec![opus.clone(), format(141, AAC, 260_000)]),
         Some(251)
     );
-    // a ciphered 141 still beats the plain 140 it comes with
     let mut ciphered = format(141, AAC, 256_000);
     ciphered.as_object_mut().unwrap().remove("url");
     ciphered["signatureCipher"] = "s=abc&sp=sig&url=https%3A%2F%2Fr1.googlevideo.com%2Fv".into();
     assert_eq!(pick(vec![ciphered, format(140, AAC, 128_000)]), Some(141));
-    // an entitled answer also carries Opus: 141 is not preferred over 251
     let mut ciphered_opus = format(251, OPUS, 136_000);
     ciphered_opus.as_object_mut().unwrap().remove("url");
-    ciphered_opus["signatureCipher"] = "s=abc&sp=sig&url=https%3A%2F%2Fr1.googlevideo.com%2Fv".into();
-    assert_eq!(pick(vec![ciphered_opus, format(140, AAC, 128_000)]), Some(251));
+    ciphered_opus["signatureCipher"] =
+        "s=abc&sp=sig&url=https%3A%2F%2Fr1.googlevideo.com%2Fv".into();
+    assert_eq!(
+        pick(vec![ciphered_opus, format(140, AAC, 128_000)]),
+        Some(251)
+    );
     assert_eq!(
         pick(vec![
             format(774, OPUS, 256_000),
@@ -105,12 +106,9 @@ fn playability_and_ids_and_expiry() {
 
 #[derive(Default)]
 struct Mock {
-    /// The answer to a client by its key, else `default`.
     answers: HashMap<&'static str, Value>,
     default: Value,
-    /// Clients whose urls googlevideo refuses.
     refused: Vec<&'static str>,
-    /// It refuses all of them until the session was renewed this many times.
     distrusted: u32,
     may_renew: bool,
     asked: Mutex<Vec<String>>,
@@ -122,7 +120,6 @@ struct Mock {
 }
 
 impl Mock {
-    /// Every client answers with an url that names it.
     fn new() -> Self {
         Self {
             default: player(vec![format(140, AAC, 1)], "OK"),
@@ -275,7 +272,6 @@ async fn failures_are_told_apart() {
         assert_eq!(matches!(error, Error::Refused(_)), refused, "{error}");
         assert!(error.to_string().contains("VISIONOS"));
     }
-    // a removed video is not blamed on the connection, whatever the other clients say
     mock.default = turned_away("Sign in to confirm you’re not a bot");
     mock.answers = HashMap::from([("VISIONOS", turned_away("Video unavailable"))]);
     let error = run(&mock, &Gates::default()).await.unwrap_err();
@@ -340,7 +336,6 @@ fn a_stream_is_cached_until_five_minutes_before_expiry() {
     assert!(!fresh(&stream, now));
 }
 
-/// Serves `source` by the Range header; the first request for `flaky` gets a 503.
 fn range_server(
     source: Arc<Vec<u8>>,
     flaky: Option<&'static str>,
@@ -453,12 +448,17 @@ async fn every_client_answers_live() {
     }
 }
 
-/// How many of a few tracks play in one anonymous session.
 #[tokio::test]
 #[ignore = "network"]
 async fn availability_live() {
     let mut served = Vec::new();
-    for id in ["fJ9rUzIMcZQ", "HgzGwKwLmgM", "dQw4w9WgXcQ", "kR4zpS-ky9o", "1w7OgIMMRc4"] {
+    for id in [
+        "fJ9rUzIMcZQ",
+        "HgzGwKwLmgM",
+        "dQw4w9WgXcQ",
+        "kR4zpS-ky9o",
+        "1w7OgIMMRc4",
+    ] {
         served.push(match resolve(id).await {
             Ok(stream) => stream.client,
             Err(error) => error.to_string().chars().take(60).collect(),
@@ -564,9 +564,7 @@ fn disk_cache_keeps_the_256_streams_that_live_longest() {
     let entries: Vec<_> = (0..260u64)
         .map(|index| {
             let id = format!("video{index:06}");
-            let stream = stream_with_expiry(
-                UNIX_EPOCH + Duration::from_secs(base + 3600 + index),
-            );
+            let stream = stream_with_expiry(UNIX_EPOCH + Duration::from_secs(base + 3600 + index));
             PersistedStream::from_stream(&id, &stream, base)
         })
         .collect();
@@ -613,7 +611,6 @@ fn forgetting_a_stream_removes_its_persisted_entry() {
 }
 
 #[tokio::test]
-// the guard deliberately spans the test so it runs alone; `tokio::join!` just waits on two futures
 #[allow(clippy::await_holding_lock)]
 async fn concurrent_resolves_of_one_video_share_one_resolution() {
     let _guard = TEST_LOCK.lock();
@@ -633,7 +630,13 @@ async fn concurrent_resolves_of_one_video_share_one_resolution() {
     assert_eq!(first.unwrap(), second.unwrap());
     let asked = mock.asked.lock().clone();
     assert_eq!(asked.len(), 2, "{asked:?}");
-    assert_eq!(asked.iter().filter(|key| key.as_str() == "VISIONOS").count(), 1);
+    assert_eq!(
+        asked
+            .iter()
+            .filter(|key| key.as_str() == "VISIONOS")
+            .count(),
+        1
+    );
     assert_eq!(asked.iter().filter(|key| key.as_str() == VR).count(), 1);
     forget(id);
     clear_state();
@@ -655,8 +658,14 @@ fn client_timeouts_match_the_fallback_budget() {
     let registry = Registry::bundled();
     let ladder = &registry.stream_ladder[0];
     assert_eq!(client_timeout(ladder, false), Duration::from_millis(850));
-    assert_eq!(client_timeout(&Client::tv(), false), Duration::from_millis(5000));
-    assert_eq!(client_timeout(&Client::tv(), true), Duration::from_millis(1200));
+    assert_eq!(
+        client_timeout(&Client::tv(), false),
+        Duration::from_millis(5000)
+    );
+    assert_eq!(
+        client_timeout(&Client::tv(), true),
+        Duration::from_millis(1200)
+    );
     let embedded = registry
         .stream_ladder
         .iter()

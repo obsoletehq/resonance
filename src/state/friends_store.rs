@@ -1,6 +1,3 @@
-//! Port of `friends/store/{friendsStore,useFriendsStore}.ts`. Friends lived on the original
-//! app's server: every list is loaded and empty, so there is nothing to accept or remove.
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FriendPerson {
     pub id: String,
@@ -30,7 +27,6 @@ pub enum LoadStatus {
     Failed,
 }
 
-/// Friends and requests; always empty.
 #[derive(Default)]
 pub struct Friends {
     pub friends: Vec<FriendEntry>,

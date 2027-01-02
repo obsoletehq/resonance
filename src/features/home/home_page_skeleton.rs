@@ -1,5 +1,3 @@
-//! Port of `HomePageSkeleton.tsx`.
-
 use gpui::{ElementId, IntoElement, ParentElement as _, Styled as _, div, px, relative};
 
 use crate::{theme::radius, ui::Skeleton};
@@ -80,7 +78,6 @@ fn section(section: Section, cx: &gpui::App) -> impl IntoElement {
         )
 }
 
-/// The row of mixes while they are being built.
 pub fn mixes_skeleton(cx: &gpui::App) -> impl IntoElement {
     section(
         Section {
@@ -93,7 +90,6 @@ pub fn mixes_skeleton(cx: &gpui::App) -> impl IntoElement {
     )
 }
 
-/// The whole page while the shelves load.
 pub fn home_page_skeleton(cx: &gpui::App) -> impl IntoElement {
     let shelf = |name, width| {
         section(

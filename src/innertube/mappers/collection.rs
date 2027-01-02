@@ -1,5 +1,3 @@
-//! Album and playlist pages (`collection.ts`).
-
 use std::{collections::HashSet, sync::LazyLock};
 
 use regex::Regex;
@@ -57,7 +55,6 @@ fn map_browse_tracks_with(
     tracks
 }
 
-/// Every list row inside `body`, once per video. `mark_audio_variants` is for album pages.
 pub fn map_browse_tracks(
     body: &Value,
     fallback_artists: &[TrackArtist],
@@ -66,7 +63,6 @@ pub fn map_browse_tracks(
     map_browse_tracks_with(body, fallback_artists, mark_audio_variants, false)
 }
 
-/// Every list row inside `body`, keeping repeated videos as separate entries.
 pub fn map_browse_tracks_occurrences(
     body: &Value,
     fallback_artists: &[TrackArtist],
@@ -75,7 +71,6 @@ pub fn map_browse_tracks_occurrences(
     map_browse_tracks_with(body, fallback_artists, mark_audio_variants, true)
 }
 
-/// The count in "12 songs • 45 minutes".
 pub fn track_count_from(value: Option<&Value>) -> Option<u32> {
     let text = get_text(value)?;
     let captures = TRACK_COUNT.as_ref()?.captures(&text)?;
@@ -93,7 +88,6 @@ fn header(body: &Value) -> Option<&Value> {
     find_object(body, "musicResponsiveHeaderRenderer")
 }
 
-/// "Single • 2020" and "EP • 2020" headers; everything else is an album.
 fn release_type(subtitle: Option<&Value>) -> ReleaseType {
     let first = runs(subtitle)
         .first()
@@ -150,7 +144,6 @@ fn split_parts(value: Option<&Value>) -> Vec<String> {
         .collect()
 }
 
-/// Author and description, which YouTube spreads over the header's lines.
 fn playlist_metadata(header: &Value) -> (Option<String>, Option<String>) {
     let mut all = runs(header.get("straplineTextOne"));
     all.extend(runs(header.get("subtitle")));

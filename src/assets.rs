@@ -1,5 +1,3 @@
-//! Embedded icons, images, fonts, and the http client behind `img("https://…")`.
-
 use std::{borrow::Cow, sync::Arc};
 
 use futures::{FutureExt, future::BoxFuture};
@@ -24,7 +22,6 @@ impl AssetSource for Assets {
     }
 }
 
-/// Decorative fonts only shown in the profile modal and its font picker.
 const OPTIONAL_FONT_PREFIXES: [&str; 5] = [
     "fonts/ComicNeue",
     "fonts/LibreBarcode128Text",
@@ -41,20 +38,23 @@ fn is_optional_font(name: &str) -> bool {
 
 pub fn load_fonts(cx: &App) -> anyhow::Result<()> {
     let fonts = Assets::iter()
-        .filter(|name| name.starts_with("fonts/") && name.ends_with(".ttf") && !is_optional_font(name))
+        .filter(|name| {
+            name.starts_with("fonts/") && name.ends_with(".ttf") && !is_optional_font(name)
+        })
         .filter_map(|name| Assets::get(&name).map(|file| file.data))
         .collect();
     cx.text_system().add_fonts(fonts)
 }
 
-/// Loads profile-only decorative fonts on first use.
 pub fn load_optional_fonts(cx: &App) {
     static LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if LOADED.load(std::sync::atomic::Ordering::Acquire) {
         return;
     }
     let fonts = Assets::iter()
-        .filter(|name| name.starts_with("fonts/") && name.ends_with(".ttf") && is_optional_font(name))
+        .filter(|name| {
+            name.starts_with("fonts/") && name.ends_with(".ttf") && is_optional_font(name)
+        })
         .filter_map(|name| Assets::get(&name).map(|file| file.data))
         .collect();
     match cx.text_system().add_fonts(fonts) {
@@ -63,7 +63,6 @@ pub fn load_optional_fonts(cx: &App) {
     }
 }
 
-/// Loads cover art for GPUI's `img()`, sharing `blur::load_bytes` and its disk cache.
 pub struct ImageHttpClient;
 
 impl ImageHttpClient {
@@ -105,14 +104,24 @@ mod tests {
     #[test]
     fn only_profile_decorative_fonts_are_deferred() {
         let optional: Vec<_> = Assets::iter()
-            .filter(|name| name.starts_with("fonts/") && name.ends_with(".ttf") && is_optional_font(name))
+            .filter(|name| {
+                name.starts_with("fonts/") && name.ends_with(".ttf") && is_optional_font(name)
+            })
             .collect();
         let core: Vec<_> = Assets::iter()
-            .filter(|name| name.starts_with("fonts/") && name.ends_with(".ttf") && !is_optional_font(name))
+            .filter(|name| {
+                name.starts_with("fonts/") && name.ends_with(".ttf") && !is_optional_font(name)
+            })
             .collect();
         assert_eq!(optional.len(), 8);
-        assert!(core.iter().any(|name| name.contains("ResonanceSans-Regular")));
-        assert!(core.iter().any(|name| name.contains("ResonanceDisplay-Bold")));
+        assert!(
+            core.iter()
+                .any(|name| name.contains("ResonanceSans-Regular"))
+        );
+        assert!(
+            core.iter()
+                .any(|name| name.contains("ResonanceDisplay-Bold"))
+        );
         assert!(core.iter().any(|name| name.contains("GeistMono-Regular")));
     }
 }

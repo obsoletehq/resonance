@@ -1,5 +1,3 @@
-//! Port of `electron/main.ts` (the window) and `src/app/App.tsx` (startup and the root view).
-
 use gpui::{
     App, AppContext as _, Context, Entity, IntoElement, KeyBinding, ParentElement as _, Render,
     Styled as _, Subscription, TaskExt as _, TitlebarOptions, Window, WindowBackgroundAppearance,
@@ -7,8 +5,8 @@ use gpui::{
 };
 
 use crate::{
-    features,
     assets::{self, Assets, ImageHttpClient},
+    features,
     router::Router,
     shell::AppFrame,
     state, storage,
@@ -27,13 +25,11 @@ fn keeps_running_without_windows(os: &str) -> bool {
     os == "macos"
 }
 
-/// Cmd+Q quits the app through `on_app_quit`, as the Quit menu item of a Mac app would.
 fn bind_quit(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
     cx.on_action(|_: &Quit, cx| cx.quit());
 }
 
-/// The Dock icon was clicked, or the app was opened again: the window comes back.
 pub(crate) fn show_main_window(cx: &mut App) {
     let main = cx
         .windows()
@@ -82,7 +78,6 @@ pub fn run() -> anyhow::Result<()> {
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 if keeps_running_without_windows(std::env::consts::OS) {
-                    // Keep the most recent ~24 MB warm so reopening the window shows Home artwork instantly.
                     crate::util::image_cache::trim_to(24 * 1024 * 1024, cx);
                     crate::util::blur::clear_caches();
                     crate::features::collection::clear_stale_collections();
@@ -115,7 +110,6 @@ fn open_main_window(cx: &mut App) {
                     px(layout::MAC_TRAFFIC_LIGHTS.1),
                 )
             } else {
-                // elsewhere the shell draws its own window controls
                 gpui::point(px(-100.), px(-100.))
             }),
         }),
@@ -179,7 +173,11 @@ impl Render for Root {
             .size_full()
             .font_family(font::SANS)
             .text_color(cx.colors().text_primary)
-            .child(if edge_to_edge { frame } else { frame.rounded(radius::ITEM) })
+            .child(if edge_to_edge {
+                frame
+            } else {
+                frame.rounded(radius::ITEM)
+            })
     }
 }
 

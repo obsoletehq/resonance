@@ -1,6 +1,3 @@
-//! Port of `canvas/{wrapRuns,scrollPlan,scrollFollow,scrollMotion}.ts`: where rows go and how the
-//! view moves to them. Times are milliseconds of the frame clock or of the track, as named.
-
 use super::model::Line;
 use crate::util::ease::cubic_bezier;
 
@@ -14,14 +11,12 @@ const MAX_DURATION_MS: f32 = 1900.;
 const WHEEL_SMOOTHING_MS: f32 = 70.;
 const MIN_GLIDE_PX: f32 = 2.;
 
-/// A word to place: its advance, and whether a row may end after it (it is a space).
 #[derive(Clone, Copy, Debug)]
 pub struct Run {
     pub width: f32,
     pub space: bool,
 }
 
-/// `(row, x)` of every run, breaking before a word that does not fit.
 pub fn wrap(runs: &[Run], max_width: f32) -> Vec<(usize, f32)> {
     let mut placed = Vec::with_capacity(runs.len());
     let (mut row, mut x) = (0, 0.);
@@ -31,7 +26,6 @@ pub fn wrap(runs: &[Run], max_width: f32) -> Vec<(usize, f32)> {
             x = 0.;
         }
         placed.push((row, x));
-        // spaces at the start of a row are dropped
         if !run.space || x > 0. {
             x += run.width;
         }
@@ -39,7 +33,6 @@ pub fn wrap(runs: &[Run], max_width: f32) -> Vec<(usize, f32)> {
     placed
 }
 
-/// The vertical span of a laid out line.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Span {
     pub top: f32,
@@ -70,7 +63,6 @@ fn active_lines(lines: &[Line], time: i64) -> Vec<usize> {
     active
 }
 
-/// The scroll position that shows the sung lines at 37% of the height (`scrollTarget`).
 pub fn scroll_target(lines: &[Line], spans: &[Span], time: i64, viewport: f32) -> Option<Target> {
     if lines.is_empty() || lines.len() != spans.len() {
         return None;
@@ -111,7 +103,6 @@ pub fn scroll_target(lines: &[Line], spans: &[Span], time: i64, viewport: f32) -
     })
 }
 
-/// The furthest the view scrolls: the last line can reach the reading position.
 pub fn max_scroll(spans: &[Span], viewport: f32) -> f32 {
     let Some(last) = spans.last() else {
         return 0.;
@@ -125,7 +116,6 @@ pub fn max_scroll(spans: &[Span], viewport: f32) -> f32 {
     (content + bottom.ceil() - viewport).max(0.)
 }
 
-/// Decides when the view has to move (`ScrollFollower`).
 #[derive(Default)]
 pub struct Follower {
     committed: Vec<usize>,
@@ -138,7 +128,6 @@ impl Follower {
         *self = Self::default();
     }
 
-    /// `(scroll_top, anchor)` when a new line came in, one ended, or the time jumped.
     pub fn decide(
         &mut self,
         lines: &[Line],
@@ -186,7 +175,6 @@ fn glide_duration(relative: i64, delta: f32) -> f32 {
     BASE_DURATION_MS + (distance + 2.).ln() * 80. + (distance + 1.) * 20.
 }
 
-/// The scroll position with its per-line glides and the smoothed wheel (`ScrollMotion`).
 #[derive(Default)]
 pub struct Motion {
     pub position: f32,
@@ -250,7 +238,6 @@ impl Motion {
         }
     }
 
-    /// How far line `index` still trails behind the position.
     pub fn offset_for(&self, index: usize, now: f32) -> f32 {
         let easing = cubic_bezier(0.86, 0., 0.2, 1.);
         self.glides

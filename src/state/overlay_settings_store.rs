@@ -1,5 +1,3 @@
-//! Port of `overlay/store/overlaySettingsStore.ts`.
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -9,7 +7,6 @@ use crate::storage;
 const STORAGE_KEY: &str = "resonance_overlay_settings_v1";
 const DEFAULT_SHORTCUT: &str = "Alt+Shift+O";
 
-// the `Top*` prefix is the shared corner family; renaming the public variants is not worth it
 #[allow(clippy::enum_variant_names)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -20,7 +17,6 @@ pub enum OverlayPosition {
     TopRight,
 }
 
-/// The values of the store.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OverlayValues {
@@ -31,10 +27,8 @@ pub struct OverlayValues {
     pub always_on_top: bool,
     pub auto_show_on_blur: bool,
     pub remember_position: bool,
-    /// The lyrics tray under the overlay card.
     pub show_lyrics: bool,
     pub open_main_on_double_click: bool,
-    /// The pixel mascot easter egg.
     pub mascot: bool,
     pub mascot_unlocked: bool,
 }
@@ -62,7 +56,6 @@ impl OverlayValues {
     }
 }
 
-/// Settings of the miniplayer overlay.
 pub struct OverlaySettings {
     values: OverlayValues,
 }

@@ -1,5 +1,3 @@
-//! The lyrics of the current track: `lyricsStore.ts` and the loading half of `playerEngine.ts`.
-
 use std::sync::Arc;
 
 use gpui::{App, AppContext as _, Context, Entity, Global, Subscription, Task};
@@ -17,18 +15,14 @@ use crate::{
     },
 };
 
-/// What there is to show for the track.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Phase {
-    /// No track.
     #[default]
     Idle,
     Loading,
     Ready(Arc<Lyrics>),
     Instrumental,
-    /// The track has none.
     Missing,
-    /// The request failed; the i18n key of the reason.
     Failed(&'static str),
 }
 
@@ -36,7 +30,6 @@ pub enum Phase {
 pub struct LyricsState {
     track: Option<Track>,
     phase: Phase,
-    /// Set while the text was chosen by the user, not found.
     chosen: Option<Origin>,
     /// Bumped whenever the text or its offset changes.
     version: u64,
@@ -48,7 +41,6 @@ struct Shared(Entity<LyricsState>);
 
 impl Global for Shared {}
 
-/// A text that only says the track has no words.
 fn classify(lyrics: Lyrics) -> Phase {
     let mut texts = lyrics
         .lines
@@ -65,7 +57,6 @@ fn classify(lyrics: Lyrics) -> Phase {
 }
 
 impl LyricsState {
-    /// The one instance; created on first use, it then follows the player.
     pub fn global(cx: &mut App) -> Entity<Self> {
         if let Some(shared) = cx.try_global::<Shared>() {
             return shared.0.clone();
@@ -103,12 +94,10 @@ impl LyricsState {
         }
     }
 
-    /// How the shown text was chosen, `None` for one found by itself.
     pub fn chosen(&self) -> Option<Origin> {
         self.chosen
     }
 
-    /// Shows progressive in-memory lyrics while recognition is still streaming, without saving.
     pub fn preview(&mut self, track_id: &str, lyrics: Lyrics, cx: &mut Context<Self>) {
         if self.chosen.is_some()
             || !self
@@ -123,7 +112,6 @@ impl LyricsState {
         self.changed(cx);
     }
 
-    /// Discards an unfinished preview when streaming recognition is cancelled or fails.
     pub fn clear_preview(&mut self, track_id: &str, cx: &mut Context<Self>) {
         if self.chosen.is_some()
             || !self
@@ -136,9 +124,7 @@ impl LyricsState {
         self.load(cx);
     }
 
-    /// Keeps `chosen` as the lyrics of a track, and shows it if that is the current one.
     pub fn choose(&mut self, track_id: &str, chosen: ChosenLyrics, cx: &mut Context<Self>) {
-        // the text has a timing of its own
         LyricsPrefs::global(cx).update(cx, |prefs, cx| prefs.reset_offset(track_id, cx));
         if self
             .track
@@ -159,7 +145,6 @@ impl LyricsState {
         .detach();
     }
 
-    /// Goes back to the text the sources have.
     pub fn forget_choice(&mut self, track_id: &str, cx: &mut Context<Self>) {
         LyricsPrefs::global(cx).update(cx, |prefs, cx| prefs.reset_offset(track_id, cx));
         let id = track_id.to_owned();
@@ -185,7 +170,6 @@ impl LyricsState {
         self.version
     }
 
-    /// The user's offset for this track.
     pub fn offset_ms(&self, cx: &App) -> i64 {
         self.track.as_ref().map_or(0, |track| {
             LyricsPrefs::global(cx).read(cx).offset(&track.id)
@@ -203,12 +187,10 @@ impl LyricsState {
         self.set_offset(next, cx);
     }
 
-    /// The lines as the view draws them.
     pub fn model(&self, cx: &App) -> Option<model::Model> {
         Some(model::build(self.lyrics()?, self.offset_ms(cx)))
     }
 
-    /// Asks again, after an error or a report.
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         self.load(cx);
     }
@@ -236,8 +218,6 @@ impl LyricsState {
         }
     }
 
-    /// The chosen text, else the downloaded copy, the stored one and then the sources. Replacing the task cancels the
-    /// request of the previous track.
     fn load(&mut self, cx: &mut Context<Self>) {
         self.load = None;
         self.chosen = None;
@@ -247,7 +227,6 @@ impl LyricsState {
         };
         let read_saved = SavedTracks::global(cx).read(cx).lyrics_reader(&track.id);
         self.show(Phase::Loading, cx);
-        // a file without tags has only its name to search for
         let nameless = track.is_local() && track.artists_line().is_empty();
         let id = track.id.clone();
         self.load = Some(cx.spawn(async move |this, cx| {

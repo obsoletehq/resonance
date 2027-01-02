@@ -1,8 +1,5 @@
-//! How far two lengths are apart (`shared/media/matching/duration.ts`).
-
 pub const DISQUALIFY_DELTA_MS: u64 = 15_000;
 
-/// `None` when either length is unknown (0).
 pub fn duration_delta(left: u64, right: u64) -> Option<u64> {
     (left > 0 && right > 0).then(|| left.abs_diff(right))
 }

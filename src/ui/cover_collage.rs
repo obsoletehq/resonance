@@ -1,6 +1,3 @@
-//! `CoverCollage` of `PlaylistCard.tsx`, the covers of the built-in collections and
-//! `features/library/lib/likesCoverPalette.ts`.
-
 use std::sync::{Arc, LazyLock};
 
 use gpui::{
@@ -16,7 +13,6 @@ use crate::{
     util::color::{hsl_to_rgb, parse_hex, rgb_to_hsl},
 };
 
-/// A playlist cover made of up to four track covers; fills its parent.
 #[derive(IntoElement)]
 pub struct CoverCollage {
     urls: Vec<SharedString>,
@@ -35,13 +31,11 @@ impl CoverCollage {
         }
     }
 
-    /// Radius of the outer corners.
     pub fn radius(mut self, radius: Pixels) -> Self {
         self.radius = radius;
         self
     }
 
-    /// Side of the whole collage on screen; picks the downloaded size.
     pub fn display_size(mut self, side: Pixels) -> Self {
         self.display = side;
         self
@@ -115,7 +109,6 @@ impl RenderOnce for CoverCollage {
     }
 }
 
-/// The built-in collections that have their own artwork.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LibraryCoverKind {
     Likes,
@@ -124,7 +117,6 @@ pub enum LibraryCoverKind {
 }
 
 impl LibraryCoverKind {
-    /// The embedded asset of the dark theme.
     pub fn asset(self) -> &'static str {
         match self {
             Self::Likes => "images/likes-cover.svg",
@@ -134,7 +126,6 @@ impl LibraryCoverKind {
     }
 }
 
-/// The cover of likes, cached songs or local files, following the theme; fills its parent.
 #[derive(IntoElement)]
 pub struct LibraryCover {
     kind: LibraryCoverKind,
@@ -221,7 +212,6 @@ fn lerp(from: f32, to: f32, t: f32) -> f32 {
     from + (to - from) * t
 }
 
-/// The likes artwork tinted by two colors; `vividness` is `util::color::vividness` of the source.
 pub fn likes_cover_svg(color1: [u8; 3], color2: [u8; 3], t: f32) -> String {
     let (h1, s1, _) = hsl(color1);
     let (h2, s2, _) = hsl(color2);
@@ -247,7 +237,6 @@ pub fn likes_cover_svg(color1: [u8; 3], color2: [u8; 3], t: f32) -> String {
         .replace(GLOW_LEFT, &hex(h1, s1.max(0.4), lerp(0.36, 0.5, t)))
 }
 
-/// The light theme likes artwork.
 pub fn light_likes_cover_svg(color1: [u8; 3], color2: [u8; 3]) -> String {
     let (h1, s1, _) = hsl(color1);
     let (h2, s2, _) = hsl(color2);
@@ -261,7 +250,6 @@ pub fn light_likes_cover_svg(color1: [u8; 3], color2: [u8; 3]) -> String {
         .replace(GLOW_LEFT, &hex(h1, s1.max(0.5), 0.6))
 }
 
-/// The likes artwork with its hues rotated to the accent `color`.
 pub fn accent_backdrop_svg(color: [u8; 3]) -> String {
     let (accent_hue, accent_saturation, _) = hsl(color);
     let stock = |value: &str| hsl(parse_hex(value).unwrap_or_default());
@@ -275,7 +263,6 @@ pub fn accent_backdrop_svg(color: [u8; 3]) -> String {
         })
 }
 
-/// The light theme cached songs artwork.
 pub fn light_cached_cover_svg() -> String {
     source(LibraryCoverKind::Cached)
         .replacen(SHADE, LIGHT_SHADE, 1)
@@ -290,7 +277,6 @@ pub fn light_cached_cover_svg() -> String {
         .replace("#FF5A2E", "#FF6E47")
 }
 
-/// The light theme local files artwork.
 pub fn light_local_files_cover_svg() -> String {
     source(LibraryCoverKind::LocalFiles)
         .replacen(SHADE, LIGHT_SHADE, 1)

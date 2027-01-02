@@ -1,6 +1,3 @@
-//! Ports of `playerStateMachine`, `playlistShuffle.engine`, `radioPlayback` and
-//! `withoutUnavailable` tests.
-
 use std::collections::HashSet;
 
 use super::*;

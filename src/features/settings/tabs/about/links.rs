@@ -1,5 +1,3 @@
-//! `AboutTabLinks.tsx`.
-
 use gpui::{App, FontWeight, IntoElement, div, prelude::*, px, svg};
 
 use crate::{

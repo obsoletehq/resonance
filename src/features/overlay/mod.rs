@@ -1,5 +1,3 @@
-//! The now-playing overlay window: port of `electron/overlay.ts` and `useOverlaySync.ts`.
-
 mod backdrop;
 mod glyphs;
 mod lyrics_tray;
@@ -79,7 +77,6 @@ fn change(cx: &mut App, apply: impl FnOnce(&mut Presence, &App)) {
     cx.defer(sync);
 }
 
-/// The toggle shortcut: shows the overlay, or puts it away.
 pub fn toggle(cx: &mut App) {
     change(cx, |presence, cx| {
         let values = OverlaySettings::global(cx).read(cx).values();
@@ -87,7 +84,6 @@ pub fn toggle(cx: &mut App) {
     });
 }
 
-/// For the window controls: call when the main window is minimized.
 pub fn main_window_minimized(cx: &mut App) {
     change(cx, |presence, cx| {
         let values = OverlaySettings::global(cx).read(cx).values();
@@ -95,7 +91,6 @@ pub fn main_window_minimized(cx: &mut App) {
     });
 }
 
-/// Brings the main window up (`F`, or a double click on the card).
 fn focus_main_window(cx: &mut App) {
     let Some(main) = overlay(cx).and_then(|overlay| overlay.read(cx).main) else {
         return;
@@ -120,7 +115,6 @@ fn close(cx: &mut App) {
     }
 }
 
-/// Makes the window agree with the settings and the reasons to show it.
 fn sync(cx: &mut App) {
     let Some(overlay) = overlay(cx) else { return };
     let values = OverlaySettings::global(cx).read(cx).values().clone();
@@ -135,7 +129,6 @@ fn sync(cx: &mut App) {
         show_lyrics: values.show_lyrics,
         always_on_top: values.always_on_top,
     };
-    // a window on its way is looked at again when it has arrived
     if overlay.read(cx).opening.is_some() {
         return;
     }
@@ -148,7 +141,6 @@ fn sync(cx: &mut App) {
                 open_window(shape, &overlay, cx);
             }
         }
-        // nothing to show without a track
         None if wanted && has_track(cx) => open_window(shape, &overlay, cx),
         None => {}
     }
@@ -156,7 +148,6 @@ fn sync(cx: &mut App) {
 
 fn open_window(shape: Shape, overlay: &Entity<Overlay>, cx: &mut App) {
     let main = overlay.read(cx).main;
-    // on the display of the main window
     let display = main
         .and_then(|main| {
             main.update(cx, |_, window, cx| window.display(cx))
@@ -221,7 +212,6 @@ fn open_window(shape: Shape, overlay: &Entity<Overlay>, cx: &mut App) {
     overlay.update(cx, |this, _| this.opening = Some(opening));
 }
 
-/// Keeps where the overlay was dragged to.
 fn follow_position(opened_at: Point<Pixels>, window: &mut Window, cx: &mut Context<OverlayPlayer>) {
     let mut last = opened_at;
     cx.observe_window_bounds(window, move |_, window, _| {
@@ -269,7 +259,6 @@ pub fn init(cx: &mut App) {
 
     let subscriptions = vec![
         cx.observe(&settings, |_, cx| cx.defer(sync)),
-        // a track that arrives while the overlay is wanted opens it
         cx.observe(&player, |player, cx| {
             let track = player.read(cx).current_track().is_some();
             let waiting = overlay(cx).is_some_and(|overlay| overlay.read(cx).window.is_none());
@@ -277,7 +266,6 @@ pub fn init(cx: &mut App) {
                 cx.defer(sync);
             }
         }),
-        // the main window is the one that holds the app's frame
         cx.observe_new::<AppFrame>(|_, window, cx| {
             let Some(window) = window else { return };
             let Some(state) = overlay(cx) else { return };
@@ -302,7 +290,6 @@ pub fn init(cx: &mut App) {
                 (this.main.map(|main| main.window_id()), own)
             };
             if own == Some(closed) {
-                // closed from outside (Cmd+W): stays away until asked for again
                 overlay.update(cx, |this, _| {
                     this.window = None;
                     this.presence = Presence::default();
@@ -312,7 +299,6 @@ pub fn init(cx: &mut App) {
                 close(cx);
             }
         }),
-        // GPUI has no system-wide shortcuts: the toggle works while a Resonance window has the keys
         cx.observe_keystrokes(|event, _, cx| {
             if Shortcuts::global(cx).read(cx).is_recording() {
                 return;

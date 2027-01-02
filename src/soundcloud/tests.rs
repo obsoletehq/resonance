@@ -1,5 +1,3 @@
-//! Parsing of invented SoundCloud answers.
-
 use std::collections::HashSet;
 
 use serde_json::json;
@@ -37,7 +35,6 @@ fn reads_a_track() {
     assert!(track.explicit && !track.unavailable);
     assert_eq!(native_id(&track.id), Some(42));
     assert_eq!(native_id("dQw4w9WgXcQ"), None);
-    // long playlists list the rest by id only
     assert_eq!(parse_track(&json!({ "id": 43, "kind": "track" })), None);
 }
 
@@ -233,7 +230,6 @@ fn audio_comes_from_soundcloud_only() {
     )));
 }
 
-/// Needs the network: `cargo test live_soundcloud -- --ignored --nocapture`.
 #[tokio::test]
 #[ignore = "talks to SoundCloud"]
 async fn live_soundcloud() {
@@ -274,13 +270,11 @@ fn a_track_with_only_encrypted_streams_is_protected() {
     assert!(!media::is_protected(&json!({})));
 }
 
-/// Needs the network: `cargo test live_covers -- --ignored --nocapture`.
 #[tokio::test]
 #[ignore = "talks to SoundCloud"]
 async fn live_covers() {
     let query = [("q", "my favorites"), ("limit", "10")];
     let found = client::get("/search/playlists", &query).await.unwrap();
-    // as in a list of likes: neither artwork nor tracks
     let mut playlists: Vec<_> = crate::innertube::json::items(&found, "collection")
         .iter()
         .filter_map(account::release)

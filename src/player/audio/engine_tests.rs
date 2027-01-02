@@ -1,5 +1,3 @@
-//! The decode thread against a sink that the test drains: no audio device is opened.
-
 use std::{
     path::PathBuf,
     thread,
@@ -36,12 +34,12 @@ fn wav() -> PathBuf {
         bytes.extend(sample.to_le_bytes());
         bytes.extend(sample.to_le_bytes());
     }
-    let path = std::env::temp_dir().join(format!("resonance-engine-test-{}.wav", std::process::id()));
+    let path =
+        std::env::temp_dir().join(format!("resonance-engine-test-{}.wav", std::process::id()));
     std::fs::write(&path, bytes).expect("writes the fixture");
     path
 }
 
-/// Consumes about 10 ms of audio; returns the loudest sample.
 fn drain(engine: &Engine, render: &mut Option<Render>) -> f32 {
     let mut out = [0.0f32; 960];
     if let Some(ring) = engine.shared.ring.lock().clone() {

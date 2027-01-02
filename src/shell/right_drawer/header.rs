@@ -1,5 +1,3 @@
-//! Port of `RightDrawerHeader.tsx`: title, track count and the queue's three actions.
-
 use gpui::{
     App, ElementId, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px, svg,
 };
@@ -11,7 +9,6 @@ use crate::{
     ui,
 };
 
-/// The plural category of `count` in the active locale, for `common.tracks_{category}`.
 fn plural_category(locale: &str, count: usize) -> &'static str {
     let (ten, hundred) = (count % 10, count % 100);
     let few = (2..=4).contains(&ten) && !(12..=14).contains(&hundred);
@@ -29,7 +26,6 @@ fn plural_category(locale: &str, count: usize) -> &'static str {
     }
 }
 
-/// `t("common.tracks", { count })`.
 fn tracks_label(count: usize) -> SharedString {
     let key = format!("common.tracks_{}", plural_category(i18n::locale(), count));
     let number = count.to_string();
@@ -87,7 +83,6 @@ fn action(
     button.child(glyph)
 }
 
-/// The drawer's title row.
 pub(super) fn queue_header(cx: &App) -> impl IntoElement + use<> {
     let colors = cx.colors();
     let state = Player::global(cx).read(cx).state();

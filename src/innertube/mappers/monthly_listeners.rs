@@ -1,5 +1,3 @@
-//! Audience counts in any locale spelling (`monthlyListeners.ts`).
-
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -27,7 +25,6 @@ fn matches(pattern: &Option<Regex>, text: &str) -> bool {
         .is_some_and(|pattern| pattern.is_match(text))
 }
 
-/// The number at the start of `text`, like `Number.parseFloat`.
 fn leading_number(text: &str) -> Option<f64> {
     let mut dot = false;
     let end = text
@@ -71,7 +68,6 @@ fn multiplier(suffix: &str) -> f64 {
     }
 }
 
-/// "1.2M monthly audience" → 1200000.
 pub fn parse_monthly_listeners_count(value: &str) -> Option<u64> {
     let captures = [&ATTACHED, &WORDED, &PLAIN]
         .into_iter()

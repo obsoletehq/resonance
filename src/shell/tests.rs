@@ -1,5 +1,3 @@
-//! Pictures of the frame with its keys.
-
 use std::time::Duration;
 
 use gpui::{
@@ -22,7 +20,6 @@ use crate::{
 
 const SETTLED: Duration = Duration::from_millis(900);
 
-/// Puts a paused session into storage, so the mini player shows without a sound.
 fn store_session() {
     let data = std::env::temp_dir().join(format!("resonance-snapshot-{}", std::process::id()));
     // SAFETY: snapshots run with --test-threads=1.
@@ -55,7 +52,6 @@ fn open(width: f32, height: f32, mode: ThemeMode, route: Route) -> Snapshot {
     shot
 }
 
-/// Some playlists, the second one pinned.
 fn fill_library(shot: &mut Snapshot) {
     shot.update(|_, cx| {
         let ids: Vec<String> = Library::global(cx).update(cx, |library, cx| {
@@ -117,13 +113,19 @@ fn snapshot_shell_dark() {
     shot.settle(SETTLED);
     save(&mut shot, "shell-dark");
 
-    // the context menu of the first playlist
     send(
         &mut shot,
         PlatformInput::MouseDown(MouseDownEvent {
             button: MouseButton::Right,
             // the playlist sits higher on macOS, where the sidebar logo is hidden
-            position: point(px(33.), px(if cfg!(target_os = "macos") { 390. } else { 409. })),
+            position: point(
+                px(33.),
+                px(if cfg!(target_os = "macos") {
+                    390.
+                } else {
+                    409.
+                }),
+            ),
             modifiers: Modifiers::default(),
             click_count: 1,
             first_mouse: false,
@@ -132,7 +134,6 @@ fn snapshot_shell_dark() {
     save(&mut shot, "shell-menu-dark");
     press(&mut shot, "escape");
 
-    // files dragged over the window
     let at = point(px(600.), px(390.));
     shot.update(|window, cx| {
         let paths = ExternalPaths(vec!["/tmp/a.mp3".into(), "/tmp/b.mp3".into()].into());

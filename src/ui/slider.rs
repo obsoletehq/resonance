@@ -1,5 +1,3 @@
-//! Port of `Slider.tsx`, and the drag tracking shared with the color field.
-
 use std::rc::Rc;
 
 use gpui::{
@@ -11,14 +9,12 @@ use gpui::{
 use super::{control_focus, focus_ring};
 use crate::theme::{self, ActiveTheme, radius};
 
-/// A pointer drag over one surface that goes on outside of it.
 #[derive(Default)]
 pub(crate) struct Drag {
     pub(crate) bounds: Bounds<Pixels>,
     pub(crate) dragging: bool,
 }
 
-/// The drag state kept for the control with this id.
 pub(crate) fn use_drag(id: &ElementId, window: &mut Window, cx: &mut App) -> Entity<Drag> {
     let key = ElementId::NamedChild(std::sync::Arc::new(id.clone()), "drag".into());
     window.use_keyed_state(key, cx, |_, _| Drag::default())
@@ -27,8 +23,6 @@ pub(crate) fn use_drag(id: &ElementId, window: &mut Window, cx: &mut App) -> Ent
 type MoveHandler = Rc<dyn Fn(Point<Pixels>, Bounds<Pixels>, &mut Window, &mut App)>;
 type EndHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// Child that fills the surface: a press on it reports positions until the button is released,
-/// wherever the pointer goes.
 pub(crate) fn drag_surface(
     drag: &Entity<Drag>,
     on_move: MoveHandler,
@@ -91,7 +85,6 @@ fn end_drag(drag: &Entity<Drag>, on_end: &EndHandler, window: &mut Window, cx: &
     on_end(window, cx);
 }
 
-/// Where `x` falls along a span, from 0 to 1.
 pub(crate) fn ratio(x: Pixels, start: Pixels, length: Pixels) -> f32 {
     if length <= px(0.) {
         return 0.;
@@ -99,7 +92,6 @@ pub(crate) fn ratio(x: Pixels, start: Pixels, length: Pixels) -> f32 {
     ((x - start) / length).clamp(0., 1.)
 }
 
-/// `value` snapped to a step of the range, with the step's number of decimals.
 pub(crate) fn snap(value: f32, min: f32, max: f32, step: f32) -> f32 {
     let step = if step > 0. { step } else { 1. };
     let stepped = f64::from(((value - min) / step).round()) * f64::from(step) + f64::from(min);
@@ -111,7 +103,6 @@ pub(crate) fn snap(value: f32, min: f32, max: f32, step: f32) -> f32 {
     (((stepped * scale).round() / scale) as f32).clamp(min, max.max(min))
 }
 
-/// The value a key press moves to, if the key is one the slider handles.
 pub(crate) fn key_step(key: &str, value: f32, min: f32, max: f32, step: f32) -> Option<f32> {
     let next = match key {
         "right" | "up" => value + step,
@@ -129,7 +120,6 @@ struct SliderState {
     value: Option<f32>,
 }
 
-/// A horizontal slider with an optional label and value text. `Styled` sets its width.
 #[derive(IntoElement)]
 pub struct Slider {
     id: ElementId,
@@ -148,7 +138,6 @@ pub struct Slider {
 }
 
 impl Slider {
-    /// A 0..100 slider in steps of 1.
     pub fn new(id: impl Into<ElementId>, value: f32) -> Self {
         Self {
             id: id.into(),
@@ -167,61 +156,51 @@ impl Slider {
         }
     }
 
-    /// Lowest value.
     pub fn min(mut self, min: f32) -> Self {
         self.min = min;
         self
     }
 
-    /// Highest value.
     pub fn max(mut self, max: f32) -> Self {
         self.max = max;
         self
     }
 
-    /// Granularity.
     pub fn step(mut self, step: f32) -> Self {
         self.step = step;
         self
     }
 
-    /// Appended to the shown value.
     pub fn unit(mut self, unit: impl Into<SharedString>) -> Self {
         self.unit = unit.into();
         self
     }
 
-    /// Replaces the shown value text.
     pub fn format_value(mut self, format: impl Fn(f32) -> SharedString + 'static) -> Self {
         self.format = Some(Rc::new(format));
         self
     }
 
-    /// Text before the track.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
-    /// Whether the value is printed after the track.
     pub fn show_value(mut self, show: bool) -> Self {
         self.show_value = show;
         self
     }
 
-    /// Dims the slider and ignores input.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
-    /// Runs for every value picked while dragging, clicking or pressing keys.
     pub fn on_change(mut self, handler: impl Fn(f32, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(handler));
         self
     }
 
-    /// Runs once with the final value when a drag ends or a key is pressed.
     pub fn on_release(mut self, handler: impl Fn(f32, &mut Window, &mut App) + 'static) -> Self {
         self.on_release = Some(Rc::new(handler));
         self

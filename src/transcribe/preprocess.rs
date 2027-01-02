@@ -13,48 +13,38 @@ use crate::{
 /// 20 ms analysis frame at 16 kHz (50 Hz).
 const FRAME_MS: usize = 20;
 const FRAME_SAMPLES: usize = (SAMPLE_RATE as usize * FRAME_MS) / 1000;
-/// Fast first chunk (8-12 s) so live UI previews appear quickly.
 const FIRST_MIN_CHUNK_FRAMES: usize = 8 * 1000 / FRAME_MS;
 const FIRST_MAX_CHUNK_FRAMES: usize = 12 * 1000 / FRAME_MS;
 /// Subsequent chunks (15-28 s, strictly < 29 s to avoid Whisper's 30 s boundary bug).
 const MIN_CHUNK_FRAMES: usize = 15 * 1000 / FRAME_MS;
 const MAX_CHUNK_FRAMES: usize = 28 * 1000 / FRAME_MS;
-/// 400 ms moving window used to locate energy valleys for clean cuts.
 const VALLEY_FRAMES: usize = 400 / FRAME_MS;
-/// Overlap when cutting inside a confirmed low-energy valley (1.5 s).
 const SILENCE_OVERLAP_FRAMES: usize = 1_500 / FRAME_MS;
-/// Wider overlap when forced to cut mid-phrase without a clean valley (3.0 s).
 const PHRASE_OVERLAP_FRAMES: usize = 3_000 / FRAME_MS;
 const BRIDGE_GAP_FRAMES: usize = 1_500 / FRAME_MS;
 const PAD_FRAMES: usize = 400 / FRAME_MS;
 const MIN_ISLAND_FRAMES: usize = 500 / FRAME_MS;
 
-/// Absolute floor (~-36 dBFS) a window's p95 RMS must exceed before updating `TrackRms`.
 const VOCAL_REF_FLOOR: f32 = 0.015;
 /// Chunks more than ~22 dB below track p95 RMS are skipped as instrumental bleed/reverb.
 const BLEED_RATIO: f32 = 0.08;
-/// Acoustic floor relative to track p95 RMS required to allow a Pass 2 temperature retry.
 const RETRY_RATIO: f32 = 0.15;
 const TARGET_RMS: f32 = 0.125;
 /// Conservative +6 dB cap once warmed up; cold start caps at 1.0x (0 dB).
 const MAX_GAIN: f32 = 2.0;
 const SILENCE_RMS: f32 = 0.002;
 
-/// Tighter onset snapping search window: [-120 ms, +60 ms], line-initial only after >= 300 ms gap.
 const ONSET_BACK_FRAMES: usize = 120 / FRAME_MS;
 const ONSET_FWD_FRAMES: usize = 60 / FRAME_MS;
 const LINE_INITIAL_MIN_GAP_MS: u64 = 300;
 
-/// Hybrid Silero VAD v6.2.0 hysteresis parameters (on 20 ms frame grid).
 const VAD_POS_THOLD: f32 = 0.35;
 const VAD_NEG_THOLD: f32 = 0.15;
 const VAD_MIN_SILENCE_FRAMES: usize = 600 / FRAME_MS;
 const VAD_SPEECH_PAD_FRAMES: usize = 240 / FRAME_MS;
 const VAD_INSTRUMENTAL_MAX: f32 = 0.20;
-/// Long non-speech runs (>= 3 s) on raw mixes are marked inactive so loud intros/bridges skip.
 const VAD_RAW_NON_SPEECH_SKIP_FRAMES: usize = 3_000 / FRAME_MS;
 
-/// LCS overlap matching parameters.
 const OVERLAP_WINDOW_PAD_MS: u64 = 1_500;
 const OVERLAP_MATCH_TOLERANCE_MS: u64 = 1_200;
 const SINGLE_MATCH_TOLERANCE_MS: u64 = 500;
@@ -75,7 +65,8 @@ impl VocalEnvelope {
         let mut rms = Vec::with_capacity(n_frames);
         let mut onset = Vec::with_capacity(n_frames);
         let mut prev = 0.0_f32;
-        for frame in samples_16k.chunks_exact(FRAME_SAMPLES) {
+        let (frames, _) = samples_16k.as_chunks::<FRAME_SAMPLES>();
+        for frame in frames {
             let mut sum_sq = 0.0_f32;
             for &sample in frame {
                 let y = lpf.step(hpf.step(sample));
@@ -107,14 +98,12 @@ impl VocalEnvelope {
             Some(vad) => {
                 let mask = silero_hysteresis_mask(vad);
                 if isolated {
-                    // OR gate on isolated vocals: preserves sustained vibrato notes.
                     self.rms
                         .iter()
                         .zip(&mask)
                         .filter(|&(&r, &s)| s || r > threshold)
                         .count()
                 } else {
-                    // On raw mixes, trust Silero speech mask so pure instrumentals stay low.
                     mask.iter().filter(|&&s| s).count()
                 }
             }
@@ -144,7 +133,6 @@ impl TrackRms {
         }
     }
 
-    /// Minimum pre-normalization RMS required to allow a Pass 2 temperature retry.
     pub fn retry_floor(&self) -> f32 {
         self.p95
             .map_or(VOCAL_REF_FLOOR, |p| (p * RETRY_RATIO).max(SILENCE_RMS))
@@ -158,10 +146,6 @@ pub fn chunk_rms(samples: &[f32]) -> f32 {
     (samples.iter().map(|&s| s * s).sum::<f32>() / samples.len() as f32).sqrt()
 }
 
-/// Normalizes a chunk conservatively relative to `track_rms`.
-///
-/// Returns `None` when the chunk is silent or >22 dB below the track's vocal p95 (instrumental
-/// bleed/reverb). During cold start (`track_rms.p95.is_none()`), gain is capped at `1.0x` (0 dB).
 pub fn normalize_chunk_relative(samples: &[f32], track_rms: &TrackRms) -> Option<Vec<f32>> {
     if samples.is_empty() {
         return None;
@@ -192,7 +176,6 @@ pub fn normalize_chunk_relative(samples: &[f32], track_rms: &TrackRms) -> Option
 pub struct Chunk {
     pub start: usize,
     pub end: usize,
-    /// Samples overlapping with the previous chunk (`0` when starting a new island).
     pub overlap_with_prev: usize,
 }
 
@@ -204,8 +187,6 @@ fn activity_threshold(rms: &[f32], isolated: bool) -> f32 {
     }
 }
 
-/// Hysteresis speech mask on 20 ms Silero VAD probabilities:
-/// turns ON at `>= 0.35`, stays ON until `< 0.15` for `>= 600 ms`, pads `±240 ms`.
 pub fn silero_hysteresis_mask(vad_20ms: &[f32]) -> Vec<bool> {
     let n = vad_20ms.len();
     let mut active = vec![false; n];
@@ -221,7 +202,6 @@ pub fn silero_hysteresis_mask(vad_20ms: &[f32]) -> Vec<bool> {
         } else if p < VAD_NEG_THOLD {
             silent_run += 1;
             if silent_run >= VAD_MIN_SILENCE_FRAMES {
-                // Retroactively clear the trailing silence frames that ended this speech run.
                 let clear_from = (i + 1).saturating_sub(silent_run);
                 active[clear_from..=i].fill(false);
                 triggered = false;
@@ -238,7 +218,6 @@ pub fn silero_hysteresis_mask(vad_20ms: &[f32]) -> Vec<bool> {
         let clear_from = n.saturating_sub(silent_run);
         active[clear_from..n].fill(false);
     }
-    // Apply ±240 ms speech padding.
     let mut padded = active.clone();
     for (i, &on) in active.iter().enumerate() {
         if on {
@@ -250,15 +229,15 @@ pub fn silero_hysteresis_mask(vad_20ms: &[f32]) -> Vec<bool> {
     padded
 }
 
-/// Finds the lowest 400 ms moving-average energy/VAD valley inside `[search_lo..search_hi]`.
-/// Returns `(split_frame, valley_avg_rms, valley_avg_vad)`.
 fn find_energy_valley(
     rms: &[f32],
     vad: Option<&[f32]>,
     search_lo: usize,
     search_hi: usize,
 ) -> (usize, f32, f32) {
-    let win = VALLEY_FRAMES.min(search_hi.saturating_sub(search_lo)).max(1);
+    let win = VALLEY_FRAMES
+        .min(search_hi.saturating_sub(search_lo))
+        .max(1);
     let half = win / 2;
     let max_rms = rms[search_lo..search_hi]
         .iter()
@@ -288,10 +267,6 @@ fn find_energy_valley(
     (best_frame, best_rms, best_vad)
 }
 
-/// Finds vocal-active regions and slices them at energy/VAD valleys:
-/// - Fast first chunk: 8-12 s for quick live previews.
-/// - Subsequent chunks: 15-28 s (strictly < 29 s).
-/// - Adaptive overlap: 1.5 s on confirmed silence valleys, 3.0 s on mid-phrase cuts.
 pub fn chunk_active(
     total_samples: usize,
     env: &VocalEnvelope,
@@ -323,8 +298,6 @@ pub fn chunk_active(
             .collect(),
         Some(mask) => {
             let mut flags: Vec<bool> = env.rms.iter().map(|&r| r > threshold).collect();
-            // On compressed raw mixes, loud instrumental intros/bridges stay above RMS threshold;
-            // clear long non-speech runs (>= 3 s where Silero is off) so they are skipped.
             let mut idx = 0;
             while idx < n {
                 if mask[idx] {
@@ -343,7 +316,6 @@ pub fn chunk_active(
         }
         None => env.rms.iter().map(|&r| r > threshold).collect(),
     };
-    // Bridge short pauses inside a phrase so a breath doesn't split an island.
     let mut last_on: Option<usize> = None;
     for i in 0..n {
         if active[i] {
@@ -370,7 +342,6 @@ pub fn chunk_active(
             i += 1;
         }
         if i - start >= MIN_ISLAND_FRAMES {
-            // On raw mixes with Silero VAD, skip islands that are purely instrumental beds.
             if !isolated
                 && let Some(v) = vad
                 && v[start..i].iter().copied().fold(0.0_f32, f32::max) < VAD_INSTRUMENTAL_MAX
@@ -445,8 +416,6 @@ pub fn chunk_active(
     chunks
 }
 
-/// Trims leading and trailing silence inside a single streaming window, returning `None` when the
-/// entire window is below the vocal threshold (pure instrumental intro/break/outro).
 pub fn trim_window(
     total_samples: usize,
     env: &VocalEnvelope,
@@ -466,8 +435,7 @@ pub fn trim_window(
         .filter(|v| v.len() == n)
         .map(silero_hysteresis_mask);
     let is_active = |idx: usize| -> bool {
-        env.rms[idx] > threshold
-            || (isolated && mask.as_ref().is_some_and(|m| m[idx]))
+        env.rms[idx] > threshold || (isolated && mask.as_ref().is_some_and(|m| m[idx]))
     };
     let first = (0..n).position(is_active)?;
     let last = (0..n).rposition(is_active)?;
@@ -484,7 +452,6 @@ pub fn trim_window(
     Some((start, end))
 }
 
-/// Shifts all line and word timestamps forward by `offset_ms`.
 pub fn shift_lines(lines: &mut [LyricLine], offset_ms: u64) {
     if offset_ms == 0 {
         return;
@@ -499,9 +466,6 @@ pub fn shift_lines(lines: &mut [LyricLine], offset_ms: u64) {
     }
 }
 
-/// Merges `next` chunk lines into `prev`, deduplicating across `[overlap_start_ms,
-/// overlap_end_ms]` using bounded NFKD-normalized LCS with midpoint splicing (and length-1
-/// false-match protection), falling back to the largest word gap inside the overlap.
 pub fn merge_chunk_lines(
     prev: &mut Vec<LyricLine>,
     mut next: Vec<LyricLine>,
@@ -549,7 +513,6 @@ pub fn merge_chunk_lines(
         .collect();
     next_words.truncate(MAX_LCS_WORDS);
 
-    // Bounded LCS DP over NFKD-normalized words within ±1.2 s tolerance.
     let m = prev_words.len();
     let n = next_words.len();
     if m > 0 && n > 0 {
@@ -581,7 +544,6 @@ pub fn merge_chunk_lines(
             }
         }
 
-        // Guard against length-1 false matches on short common words ("the", "I", "і", "не").
         let accept = match lcs.as_slice() {
             [] => false,
             [(pi, ni)] => {
@@ -592,8 +554,6 @@ pub fn merge_chunk_lines(
         };
 
         if accept {
-            // Splice at the midpoint of the matched LCS so both chunks contribute words with full
-            // acoustic context.
             let (pi, ni) = lcs[lcs.len() / 2];
             let (p_li, p_wi, _, _) = prev_words[pi];
             let (n_li, n_wi, _, _) = next_words[ni];
@@ -604,7 +564,6 @@ pub fn merge_chunk_lines(
         }
     }
 
-    // No reliable LCS match: split at the largest word gap inside the overlap, or midpoint.
     let mut in_overlap: Vec<u64> = prev
         .iter()
         .chain(next.iter())
@@ -638,7 +597,6 @@ pub fn snap_words(lines: &mut [LyricLine], env: &VocalEnvelope, isolated: bool) 
     let sustain_frames: usize = if isolated { 2 } else { 3 };
     let ratio: f32 = if isolated { 2.0 } else { 2.5 };
 
-    // Collect flat starts + ends so monotonicity and pre-word silence gaps are checked across lines.
     let mut flat: Vec<(usize, usize, u64, u64)> = Vec::new();
     for (li, line) in lines.iter().enumerate() {
         for (wi, word) in line.words.iter().enumerate() {
@@ -648,7 +606,6 @@ pub fn snap_words(lines: &mut [LyricLine], env: &VocalEnvelope, isolated: bool) 
     let count = flat.len();
     for idx in 0..count {
         let (_, wi, orig_ms, _) = flat[idx];
-        // Only snap line-initial words preceded by >= 300 ms of silence/gap.
         if wi != 0 {
             continue;
         }
@@ -675,7 +632,6 @@ pub fn snap_words(lines: &mut [LyricLine], env: &VocalEnvelope, isolated: bool) 
             if val <= min_onset || env.rms[f] <= global_rms_floor {
                 continue;
             }
-            // Reject single-frame percussive spikes (snares/claps): energy must stay elevated.
             let sustained = f + sustain_frames < n
                 && (1..=sustain_frames).all(|k| {
                     env.rms[f + k] >= env.rms[f] * 0.55 && env.rms[f + k] > global_rms_floor
@@ -894,7 +850,6 @@ mod tests {
 
     #[test]
     fn dynamic_valley_chunking_emits_fast_first_chunk_and_caps_under_29s() {
-        // 10s silent intro + 45s singing + 10s silent outro
         let mut audio = vec![0.0_f32; 10 * SAMPLE_RATE as usize];
         audio.extend(sine_wave(45, 0.3, 600.0));
         audio.extend(vec![0.0_f32; 10 * SAMPLE_RATE as usize]);
@@ -912,7 +867,6 @@ mod tests {
             let secs = (chunk.end - chunk.start) as f32 / SAMPLE_RATE as f32;
             assert!(secs < 29.0, "chunk exceeded 29s cap: {secs}s");
         }
-        // Mid-phrase cut (no silence valley) uses wider 3.0s overlap.
         let overlap_secs = chunks[1].overlap_with_prev as f32 / SAMPLE_RATE as f32;
         assert!(
             overlap_secs >= 2.5,
@@ -950,22 +904,17 @@ mod tests {
 
     #[test]
     fn silero_hysteresis_bridges_short_dips_and_skips_instrumental_beds() {
-        // 10 frames speech (0.6), 10 frames brief dip (0.05 < 600ms min silence), 10 frames speech,
-        // then 50 frames silence (1000ms >= 600ms).
         let mut vad = vec![0.6_f32; 10];
         vad.extend(vec![0.05; 10]);
         vad.extend(vec![0.6; 10]);
         vad.extend(vec![0.05; 50]);
         let mask = silero_hysteresis_mask(&vad);
-        // Brief dip inside speech stays ON.
         assert!(mask[15]);
-        // Long silence after speech + pad turns OFF.
         assert!(!mask[75]);
     }
 
     #[test]
     fn raw_mix_silero_skips_loud_instrumental_intro() {
-        // 25s loud synth/drum intro + 15s singing (constant loud RMS throughout).
         let audio = sine_wave(40, 0.35, 500.0);
         let env = VocalEnvelope::compute(&audio);
         let mut vad = vec![0.02_f32; 25 * 50];
@@ -989,7 +938,6 @@ mod tests {
         let cold = normalize_chunk_relative(&bleed, &track).unwrap();
         assert!(chunk_rms(&cold) <= chunk_rms(&bleed) + 1e-5);
 
-        // Loud voiced window warms up track_p95 (~0.25).
         track.observe(0.25);
         assert!(track.p95.is_some());
         // Same bleed chunk is now >22 dB below track_p95 -> skipped as None!
@@ -999,7 +947,10 @@ mod tests {
         let verse = sine_wave(2, 0.06, 440.0);
         let boosted = normalize_chunk_relative(&verse, &track).unwrap();
         let ratio = chunk_rms(&boosted) / chunk_rms(&verse);
-        assert!(ratio > 1.5 && ratio <= 2.01, "unexpected gain ratio: {ratio}");
+        assert!(
+            ratio > 1.5 && ratio <= 2.01,
+            "unexpected gain ratio: {ratio}"
+        );
     }
 
     #[test]
@@ -1027,8 +978,6 @@ mod tests {
             .collect();
         assert_eq!(words, ["cafe", "nights", "hold", "me", "closer", "now"]);
 
-        // Length-1 false match on short common word ("і") at 900ms delta must be rejected,
-        // falling back to midpoint/gap cut instead of dropping words.
         let mut prev2 = vec![make_line(&[
             ("тихо ", 13_100, 13_400),
             ("і ", 13_500, 13_700),
@@ -1049,7 +998,6 @@ mod tests {
 
     #[test]
     fn snap_words_only_snaps_line_initial_after_300ms_silence() {
-        // 3s audio: sustained vocal at 1000ms and another burst at 2000ms.
         let mut audio = vec![0.0_f32; 3 * SAMPLE_RATE as usize];
         for &at_ms in &[1000_usize, 2000_usize] {
             let start = (at_ms * SAMPLE_RATE as usize) / 1000;
@@ -1061,7 +1009,6 @@ mod tests {
         let env = VocalEnvelope::compute(&audio);
         let mut lines = vec![
             make_line(&[
-                // Line-initial after 1000ms silence -> SHOULD snap from 1080ms to ~1000ms.
                 ("hello ", 1080, 1300),
                 // Mid-line word -> MUST NOT snap even if near an onset.
                 ("world", 2060, 2300),

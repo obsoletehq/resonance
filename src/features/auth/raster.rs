@@ -1,6 +1,3 @@
-//! The two canvas effects GPUI lacks: stroked paths and blur, rasterized on the CPU.
-
-/// One stroked polyline in canvas pixels, with miter joins and butt caps.
 pub(crate) struct Stroke<'a> {
     pub points: &'a [(f32, f32)],
     pub width: f32,
@@ -38,7 +35,6 @@ fn polygons(stroke: &Stroke) -> Vec<Polygon> {
     for (ix, pair) in normals.windows(2).enumerate() {
         let (first, second) = (pair[0], pair[1]);
         let joint = stroke.points[ix + 1];
-        // the outer side of the turn
         let turn = first.0 * second.1 - first.1 * second.0;
         let side = if turn > 0. { -half } else { half };
         let start = (joint.0 + first.0 * side, joint.1 + first.1 * side);
@@ -101,7 +97,6 @@ pub(crate) fn coverage(stroke: &Stroke, width: usize, height: usize) -> Vec<f32>
         .collect()
 }
 
-/// Gaussian blur of a grid, approximated by three box blurs.
 pub(crate) fn blur(values: &mut [f32], width: usize, height: usize, sigma: f32) {
     if width == 0 || height == 0 {
         return;
@@ -116,7 +111,6 @@ pub(crate) fn blur(values: &mut [f32], width: usize, height: usize, sigma: f32) 
             *slot = values[start + i * step];
         }
         let span = (2 * radius + 1) as f32;
-        // outside the grid is transparent, as on a canvas
         let mut sum: f32 = line[..(radius + 1).min(count)].iter().sum();
         for i in 0..count {
             values[start + i * step] = sum / span;

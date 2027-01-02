@@ -1,8 +1,5 @@
-//! Catalog and view models: `packages/ytmusic/src/types.ts` and `src/shared/types/track.ts`.
-
 use serde::{Deserialize, Serialize};
 
-/// Artwork; sizes are `None` when YouTube does not say.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Cover {
@@ -11,7 +8,6 @@ pub struct Cover {
     pub height: Option<u32>,
 }
 
-/// A credited artist; `id` is `None` when YouTube links no artist page for it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TrackArtist {
@@ -33,39 +29,29 @@ pub struct AlbumRef {
     pub title: String,
 }
 
-/// One track. `id` is a YouTube video id, `sc:<number>` for SoundCloud, or `local:<hash>` for a
-/// file on disk.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Track {
     pub id: String,
-    /// Set inside a user playlist: which entry this is.
     pub playlist_item_id: Option<String>,
-    /// Set inside a YouTube Music playlist: which entry this is.
     pub set_video_id: Option<String>,
     pub title: String,
     pub artists: Vec<TrackArtist>,
-    /// 0 when unknown.
     pub duration_ms: u64,
     pub album: Option<AlbumRef>,
     pub cover: Option<Cover>,
     pub explicit: bool,
     pub audio_variant: Option<AudioVariant>,
-    /// Listed on its album but not playable yet.
     pub unavailable: bool,
     /// Why `unavailable`: offered to Premium only; otherwise not out yet.
     pub premium_only: bool,
-    /// Play count as YouTube Music shows it, rounded by YouTube.
     pub plays: Option<u64>,
     pub release_date: Option<String>,
-    /// The public page, where the id alone does not lead to it (SoundCloud).
     pub permalink: Option<String>,
-    /// RFC 3339, set by the library.
     pub added_at: Option<String>,
 }
 
 impl Track {
-    /// "A, B, C"
     pub fn artists_line(&self) -> String {
         let mut out = String::new();
         for artist in &self.artists {
@@ -140,7 +126,6 @@ pub enum ReleaseType {
     Ep,
 }
 
-/// An album, single or EP on an artist page or shelf.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Release {
@@ -160,7 +145,6 @@ pub struct ArtistDetails {
     pub id: String,
     pub name: String,
     pub cover: Option<Cover>,
-    /// As YouTube Music shows it, e.g. "1.2M monthly audience".
     pub monthly_listeners: Option<String>,
     pub followers: Option<u64>,
     pub bio: Option<String>,
@@ -170,14 +154,12 @@ pub struct ArtistDetails {
     pub singles: Vec<Release>,
 }
 
-/// An album or a catalog playlist page.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CollectionDetails {
     pub id: String,
     pub title: String,
     pub artists: Vec<TrackArtist>,
-    /// Playlists only.
     pub author: Option<String>,
     pub description: Option<String>,
     pub year: Option<u32>,
@@ -185,11 +167,9 @@ pub struct CollectionDetails {
     pub track_count: Option<u32>,
     pub release_type: ReleaseType,
     pub tracks: Vec<Track>,
-    /// More tracks wait behind this token (`innertube::catalog::more_tracks`).
     pub continuation: Option<String>,
 }
 
-/// One titled row of `FEmusic_home` or `FEmusic_charts`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Shelf {
     pub title: String,
@@ -208,7 +188,6 @@ pub struct LyricLine {
     pub start_ms: u64,
     pub end_ms: u64,
     pub text: String,
-    /// Empty when only the line is timed. A word keeps the space that follows it.
     pub words: Vec<LyricWord>,
 }
 
@@ -216,22 +195,18 @@ pub struct LyricLine {
 pub struct Lyrics {
     pub lines: Vec<LyricLine>,
     pub synced: bool,
-    /// Who has the text, e.g. "Source: Musixmatch" or "LRCLIB"
     pub source: Option<String>,
 }
 
 impl Lyrics {
-    /// Whether single words are timed, not only lines.
     pub fn has_words(&self) -> bool {
         self.synced && self.lines.iter().any(|line| !line.words.is_empty())
     }
 
-    /// Plain, timed by lines, timed by words.
     pub fn quality(&self) -> u8 {
         u8::from(self.synced) + u8::from(self.has_words())
     }
 
-    /// Every time multiplied by `scale`, for a slowed or sped-up copy.
     pub fn scaled(mut self, scale: f64) -> Self {
         if (scale - 1.).abs() < 0.005 {
             return self;

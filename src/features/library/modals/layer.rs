@@ -1,21 +1,15 @@
-//! Draws the library dialog named by `Modals::open`.
-
 use gpui::{
     AnyElement, AnyView, AppContext as _, Context, IntoElement, Render, Subscription, Window, div,
     prelude::*,
 };
 
 use super::{
-    add_to_playlist::AddToPlaylist,
-    confirm,
-    create_playlist::CreatePlaylist,
+    add_to_playlist::AddToPlaylist, confirm, create_playlist::CreatePlaylist,
     import_review::ImportReviewDialog,
 };
 use crate::state::{Library, Modal, Modals};
 
-/// The library's dialogs; mounted once by the shell.
 pub struct LibraryModals {
-    /// The dialog `view` was built for.
     current: Option<Modal>,
     view: Option<AnyView>,
     _subscriptions: Vec<Subscription>,
@@ -37,7 +31,6 @@ impl LibraryModals {
         this
     }
 
-    /// Builds the form of a newly opened dialog, with fresh fields.
     fn sync(&mut self, cx: &mut Context<Self>) {
         let open = Modals::global(cx).read(cx).open.clone();
         if open == self.current {
@@ -77,8 +70,6 @@ impl Render for LibraryModals {
             }
             _ => None,
         };
-        div()
-            .children(confirmation)
-            .children(self.view.clone())
+        div().children(confirmation).children(self.view.clone())
     }
 }

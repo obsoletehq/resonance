@@ -1,5 +1,3 @@
-//! `widgets/sidebar`: the logo, the navigation, the library shortcuts and the profile button.
-
 mod library;
 
 use gpui::{
@@ -13,18 +11,15 @@ use crate::{
     i18n::t,
     router::{Route, Router, navigate},
     state::{
-        CachedTracks, Connectivity, Library, Modals, Profile, SidebarPrefs, Services, YoutubeAuth,
-        YoutubeLibrary,
-        profile::Identity,
+        CachedTracks, Connectivity, Library, Modals, Profile, Services, SidebarPrefs, YoutubeAuth,
+        YoutubeLibrary, profile::Identity,
     },
     theme::{self, ActiveTheme as _, layout, radius},
     ui::{TOOLTIP_DELAY, UserAvatar, brand_mark, tooltip_box},
 };
 
-/// The 56px column left of the pages.
 pub struct Sidebar {
     scroll: UniformListScrollHandle,
-    /// The library shortcut whose context menu is open, and where.
     menu: Option<(library::ItemKey, Point<Pixels>)>,
     _subscriptions: Vec<Subscription>,
 }
@@ -54,7 +49,6 @@ impl Sidebar {
     }
 }
 
-/// One 44x36 navigation button.
 fn nav_button(
     id: &'static str,
     icon: &'static str,
@@ -179,7 +173,6 @@ impl Sidebar {
             )
     }
 
-    /// The avatar that opens the profile.
     fn profile_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let identity = Identity::read(cx);
         let name = Some(identity.name)

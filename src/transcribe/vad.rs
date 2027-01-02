@@ -62,7 +62,6 @@ impl SileroVad {
             if frame_idx % 64 == 0 && cancel.load(Ordering::Relaxed) {
                 return Err("cancelled".into());
             }
-            // Shift previous tail into the 64-sample context prefix (zeros on frame 0).
             if frame_idx > 0 {
                 input.copy_within(VAD_INPUT_SAMPLES - VAD_CONTEXT_SAMPLES.., 0);
             }
@@ -77,9 +76,8 @@ impl SileroVad {
             let input_tensor =
                 TensorRef::from_array_view(([1_usize, VAD_INPUT_SAMPLES], input.as_slice()))
                     .map_err(|error| error.to_string())?;
-            let state_tensor =
-                TensorRef::from_array_view(([2_usize, 1, 128], state.as_slice()))
-                    .map_err(|error| error.to_string())?;
+            let state_tensor = TensorRef::from_array_view(([2_usize, 1, 128], state.as_slice()))
+                .map_err(|error| error.to_string())?;
             let sr_tensor = TensorRef::from_array_view(([0_usize; 0], sr.as_slice()))
                 .map_err(|error| error.to_string())?;
 
@@ -99,7 +97,10 @@ impl SileroVad {
                 .try_extract_tensor::<f32>()
                 .map_err(|error| error.to_string())?;
             if next_state.len() != VAD_STATE_LEN {
-                return Err(format!("unexpected Silero VAD state size: {}", next_state.len()));
+                return Err(format!(
+                    "unexpected Silero VAD state size: {}",
+                    next_state.len()
+                ));
             }
             probs_32ms.push(out_prob.first().copied().unwrap_or(0.0).clamp(0.0, 1.0));
             state.copy_from_slice(next_state);
@@ -150,9 +151,15 @@ mod tests {
         let cancel = AtomicBool::new(false);
 
         let silence = vec![0.0_f32; SAMPLE_RATE as usize * 2];
-        let probs = vad.probs_20ms(&silence, 100, &cancel).expect("run on silence");
+        let probs = vad
+            .probs_20ms(&silence, 100, &cancel)
+            .expect("run on silence");
         assert_eq!(probs.len(), 100);
-        assert!(probs.iter().all(|&p| p.is_finite() && (0.0..=1.0).contains(&p)));
+        assert!(
+            probs
+                .iter()
+                .all(|&p| p.is_finite() && (0.0..=1.0).contains(&p))
+        );
         assert!(
             probs.iter().copied().fold(0.0_f32, f32::max) < 0.2,
             "silence should have low speech prob"

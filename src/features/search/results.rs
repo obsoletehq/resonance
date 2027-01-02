@@ -1,5 +1,3 @@
-//! The island under the bar: the filter chips and results (`SearchResultsList.tsx`).
-
 use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
@@ -19,14 +17,12 @@ use crate::{
     ui::Button,
 };
 
-/// What the island lists right now.
 pub(super) enum Rows {
     History,
     Hits(std::rc::Rc<Vec<Hit>>),
     Suggestions,
     Error(&'static str),
     Empty,
-    /// One letter typed, or nothing to show yet.
     Nothing,
 }
 
@@ -46,7 +42,6 @@ impl SearchPanel {
             return Rows::Empty;
         }
         match self.answers.get(&self.filter) {
-            // the previous answer stays while the next one loads
             Some((_, hits)) if !hits.is_empty() => Rows::Hits(hits.clone()),
             Some((asked, _)) if asked == query => Rows::Empty,
             _ if !self.suggestions.is_empty() => Rows::Suggestions,
@@ -63,7 +58,6 @@ impl SearchPanel {
         }
     }
 
-    /// Enter on a chosen row.
     pub(super) fn activate_row(&mut self, row: usize, cx: &mut Context<Self>) {
         match self.rows() {
             Rows::History => self.activate_remembered(row, cx),
@@ -82,7 +76,6 @@ impl SearchPanel {
     }
 
     pub(super) fn scroll_to_row(&self, row: usize) {
-        // the history list has its heading as the first child
         let heading = usize::from(self.query.trim().is_empty());
         self.scroll.scroll_to_item(row + heading);
     }
@@ -217,7 +210,6 @@ impl SearchPanel {
             .children(chips)
     }
 
-    /// Frames a row, marking the one the arrow keys chose.
     pub(super) fn framed(&self, row: usize, card: impl IntoElement, cx: &App) -> gpui::Div {
         div()
             .flex_none()
@@ -252,7 +244,6 @@ impl SearchPanel {
     }
 }
 
-/// The centered two lines of an empty or failed search.
 fn message(title: SharedString, detail: SharedString, cx: &App) -> gpui::Div {
     let colors = cx.colors();
     div()
@@ -279,7 +270,6 @@ fn message(title: SharedString, detail: SharedString, cx: &App) -> gpui::Div {
         )
 }
 
-/// A scrolling column of rows that fades out on the edges with more behind them.
 pub(super) fn scrolled(
     id: &'static str,
     handle: &ScrollHandle,

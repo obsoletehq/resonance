@@ -1,5 +1,3 @@
-//! `SettingsModal.tsx`: the sidebar on the canvas and the open tab in its own card.
-
 use std::{
     cell::Cell,
     rc::Rc,
@@ -31,12 +29,9 @@ const HEIGHT: f32 = 720.;
 const MASCOT_CLICKS: usize = 5;
 const MASCOT_CLICK_GAP: Duration = Duration::from_millis(600);
 
-/// The settings window, shown while `Modals::settings_open`.
 pub struct SettingsModal {
     open: bool,
-    /// Chosen at the first opening and kept afterwards.
     active: Option<TabId>,
-    /// The page of the active tab; dropped on a switch, so tabs start fresh.
     page: Option<AnyView>,
     switches: usize,
     scroll: [ScrollHandle; 11],
@@ -168,7 +163,6 @@ impl SettingsModal {
         cx.notify();
     }
 
-    /// A click in the sidebar; five quick ones on the overlay tab unlock the pixel mascot.
     fn select(&mut self, tab: TabId, window: &mut Window, cx: &mut Context<Self>) {
         if tab == TabId::Overlay {
             let now = Instant::now();
@@ -187,7 +181,6 @@ impl SettingsModal {
         }
     }
 
-    /// Filters the sidebar and leaves a tab that no longer matches for the first that does.
     fn set_query(&mut self, query: String, window: &mut Window, cx: &mut Context<Self>) {
         self.has_query.set(!query.is_empty());
         self.query = query;
@@ -426,7 +419,6 @@ mod tests {
         shot.save("settings-search-light");
     }
 
-    /// Records over the real key dispatch: a conflict, Escape, then a new binding.
     #[test]
     #[ignore = "draws pictures"]
     fn snapshot_settings_recording() {

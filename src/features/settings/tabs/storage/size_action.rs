@@ -1,5 +1,3 @@
-//! `StorageSizeAction.tsx`: a size that turns into its own removal.
-
 use gpui::{App, IntoElement, RenderOnce, SharedString, Window};
 
 use super::format;
@@ -18,7 +16,6 @@ pub struct StorageSizeAction {
 }
 
 impl StorageSizeAction {
-    /// `confirm_key` is a text with a `{size}` placeholder.
     pub fn new(
         id: &'static str,
         bytes: u64,

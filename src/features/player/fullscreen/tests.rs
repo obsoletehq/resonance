@@ -45,7 +45,6 @@ fn track(id: &str) -> Track {
     }
 }
 
-/// Puts `track` in the stored session, so the player restores it paused.
 fn restore(track: &Track, position_ms: u64) {
     let dir = std::env::temp_dir().join(format!("resonance-snapshot-{}", std::process::id()));
     // SAFETY: snapshots run with --test-threads=1, before anything reads the variable.
@@ -133,7 +132,6 @@ fn snapshot_fullscreen_idle() {
     let song = track("snapshot-idle");
     restore(&song, 61_000);
     let mut shot = open(1200., 780., ThemeMode::Dark);
-    // past IDLE, then let the chrome fade finish before the picture is taken
     shot.settle(Duration::from_millis(6_000));
     shot.save("fullscreen-idle-start");
     shot.settle(Duration::from_millis(800));

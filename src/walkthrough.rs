@@ -1,5 +1,3 @@
-//! Drives the whole interface without a window: real clicks, real requests, silent playback.
-
 use std::time::Duration;
 
 use gpui::{
@@ -37,7 +35,11 @@ fn status(shot: &mut Snapshot) -> (PlayerStatus, u64, String) {
     shot.update(|_, cx| {
         let player = Player::global(cx).read(cx);
         let title = player.current_track().map(|track| track.title.to_string());
-        (player.state().status, player.position_now(), title.unwrap_or_default())
+        (
+            player.state().status,
+            player.position_now(),
+            title.unwrap_or_default(),
+        )
     })
 }
 
@@ -45,7 +47,6 @@ fn route(shot: &mut Snapshot) -> Route {
     shot.update(|_, cx| Router::global(cx).read(cx).current().clone())
 }
 
-/// Search, play, pause.
 #[test]
 #[ignore = "network"]
 fn walk_search_and_playback() {
@@ -56,7 +57,6 @@ fn walk_search_and_playback() {
     shot.type_text("daft punk");
     shot.settle(seconds(4.));
     shot.save("walk-2-search");
-    // the second row is the first song
     shot.click(600., 281.);
     shot.settle(seconds(7.));
     shot.save("walk-3-playing");
@@ -75,11 +75,13 @@ fn walk_search_and_playback() {
     println!("space: {:?}", status(&mut shot));
     assert_eq!(status(&mut shot).0, PlayerStatus::Paused);
     let heard = shot.update(|_, cx| History::global(cx).read(cx).items().len());
-    println!("history: {heard}, likes: {}", shot.update(|_, cx| Library::global(cx).read(cx).liked().len()));
+    println!(
+        "history: {heard}, likes: {}",
+        shot.update(|_, cx| Library::global(cx).read(cx).liked().len())
+    );
     assert_eq!(heard, 1);
 }
 
-/// Every page from the sidebar and an album from the home page.
 #[test]
 #[ignore = "network"]
 fn walk_pages() {
@@ -106,7 +108,12 @@ fn walk_pages() {
     }
     shot.key("escape");
     shot.settle(seconds(0.5));
-    for (name, y) in [("likes", 275.), ("cached", 321.), ("local", 367.), ("profile", 749.)] {
+    for (name, y) in [
+        ("likes", 275.),
+        ("cached", 321.),
+        ("local", 367.),
+        ("profile", 749.),
+    ] {
         shot.click(34., y);
         shot.settle(seconds(1.5));
         shot.save(&format!("walk-{name}"));
@@ -119,12 +126,13 @@ fn play_radio(shot: &mut Snapshot) {
     }));
     let tracks = tracks.expect("the task runs").expect("a radio");
     shot.update(|_, cx| {
-        Player::global(cx).update(cx, |player, cx| player.play_queue(tracks, 0, None, None, cx));
+        Player::global(cx).update(cx, |player, cx| {
+            player.play_queue(tracks, 0, None, None, cx)
+        });
     });
     shot.settle(seconds(5.));
 }
 
-/// The bottom player: like, seek, next, popups, queue, fullscreen.
 #[test]
 #[ignore = "network"]
 fn walk_player() {
@@ -137,13 +145,11 @@ fn walk_player() {
     let liked = shot.update(|_, cx| Library::global(cx).read(cx).liked().len());
     println!("liked: {liked}");
     assert_eq!(liked, 1);
-    // the middle of the timeline
     shot.click(630., 759.);
     shot.settle(seconds(3.));
     let seeked = status(&mut shot);
     println!("seek: {seeked:?}");
     assert!(seeked.1 > 120_000);
-    // the next track
     shot.click(672., 733.);
     shot.settle(seconds(4.));
     let next = status(&mut shot);
@@ -159,8 +165,13 @@ fn walk_player() {
     shot.click(1017., 741.);
     shot.settle(seconds(1.2));
     shot.save("walk-queue");
-    // the fourth row below the second one
-    shot.drag(&[(950., 330.), (950., 300.), (950., 250.), (950., 200.), (950., 190.)]);
+    shot.drag(&[
+        (950., 330.),
+        (950., 300.),
+        (950., 250.),
+        (950., 200.),
+        (950., 190.),
+    ]);
     shot.settle(seconds(1.));
     shot.save("walk-queue-moved");
     shot.click(1167., 741.);
@@ -172,7 +183,6 @@ fn walk_player() {
     assert!(!open, "escape closes the fullscreen player");
 }
 
-/// Creating a playlist, adding to it, every settings tab, the light theme.
 #[test]
 #[ignore = "network"]
 fn walk_library_and_settings() {
@@ -194,8 +204,15 @@ fn walk_library_and_settings() {
     shot.click(34., 210.);
     shot.settle(seconds(1.));
     for (name, y) in [
-        ("account", 142.), ("playback", 215.), ("shortcuts", 248.), ("appearance", 321.),
-        ("overlay", 354.), ("youtube", 427.), ("discord", 460.), ("storage", 533.), ("about", 566.),
+        ("account", 142.),
+        ("playback", 215.),
+        ("shortcuts", 248.),
+        ("appearance", 321.),
+        ("overlay", 354.),
+        ("youtube", 427.),
+        ("discord", 460.),
+        ("storage", 533.),
+        ("about", 566.),
     ] {
         shot.click(210., y);
         shot.settle(seconds(0.9));
@@ -203,7 +220,6 @@ fn walk_library_and_settings() {
     }
 }
 
-/// What the listener sees when YouTube gives no audio.
 #[test]
 #[ignore = "network"]
 fn walk_refused() {
@@ -214,7 +230,9 @@ fn walk_refused() {
         ..Default::default()
     };
     shot.update(|_, cx| {
-        Player::global(cx).update(cx, |player, cx| player.play_queue(vec![track], 0, None, None, cx));
+        Player::global(cx).update(cx, |player, cx| {
+            player.play_queue(vec![track], 0, None, None, cx)
+        });
     });
     shot.settle(seconds(2.5));
     println!("refused: {:?}", status(&mut shot));
@@ -231,7 +249,11 @@ impl Render for ArtistNames {
         };
         div()
             .size_full()
-            .child(div().h(px(40.)).child(ArtistLink::new("known", vec![name("Daft Punk")])))
+            .child(
+                div()
+                    .h(px(40.))
+                    .child(ArtistLink::new("known", vec![name("Daft Punk")])),
+            )
             .child(div().h(px(40.)).child(ArtistLink::new(
                 "missing",
                 vec![name("zzqxv no such artist 81723645")],
@@ -239,7 +261,6 @@ impl Render for ArtistNames {
     }
 }
 
-/// Clicks on artists that came without an id: they are searched for by name.
 #[test]
 #[ignore = "network"]
 fn walk_artist_without_id() {
@@ -254,13 +275,14 @@ fn walk_artist_without_id() {
     assert!(matches!(route(&mut shot), Route::Artist { .. }));
 }
 
-/// Everything follows the service chosen in the settings.
 #[test]
 #[ignore = "network"]
 fn walk_services() {
     use crate::{
         innertube::account::AccountInfo,
-        state::{MusicService, Services, SoundCloudAuth, SoundCloudStatus, YoutubeAuth, YoutubeStatus},
+        state::{
+            MusicService, Services, SoundCloudAuth, SoundCloudStatus, YoutubeAuth, YoutubeStatus,
+        },
     };
     let mut shot = open(ThemeMode::Dark);
     shot.update(|_, cx| {

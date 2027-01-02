@@ -1,5 +1,3 @@
-//! The persisted part of `lyrics/store/lyricsStore.ts`: the track offsets.
-
 use std::collections::HashMap;
 
 use super::{Notify, field, stored_map};
@@ -7,7 +5,6 @@ use crate::storage;
 
 const STORAGE_KEY: &str = "resonance_lyrics_session_v1";
 
-/// Per-track lyrics offsets.
 #[derive(Default)]
 pub struct LyricsPrefs {
     current_track_id: Option<String>,

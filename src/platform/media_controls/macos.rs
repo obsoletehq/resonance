@@ -118,8 +118,7 @@ impl MacMediaControls {
             return;
         };
 
-        let dict: Retained<NSMutableDictionary<NSString, AnyObject>> =
-            NSMutableDictionary::new();
+        let dict: Retained<NSMutableDictionary<NSString, AnyObject>> = NSMutableDictionary::new();
 
         unsafe {
             let title = NSString::from_str(&snap.title);
@@ -143,10 +142,16 @@ impl MacMediaControls {
             }
 
             let elapsed = NSNumber::new_f64(snap.position_ms as f64 / 1000.0);
-            dict.insert(MPNowPlayingInfoPropertyElapsedPlaybackTime, elapsed.as_ref());
+            dict.insert(
+                MPNowPlayingInfoPropertyElapsedPlaybackTime,
+                elapsed.as_ref(),
+            );
 
             let default_rate = NSNumber::new_f64(1.0);
-            dict.insert(MPNowPlayingInfoPropertyDefaultPlaybackRate, default_rate.as_ref());
+            dict.insert(
+                MPNowPlayingInfoPropertyDefaultPlaybackRate,
+                default_rate.as_ref(),
+            );
 
             let rate_val = if snap.status == PlayerStatus::Playing {
                 f64::from(snap.playback_rate)
@@ -166,9 +171,7 @@ impl MacMediaControls {
             center.setNowPlayingInfo(Some(&dict));
 
             let playback_state = match snap.status {
-                PlayerStatus::Playing | PlayerStatus::Loading => {
-                    MPNowPlayingPlaybackState::Playing
-                }
+                PlayerStatus::Playing | PlayerStatus::Loading => MPNowPlayingPlaybackState::Playing,
                 PlayerStatus::Paused => MPNowPlayingPlaybackState::Paused,
                 PlayerStatus::Idle | PlayerStatus::Error => MPNowPlayingPlaybackState::Stopped,
             };

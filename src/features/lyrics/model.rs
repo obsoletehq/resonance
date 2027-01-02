@@ -1,20 +1,14 @@
-//! Port of `canvas/{buildLines,tokens,timing,exitClock,easing,instrumentalTiming}.ts`: lines, words
-//! and the highlight math, free of any drawing.
-
 use crate::{models::Lyrics, util::ease::cubic_bezier};
 
 const LINE_SYNCED_DELAY_MS: i64 = 50;
 const RICHSYNC_SHIFT_MS: i64 = 150;
 const LINE_SYNC_SHIFT_MS: i64 = 115;
-/// A silence this long before a line gets the note of an interlude.
 const INTERLUDE_MIN_MS: i64 = 5_000;
 
 const SWIPE_LEAD_RATIO: f32 = 0.1;
 const SWIPE_DURATION_RATIO: f32 = 1.6;
 const SWIPE_START_FROM: f32 = -0.2;
-/// The sweep position of a fully lit word.
 pub const SWIPE_DONE: f32 = 1.4;
-/// Width of the soft edge of the sweep, as a fraction of the word.
 pub const SWIPE_WIDTH: f32 = 0.1;
 const FADE_IN_MS: f32 = 330.;
 const SETUP_EARLY_MS: i64 = 2_000;
@@ -22,7 +16,6 @@ const FADE_OUT_MS: f32 = 500.;
 const LINE_END_PAD_MS: i64 = 50;
 const FILL_FADE_MS: f32 = 150.;
 
-/// A word, or the whitespace between two words.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Token {
     pub text: String,
@@ -31,19 +24,16 @@ pub struct Token {
     pub space: bool,
 }
 
-/// One row of the view before wrapping.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line {
     pub start_ms: i64,
     pub end_ms: i64,
-    /// `i64::MAX` for the last line.
     pub next_start_ms: i64,
     pub instrumental: bool,
     pub tokens: Vec<Token>,
 }
 
 impl Line {
-    /// When the highlight starts to fade out.
     pub fn exit_ms(&self) -> i64 {
         self.next_start_ms.max(self.end_ms + LINE_END_PAD_MS)
     }
@@ -52,9 +42,7 @@ impl Line {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Model {
     pub lines: Vec<Line>,
-    /// Added to the media time, so words light up slightly early.
     pub shift_ms: i64,
-    /// `false`: plain text, nothing follows the position.
     pub timed: bool,
 }
 
@@ -79,7 +67,6 @@ fn chunks(text: &str) -> Vec<(&str, bool)> {
     out
 }
 
-/// Splits one timed part into words, sharing its duration by letters (`splitPart`).
 fn split_part(text: &str, start_ms: i64, duration_ms: i64, out: &mut Vec<Token>) {
     let parts = chunks(text);
     let letters: usize = parts
@@ -112,7 +99,6 @@ fn split_part(text: &str, start_ms: i64, duration_ms: i64, out: &mut Vec<Token>)
     }
 }
 
-/// Words of a line that is only timed as a whole: each fades in 50ms after the previous.
 fn line_synced_tokens(text: &str, start_ms: i64) -> Vec<Token> {
     let mut word = 0;
     let mut out = Vec::new();
@@ -130,7 +116,6 @@ fn line_synced_tokens(text: &str, start_ms: i64) -> Vec<Token> {
     out
 }
 
-/// Whether a line stands for music without words.
 pub fn is_instrumental_text(text: &str) -> bool {
     let text = text.trim();
     text.eq_ignore_ascii_case("[instrumental]")
@@ -147,7 +132,6 @@ fn interlude(start_ms: i64, end_ms: i64) -> Line {
     }
 }
 
-/// Builds the lines of a text, shifted by the user's `offset_ms`.
 pub fn build(lyrics: &Lyrics, offset_ms: i64) -> Model {
     let timed = lyrics.synced
         && lyrics
@@ -216,18 +200,14 @@ pub fn build(lyrics: &Lyrics, offset_ms: i64) -> Model {
     }
 }
 
-/// CSS `ease`.
 pub fn css_ease(t: f32) -> f32 {
     cubic_bezier(0.25, 0.1, 0.25, 1.)(t.clamp(0., 1.))
 }
 
-/// How far a word is lit.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Highlight {
     pub opacity: f32,
-    /// Lit up to this fraction of the word.
     pub solid: f32,
-    /// Fades to unlit at this fraction.
     pub clear: f32,
 }
 
@@ -239,7 +219,6 @@ fn full(opacity: f32) -> Highlight {
     }
 }
 
-/// Opacity of a highlight that is leaving, 1 before the line is over.
 pub fn exit_fade(line: &Line, time_ms: i64) -> f32 {
     let elapsed = time_ms.saturating_sub(line.exit_ms());
     if elapsed < 0 {
@@ -248,7 +227,6 @@ pub fn exit_fade(line: &Line, time_ms: i64) -> f32 {
     1. - css_ease(elapsed as f32 / FADE_OUT_MS)
 }
 
-/// The highlight of `token` at `time_ms`, or `None` while it is unlit (`tokenHighlight`).
 pub fn token_highlight(token: &Token, line: &Line, time_ms: i64) -> Option<Highlight> {
     let exit = line.exit_ms();
     if time_ms < token.start_ms || token.start_ms > exit {
@@ -297,18 +275,14 @@ pub fn is_animating(line: &Line, time_ms: i64) -> bool {
     })
 }
 
-/// The filling of an interlude note.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Note {
     pub opacity: f32,
-    /// Share of the note below which it is filled: 0.78 empty, -0.04 full.
     pub level: f32,
-    /// Height of the wave on the surface, 1.2 down to flat.
     pub wave: f32,
     pub phase_ms: i64,
 }
 
-/// `instrumentalState`: `None` while the note is not being filled.
 pub fn note_state(line: &Line, time_ms: i64) -> Option<Note> {
     if time_ms >= line.exit_ms() {
         let opacity = exit_fade(line, time_ms);

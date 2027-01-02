@@ -1,5 +1,3 @@
-//! `entities/badge`: Discord-style profile badges (`badges.css`, `model/*`).
-
 use gpui::{
     App, AppContext as _, Context, ElementId, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, Render, RenderOnce, SharedString, StatefulInteractiveElement as _,
@@ -8,14 +6,12 @@ use gpui::{
 
 use crate::theme::{ActiveTheme as _, black, font, text, white};
 
-/// A role badge of a profile (`ProfileBadge`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProfileBadge {
     pub id: SharedString,
     pub name: SharedString,
 }
 
-/// The badge drawing of a role (`badgeKindOf`); unknown roles get `role`.
 pub fn badge_kind_of(role_id: &str) -> &'static str {
     match role_id {
         "1560561961870163998" => "owner",
@@ -31,14 +27,12 @@ pub fn badge_kind_of(role_id: &str) -> &'static str {
     }
 }
 
-/// What a fitted strip lines up with next to a name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BadgeAlign {
     Cap,
     X,
 }
 
-/// `badgeAlignOf`: capitals when the name has anything that tall.
 pub fn badge_align_of(name: &str) -> BadgeAlign {
     let tall = name.chars().any(|ch| {
         let caseless_letter = ch.is_alphabetic() && !ch.is_lowercase() && !ch.is_uppercase();
@@ -77,7 +71,6 @@ impl Render for TextTooltip {
     }
 }
 
-/// One badge glyph with its name as a tooltip.
 #[derive(IntoElement)]
 pub struct RoleBadge {
     badge: ProfileBadge,
@@ -115,7 +108,6 @@ impl RenderOnce for RoleBadge {
     }
 }
 
-/// The strip holding a profile's badges; nothing when there are none.
 #[derive(IntoElement)]
 pub struct RoleBadges {
     badges: Vec<ProfileBadge>,
@@ -132,13 +124,11 @@ impl RoleBadges {
         }
     }
 
-    /// Side of each badge.
     pub fn size(mut self, size: Pixels) -> Self {
         self.size = Some(size);
         self
     }
 
-    /// Fits the strip to the capitals of text of this font size.
     pub fn fit(mut self, font_size: Pixels) -> Self {
         self.fit = Some(font_size);
         self
@@ -152,7 +142,6 @@ impl RenderOnce for RoleBadges {
         } else {
             black(0.05)
         };
-        // the cap height of the bundled SF Pro
         let cap = self.fit.map(|size| size * 0.705);
         let badge_size = cap.map(|cap| cap * 0.84).or(self.size);
         div()

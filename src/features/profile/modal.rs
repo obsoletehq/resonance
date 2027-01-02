@@ -1,6 +1,3 @@
-//! `ProfileModal.tsx` with the state of `useMyProfile.ts`: the frame, the profile card and the
-//! editor beside it.
-
 use std::{cell::Cell, cell::RefCell, collections::HashMap, rc::Rc, time::Duration};
 
 use gpui::{
@@ -31,7 +28,6 @@ const MODAL_WIDTH: f32 = 820.;
 pub(super) const EDIT_PANEL_WIDTH: f32 = 360.;
 const CARD_GAP: f32 = 12.;
 
-/// `#eeeef1` / `#161618`: the surface of the profile and editor cards.
 pub(super) fn card_surface(cx: &App) -> gpui::Hsla {
     if cx.theme().is_dark {
         rgb(0x161618).into()
@@ -40,16 +36,13 @@ pub(super) fn card_surface(cx: &App) -> gpui::Hsla {
     }
 }
 
-/// The profile window: shows while `Modals.profile_open`.
 pub struct ProfileModal {
     pub(super) open: bool,
     pub(super) data: Data,
     pub(super) card_width: f32,
     pub(super) drag: Option<Drag>,
     pub(super) zones: Rc<RefCell<Zones>>,
-    /// A module waiting for its picker where it was dropped: its key and the layout before.
     pub(super) awaiting: Option<(String, ModuleLayout)>,
-    /// The layout shown while it differs from the saved one (dragging, awaiting setup).
     pub(super) shown_layout: Option<ModuleLayout>,
     pub(super) card_menu: Option<(String, Point<Pixels>)>,
     pub(super) track_menu: Option<(Track, Point<Pixels>)>,
@@ -61,13 +54,11 @@ pub struct ProfileModal {
     pub(super) hovered_artist: Option<usize>,
     pub(super) artist_images: HashMap<String, Option<SharedString>>,
     artist_tasks: Vec<Task<()>>,
-    /// Redraws the now playing bar once a second while the window is open.
     tick: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl ProfileModal {
-    /// A closed window.
     pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
         let subscriptions = vec![
             cx.observe(&Modals::global(cx), |this, modals, cx| {
@@ -80,7 +71,6 @@ impl ProfileModal {
             cx.observe(&Profile::global(cx), |this, _, cx| this.refresh(cx)),
             cx.observe(&History::global(cx), |this, _, cx| this.refresh(cx)),
             cx.observe(&Library::global(cx), |this, _, cx| this.refresh(cx)),
-            // the account, its playlists and its likes arrive after the first sync
             cx.observe(&YoutubeLibrary::global(cx), |this, _, cx| this.refresh(cx)),
             // switching between YouTube Music and SoundCloud changes whose profile this is
             cx.observe(&Services::global(cx), |this, _, cx| this.refresh(cx)),
@@ -151,7 +141,6 @@ impl ProfileModal {
         cx.notify();
     }
 
-    /// Asks for the pictures of the top artists; the cover of a track stands in meanwhile.
     fn load_artist_images(&mut self, cx: &mut Context<Self>) {
         let wanted: Vec<String> = self
             .data
@@ -181,12 +170,10 @@ impl ProfileModal {
         Modals::global(cx).update(cx, |modals, cx| modals.set_profile_open(false, cx));
     }
 
-    /// Escape and the backdrop leave the editor first, a second press closes the profile.
     fn dismiss(&mut self, cx: &mut Context<Self>) {
         if self.editor.is_some() {
             self.cancel_edit(cx);
         } else {
-            // the store's observer of this view runs after this update
             cx.defer(Self::close);
         }
     }
@@ -272,7 +259,6 @@ impl Render for ProfileModal {
             .on_close(move |_, cx| {
                 view.update(cx, |this, cx| this.dismiss(cx)).ok();
             });
-        // the two cards cast their own shadows
         frame.style().overflow.x = Some(Overflow::Visible);
         frame.style().overflow.y = Some(Overflow::Visible);
         if !self.open {
@@ -515,7 +501,6 @@ mod tests {
         shot.save("profile-bio");
     }
 
-    /// The card of a person signed in to YouTube Music.
     #[test]
     #[ignore = "draws pictures"]
     fn snapshot_profile_youtube() {
@@ -525,10 +510,8 @@ mod tests {
             Modals::global(cx).update(cx, |modals, cx| modals.set_profile_open(true, cx));
         });
         shot.settle(Duration::from_millis(1500));
-        // the sync that fills this in needs the network, so the store takes the account as is
         shot.update(|_, cx| {
             let avatar = picture("yt-avatar", [70, 150, 120]);
-            // the last two are the playlists YouTube keeps for everyone
             let playlists = ["PL Evening", "PL Focus", "LM", "VLSE"]
                 .map(|id| crate::models::Release {
                     id: id.into(),
@@ -566,7 +549,6 @@ mod tests {
         shot.settle(Duration::from_millis(250));
     }
 
-    /// Drags "Top tracks" into the hidden section with real input events.
     #[test]
     #[ignore = "draws pictures"]
     fn snapshot_profile_drag() {

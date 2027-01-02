@@ -1,5 +1,3 @@
-//! Port of `UpdateModal.tsx` and `UpdateToastBridge.tsx`.
-
 use gpui::{
     Context, FontWeight, IntoElement, Render, SharedString, Subscription, Window, div, prelude::*,
     px, rgb, svg,
@@ -20,7 +18,6 @@ fn megabytes(bytes: u64) -> String {
     format!("{:.1}", bytes as f64 / (1024. * 1024.))
 }
 
-/// The update dialog; the shell mounts it once. It also posts the download toasts.
 pub struct UpdateDialog {
     _subscriptions: [Subscription; 2],
 }
@@ -42,7 +39,6 @@ impl UpdateDialog {
     }
 }
 
-/// Runs what a button of the dialog does and closes it, whichever way it was opened.
 fn answer(cx: &mut gpui::App, act: impl FnOnce(&mut Updater, &mut Context<Updater>)) {
     Updater::global(cx).update(cx, act);
     let modals = Modals::global(cx);
@@ -55,7 +51,6 @@ fn reset(cx: &mut gpui::App) {
     Updater::global(cx).update(cx, |updater, cx| updater.reset(cx));
 }
 
-/// Closing the toast of a downloaded update hides the prompt while keeping the file cached.
 fn dismiss_downloaded(cx: &mut gpui::App) {
     Updater::global(cx).update(cx, |updater, cx| updater.close_dialog(cx));
 }
@@ -117,7 +112,6 @@ fn sync_toast(cx: &mut gpui::App) {
                         .persistent()
                         .action(ToastAction::new(
                             i18n::t("updater.install_button"),
-                            // deferred: the toast closes after this handler, and an error must stay
                             |_, cx| {
                                 cx.defer(|cx| {
                                     Updater::global(cx)
@@ -176,7 +170,6 @@ impl Render for UpdateDialog {
         let link: gpui::Hsla = rgb(LINK_BLUE).into();
         let link_hover = link.opacity(if cx.theme().is_dark { 0.15 } else { 0.1 });
 
-        // word by word, so that the link can sit inline after the sentence
         let sentence = i18n::t_with("updater.modal_desc", &[("version", &version)]);
         let words = sentence.split_whitespace().map(|word| {
             div()

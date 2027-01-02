@@ -1,15 +1,10 @@
-//! LRC files: line stamps `[mm:ss.xx]` and the word stamps `<mm:ss.xx>` of enhanced LRC.
-//! Port of `parseLrc`, `lib/lyric-words.ts`, `lib/lrc-file.ts` and `withGaps`.
-
 use std::sync::LazyLock;
 
 use regex::Regex;
 
 use crate::models::{LyricLine, LyricWord, Lyrics};
 
-/// A line followed by a longer silence than this ends before the next one starts.
 const LONGEST_LINE_MS: u64 = 14_000;
-/// How long such a line is sung.
 const SUNG_MS: u64 = 6_500;
 const LAST_LINE_MS: u64 = 4_000;
 const LAST_WORD_MS: u64 = 600;
@@ -43,8 +38,6 @@ fn milliseconds(stamp: &regex::Captures<'_>) -> u64 {
         .saturating_add((fraction * 1000.).round() as u64)
 }
 
-/// The words between the stamps of an enhanced line; each lasts until the next stamp.
-/// Leading text before the first `<mm:ss.xx>` tag starts at `line_start_ms`.
 fn parse_words(body: &str, line_start_ms: u64) -> Vec<LyricWord> {
     let stamps: Vec<_> = WORD_STAMP
         .captures_iter(body)
@@ -77,8 +70,6 @@ fn parse_words(body: &str, line_start_ms: u64) -> Vec<LyricWord> {
     words
 }
 
-/// Sorts timed lines and says when each ends. A line without text only ends the one before it;
-/// what follows is a silence the view fills by itself.
 pub fn with_ends(mut lines: Vec<LyricLine>) -> Vec<LyricLine> {
     lines.sort_by_key(|line| line.start_ms);
     let following: Vec<Option<(u64, bool)>> = (1..=lines.len())
@@ -100,7 +91,6 @@ pub fn with_ends(mut lines: Vec<LyricLine>) -> Vec<LyricLine> {
     lines
 }
 
-/// The timed lines of an LRC text, empty when it has no stamps.
 pub fn parse(source: &str) -> Vec<LyricLine> {
     let mut lines = Vec::new();
     let mut offset_ms = 0;
@@ -126,7 +116,6 @@ pub fn parse(source: &str) -> Vec<LyricLine> {
                 start_ms,
                 end_ms: 0,
                 text: text.clone(),
-                // the words are timed for the first of repeated stamps
                 words: if index == 0 {
                     words.clone()
                 } else {
@@ -135,7 +124,6 @@ pub fn parse(source: &str) -> Vec<LyricLine> {
             });
         }
     }
-    // a positive offset shows the text earlier
     let shift = |ms: &mut u64| *ms = ms.saturating_add_signed(offset_ms.saturating_neg());
     for line in &mut lines {
         shift(&mut line.start_ms);
@@ -147,7 +135,6 @@ pub fn parse(source: &str) -> Vec<LyricLine> {
     with_ends(lines)
 }
 
-/// The lines of a text without stamps.
 pub fn parse_plain(source: &str) -> Vec<LyricLine> {
     source
         .trim()
@@ -204,7 +191,6 @@ pub fn unsync_flat(mut lyrics: Lyrics) -> Lyrics {
     lyrics
 }
 
-/// Decodes standard base64 (ignoring ASCII whitespace) into UTF-8 text.
 pub(super) fn decode_base64(input: &str) -> Option<String> {
     let mut out = Vec::with_capacity(input.len() * 3 / 4);
     let mut buf = [0u8; 4];
@@ -397,9 +383,18 @@ mod tests {
 
     #[test]
     fn base64_decoder_handles_standard_and_padded_inputs() {
-        assert_eq!(decode_base64("SGVsbG8gd29ybGQ=").as_deref(), Some("Hello world"));
-        assert_eq!(decode_base64("W006MDEuMDBdSGl=\n").as_deref(), Some("[M:01.00]Hi"));
+        assert_eq!(
+            decode_base64("SGVsbG8gd29ybGQ=").as_deref(),
+            Some("Hello world")
+        );
+        assert_eq!(
+            decode_base64("W006MDEuMDBdSGl=\n").as_deref(),
+            Some("[M:01.00]Hi")
+        );
         assert_eq!(decode_base64("not!base64"), None);
-        assert_eq!(decode_base64("WzAwOjAxLjAwXUhp").as_deref(), Some("[00:01.00]Hi"));
+        assert_eq!(
+            decode_base64("WzAwOjAxLjAwXUhp").as_deref(),
+            Some("[00:01.00]Hi")
+        );
     }
 }

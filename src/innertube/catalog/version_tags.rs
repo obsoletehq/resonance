@@ -1,7 +1,3 @@
-//! "remix", "slowed", "live" and the like (`shared/media/matching/versionTags.ts`).
-//!
-//! `(?-u:\b)` is JavaScript's ASCII word boundary, kept as the original behaves.
-
 use std::{collections::BTreeSet, sync::LazyLock};
 
 use regex::Regex;

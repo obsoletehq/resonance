@@ -1,5 +1,3 @@
-//! Port of `HomePage.tsx`: the wave, the mixes and the shelves.
-
 use std::{collections::HashSet, sync::Arc};
 
 use gpui::{
@@ -23,8 +21,8 @@ use crate::{
     i18n::t,
     innertube, runtime,
     state::{
-        AccountLikes, Connectivity, History, Library, Modals, MusicService, SavedKind, Services, YoutubeLibrary, modal_store::LibraryItemDetail,
-        share_store,
+        AccountLikes, Connectivity, History, Library, Modals, MusicService, SavedKind, Services,
+        YoutubeLibrary, modal_store::LibraryItemDetail, share_store,
     },
     theme::{self, ActiveTheme as _},
     ui::{Button, DropdownMenu, MenuItem, OverlayScrollbar},
@@ -32,7 +30,6 @@ use crate::{
 
 const RECENT_LIMIT: usize = 20;
 
-/// What a context menu was opened on.
 #[derive(Clone)]
 pub enum MenuTarget {
     Item(Item),
@@ -95,7 +92,6 @@ impl HomePage {
                     }
                     cx.notify();
                 }),
-                // the mixes wait for likes to go by
                 cx.observe(&AccountLikes::global(cx), |this, likes, cx| {
                     let ready = match this.service {
                         MusicService::Youtube => !YoutubeLibrary::global(cx).read(cx).is_loading(),
@@ -109,9 +105,10 @@ impl HomePage {
                 cx.observe(&YoutubeLibrary::global(cx), |this, library, cx| {
                     let ready = match this.service {
                         MusicService::Youtube => !library.read(cx).is_loading(),
-                        MusicService::SoundCloud => {
-                            !AccountLikes::global(cx).read(cx).of(this.service).is_loading()
-                        }
+                        MusicService::SoundCloud => !AccountLikes::global(cx)
+                            .read(cx)
+                            .of(this.service)
+                            .is_loading(),
                     };
                     if ready && this.mixes.is_empty() && !this.mixes_loading {
                         this.load_mixes(cx);
@@ -126,7 +123,6 @@ impl HomePage {
                         return;
                     }
                     this.online = online;
-                    // back again: ask for what is missing
                     if online && this.feed.as_ref().is_none_or(|feed| feed.is_empty()) {
                         this.load_feed(cx);
                     }
@@ -138,7 +134,6 @@ impl HomePage {
         this
     }
 
-    /// Shows the rows of the service, asking for what is not kept.
     fn load(&mut self, cx: &mut Context<Self>) {
         (self.feed, self.feed_task, self.feed_loading) = (None, None, false);
         (self.mixes, self.mix_task, self.mixes_loading) = (Vec::new(), None, false);
@@ -169,7 +164,6 @@ impl HomePage {
                         feed::keep(service, feed.clone(), complete);
                         this.feed = Some(feed);
                     }
-                    // what is on screen stays
                     Err(error) => {
                         log::warn!("home: {error}");
                         if matches!(error, innertube::Error::Network(_)) {
@@ -184,7 +178,6 @@ impl HomePage {
         }));
     }
 
-    /// Today's mixes from storage, or built now when there is enough to go by.
     fn load_mixes(&mut self, cx: &mut Context<Self>) {
         if let Some(mixes) = daily_mixes::stored(self.service) {
             self.mixes = mixes;
@@ -225,7 +218,6 @@ impl HomePage {
         cx.notify();
     }
 
-    /// The mixes without hidden tracks, or public playlists when there are none of our own.
     fn visible_mixes(&self, cx: &App) -> Vec<Mix> {
         let library = Library::global(cx);
         let library = library.read(cx);
@@ -249,7 +241,6 @@ impl HomePage {
             .collect()
     }
 
-    /// "Jump back in": the history, each track once.
     fn recent(&self, cx: &App) -> Vec<Item> {
         let library = Library::global(cx);
         let library = library.read(cx);
@@ -336,7 +327,6 @@ impl HomePage {
         }
     }
 
-    /// The error or offline text with its retry, when there is nothing at all to show.
     fn failure(&self, cx: &mut Context<Self>) -> AnyElement {
         let colors = cx.colors();
         let (title, description): (SharedString, SharedString) = if self.online {

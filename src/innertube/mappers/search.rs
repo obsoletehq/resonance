@@ -1,5 +1,3 @@
-//! A `search` answer as results (`search.ts`).
-
 use std::collections::HashSet;
 
 use serde_json::Value;
@@ -15,7 +13,6 @@ use crate::{
     models::{SearchResult, TrackArtist},
 };
 
-/// Kind and id of a result: two hits with the same key are the same thing.
 pub fn result_key(result: &SearchResult) -> (u8, String) {
     match result {
         SearchResult::Track(track) => (0, track.id.clone()),
@@ -25,7 +22,6 @@ pub fn result_key(result: &SearchResult) -> (u8, String) {
     }
 }
 
-/// An artist, album or playlist row: a browse endpoint and no video.
 fn map_list_row(raw: &Value) -> Option<SearchResult> {
     let renderer = object(raw, "musicResponsiveListItemRenderer")?;
     let endpoint = browse_endpoint(renderer);
@@ -86,7 +82,6 @@ fn card_artists(card: Option<SearchResult>) -> Vec<TrackArtist> {
     }
 }
 
-/// The rows of a search page, each with the artists its card lends it.
 fn entries(response: &Value) -> Vec<(&Value, Vec<TrackArtist>)> {
     let sections = record(response, &["contents", "tabbedSearchResultsRenderer"])
         .and_then(|results| items(results, "tabs").first())
@@ -117,7 +112,6 @@ fn entries(response: &Value) -> Vec<(&Value, Vec<TrackArtist>)> {
     entries
 }
 
-/// Every row of the first page, unmapped.
 pub fn get_search_items(response: &Value) -> Vec<&Value> {
     entries(response)
         .into_iter()

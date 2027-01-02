@@ -14,11 +14,8 @@ use crate::{
 };
 
 const HEIGHT: f32 = 520.;
-/// Logical pixels per baked one.
 const SHRINK: f32 = 4.;
 const ZOOM: f32 = 1.06;
-/// Baked texels the picture reaches past its box: the atlas blends half a texel beyond the
-/// picture's edge, so the box's borders must fall a texel inside it or a seam shows along them.
 const RING: u32 = 1;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -34,7 +31,6 @@ impl Asset for Shape {
     type Source = Key;
     type Output = Option<Arc<RenderImage>>;
 
-    // the trait needs a `Send + 'static` future; an `async fn` would capture `&mut App`
     #[allow(clippy::manual_async_fn)]
     fn load(key: Key, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         async move {
@@ -49,7 +45,6 @@ impl Asset for Shape {
     }
 }
 
-/// The CSS mask of the whole block: `.95 0%, .68 38%, .2 70%, 0 100%`.
 fn fade(at: f32) -> f32 {
     const STOPS: [(f32, f32); 4] = [(0., 0.95), (0.38, 0.68), (0.7, 0.2), (1., 0.)];
     for pair in STOPS.windows(2) {
@@ -61,7 +56,6 @@ fn fade(at: f32) -> f32 {
     0.
 }
 
-/// The shape covering a `key.width` x 520 box from the top centre, zoomed, blurred and faded.
 fn bake(shape: &RgbaImage, key: Key) -> RgbaImage {
     let width = key.width as f32;
     let (w, h) = (
@@ -93,7 +87,6 @@ fn bake(shape: &RgbaImage, key: Key) -> RgbaImage {
     })
 }
 
-/// The 520px high backdrop; size its width and position like a `div`.
 pub fn wave_backdrop(cx: &App) -> impl IntoElement {
     let colors = cx.colors();
     let dark = cx.theme().is_dark;
@@ -105,7 +98,6 @@ pub fn wave_backdrop(cx: &App) -> impl IntoElement {
     let color = [accent.r, accent.g, accent.b].map(|c| (c * 255.).round() as u8);
     canvas(
         move |bounds, window: &mut Window, cx: &mut App| {
-            // steps of 32px keep a resize from baking a picture per frame
             let width = (f32::from(bounds.size.width) / 32.).ceil() as u32 * 32;
             let key = Key { width, color, dark };
             let picture = window.use_asset::<Shape>(&key, cx).flatten();
@@ -169,7 +161,6 @@ mod tests {
                 (HEIGHT / SHRINK) as u32 + 2 * RING,
             )
         );
-        // the margin carries the shape's edge, so the box's borders fall inside the picture
         let (w, h) = picture.dimensions();
         let middle = picture.get_pixel(w / 2, h / 2)[3];
         assert!(middle > 0);

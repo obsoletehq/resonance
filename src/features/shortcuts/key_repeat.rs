@@ -1,6 +1,3 @@
-//! Whether the key being handled is an auto-repeat (`KeyboardEvent.repeat`). GPUI's keystroke
-//! observers do not say, so on macOS the application's current event is asked.
-
 #[cfg(target_os = "macos")]
 pub(super) fn is_held() -> bool {
     use std::ffi::{c_char, c_void};
@@ -14,7 +11,6 @@ pub(super) fn is_held() -> bool {
     }
     #[link(name = "AppKit", kind = "framework")]
     unsafe extern "C" {
-        /// Null until the application object exists, as in headless tests.
         static NSApp: *const c_void;
     }
 
@@ -41,8 +37,6 @@ pub(super) fn is_held() -> bool {
 #[cfg(not(target_os = "macos"))]
 static HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Elsewhere the key event itself says it. The frame captures every key down before the
-/// keystroke observers run.
 pub fn note_key_down(event: &gpui::KeyDownEvent) {
     #[cfg(not(target_os = "macos"))]
     HELD.store(event.is_held, std::sync::atomic::Ordering::Relaxed);

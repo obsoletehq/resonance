@@ -1,6 +1,3 @@
-//! Port of `ReportLyricsDialog.tsx`. There is no server to send a report to: sending marks the
-//! stored text as stale and asks YouTube for it again.
-
 use gpui::{
     AppContext as _, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
@@ -32,10 +29,8 @@ const REASONS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Shows while `Modals.open` is `Modal::LyricsReport`.
 pub struct ReportLyricsDialog {
     track: Option<Track>,
-    /// Chosen reasons in the order they were picked.
     reasons: Vec<usize>,
     note: Entity<TextInput>,
     _modals: Subscription,

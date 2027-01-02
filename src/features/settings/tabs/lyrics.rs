@@ -1,6 +1,3 @@
-//! Recognition of lyrics: the models, the processor load and when it starts. Port of
-//! `WhisperCard`.
-
 use gpui::{App, Context, IntoElement, Render, Subscription, Window, prelude::*, px};
 
 use crate::{
@@ -16,7 +13,6 @@ use crate::{
     ui::{Button, ToggleSwitch},
 };
 
-/// The recognition settings.
 pub struct LyricsTab {
     _recognition: Subscription,
 }

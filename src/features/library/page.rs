@@ -1,5 +1,3 @@
-//! `LibraryPage.tsx` with `LibraryTabs`, `LibraryControls` and `LibraryGrid`.
-
 mod cards;
 mod empty;
 mod importing;
@@ -44,19 +42,16 @@ enum ViewMode {
     List,
 }
 
-/// The library: playlists, saved releases and the collections of this device.
 pub struct LibraryPage {
     tab: Tab,
     queries: [String; 4],
     visible: [usize; 4],
-    /// The trimmed, lowercased query the items are filtered by.
     query: String,
     view: ViewMode,
     search: Entity<TextInput>,
     debounce: Option<Task<()>>,
     menu: Option<(Point<Pixels>, Vec<MenuItem>)>,
     soundcloud: Vec<Release>,
-    /// Whose playlists `soundcloud` are.
     soundcloud_user: Option<u64>,
     soundcloud_task: Option<Task<()>>,
     scroll: ScrollHandle,
@@ -163,7 +158,6 @@ impl LibraryPage {
         page
     }
 
-    /// The account's playlists; a failure leaves them out, as in the original.
     fn ensure_youtube(&mut self, cx: &mut Context<Self>) {
         if youtube_session(cx).is_some() {
             YoutubeLibrary::global(cx).update(cx, |library, cx| {
@@ -173,7 +167,6 @@ impl LibraryPage {
         }
     }
 
-    /// The SoundCloud account's own and liked playlists.
     fn load_soundcloud(&mut self, cx: &mut Context<Self>) {
         let user = SoundCloudAuth::global(cx)
             .read(cx)
@@ -360,7 +353,6 @@ impl LibraryPage {
             })
     }
 
-    /// Shows 24 more once the end is within 900px.
     fn load_more(&mut self, total: usize, window: &mut Window) {
         let index = self.tab.index();
         if self.visible[index] >= total || self.scroll.bounds().size.height <= px(0.) {

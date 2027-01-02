@@ -1,5 +1,3 @@
-//! Port of `library/store/sidebarPrefsStore.ts`.
-
 use serde_json::{Map, Value};
 
 use super::{Notify, field, list, stored_map};
@@ -7,7 +5,6 @@ use crate::storage;
 
 const STORAGE_KEY: &str = "resonance_sidebar_prefs_v1";
 
-/// What the sidebar and the library show.
 pub struct SidebarPrefs {
     pinned_playlist_ids: Vec<String>,
     show_cached: bool,
@@ -17,7 +14,6 @@ pub struct SidebarPrefs {
 
 global_store!(SidebarPrefs);
 
-/// Pinned items first, in the order they were pinned; the rest keeps its order.
 pub fn pinned_first<T>(mut items: Vec<T>, pinned: &[String], id_of: impl Fn(&T) -> &str) -> Vec<T> {
     if !pinned.is_empty() {
         items.sort_by_key(|item| {

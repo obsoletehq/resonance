@@ -1,5 +1,3 @@
-//! The signed-in YouTube Music library: liked songs, playlists and their tracks, kept on disk.
-
 use std::{
     collections::{HashMap, HashSet},
     time::{Duration, Instant},
@@ -40,7 +38,6 @@ struct CacheRef<'a> {
     playlist_tracks: &'a HashMap<String, Vec<Track>>,
 }
 
-/// What the views show as a toast.
 #[derive(Clone, Debug, PartialEq)]
 pub enum YoutubeLibraryEvent {
     LikeConfirmed { liked: bool },
@@ -133,8 +130,6 @@ where
         }
         match after {
             Some(token) if index + 1 < VERIFY_PAGES => next = Some(token),
-            // After a successful unlike API call, absence across the first pages confirms it even
-            // when the user has more liked pages than we scan.
             Some(_) | None => return Ok(LikeVerification::Confirmed { page: Vec::new() }),
         }
     }
@@ -254,7 +249,6 @@ impl YoutubeLibrary {
             .cloned()
     }
 
-    /// Whether the playlist holds the video; `None` until its tracks are read.
     pub fn playlist_contains(&self, playlist_id: &str, video_id: &str) -> Option<bool> {
         let id = to_video_id(video_id).unwrap_or(video_id);
         self.playlist_tracks
@@ -486,7 +480,6 @@ impl YoutubeLibrary {
             }
             let _ = this.update(cx, |this, cx| {
                 if this.generation == generation {
-                    // one write for the whole batch instead of one per playlist
                     this.persist();
                     this.warm_task = None;
                     cx.notify();
@@ -528,7 +521,6 @@ impl YoutubeLibrary {
         }
     }
 
-    /// Keeps the warmed track lists from growing without bound.
     fn trim_track_cache(&mut self, keep: &str) {
         const MAX_CACHED_TRACKS: usize = 5000;
         let total: usize = self.playlist_tracks.values().map(Vec::len).sum();
@@ -677,7 +669,6 @@ impl YoutubeLibrary {
 
     fn record_playlist_added_row(&mut self, playlist_id: &str, track: Track) {
         if let Some(tracks) = self.playlist_tracks.get_mut(playlist_id) {
-            // Concurrent adds can insert newer tracks at index 0 before verification finishes.
             let slot = tracks
                 .iter()
                 .position(|t| t.id == track.id && t.set_video_id.is_none())
@@ -868,7 +859,6 @@ impl YoutubeLibrary {
 
 #[cfg(test)]
 impl YoutubeLibrary {
-    /// The account a signed-in person would have, without the network.
     pub fn with_account_for_tests(
         &mut self,
         profile: account::AccountInfo,

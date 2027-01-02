@@ -1,5 +1,3 @@
-//! The module cards: `ModuleCard.tsx`, the `*Module.tsx` files and `ProfileLinks.tsx`.
-
 use std::rc::Rc;
 
 use chrono::Utc;
@@ -26,7 +24,6 @@ use crate::{
     util::cover,
 };
 
-/// The third text tone, a little darker on the light theme's white cards.
 fn tertiary(cx: &App) -> gpui::Hsla {
     if cx.theme().is_dark {
         cx.colors().text_tertiary
@@ -35,7 +32,6 @@ fn tertiary(cx: &App) -> gpui::Hsla {
     }
 }
 
-/// `MODULE_SURFACE` and the shape of a card.
 pub(super) fn surface(cx: &App) -> gpui::Div {
     div()
         .relative()
@@ -53,7 +49,6 @@ pub(super) fn surface(cx: &App) -> gpui::Div {
         })
 }
 
-/// The heading of a card, with a range and something on the right.
 pub(super) fn heading(
     title: SharedString,
     range: Option<ProfileRange>,
@@ -98,7 +93,6 @@ pub(super) fn heading(
         .children(action.map(|action| big().flex_none().child(action)))
 }
 
-/// A card of a module with nothing to show: what will appear, and the button that fills it.
 fn placeholder(key: &str, action: Option<AnyElement>, cx: &App) -> gpui::Div {
     let colors = cx.colors();
     let (icon, name) = match key {
@@ -166,7 +160,6 @@ fn play(track: &Track, queue: &[Track], cx: &mut App) {
     });
 }
 
-/// Leaves the profile for a page.
 fn open_page(route: Route, cx: &mut App) {
     ProfileModal::close(cx);
     router::navigate(route, cx);
@@ -187,8 +180,6 @@ fn track_cover(url: &str, side: f32, cx: &App) -> gpui::Div {
 }
 
 impl ProfileModal {
-    /// A row of the top and recent lists.
-    // a render row carries its whole context; a struct around it would add a layer without clarity
     #[allow(clippy::too_many_arguments)]
     fn track_row(
         &self,
@@ -357,7 +348,6 @@ impl ProfileModal {
             )
     }
 
-    /// The artist's picture once known, the cover of one of their tracks meanwhile.
     fn bubble(&self, artist: &ArtistStat, side: f32) -> gpui::Div {
         let url = artist
             .id
@@ -400,7 +390,6 @@ impl ProfileModal {
                     .map(|(ix, artist)| self.bubble(artist, side).opacity(faded(ix))),
             )
         };
-        // the card as it looks, for the fade over the cluster (`mask-image`)
         let veil: gpui::Hsla = if dark {
             rgb(0x1f1f21).into()
         } else {
@@ -500,7 +489,6 @@ impl ProfileModal {
     }
 
     fn pinned(&self, width: f32, cx: &mut Context<Self>) -> gpui::Div {
-        // two columns inside 8px of padding
         let side = (width - 16. - 12.) / 2.;
         let count = self.data.pinned.len();
         let tiles = self.data.pinned.iter().enumerate().map(|(ix, playlist)| {
@@ -524,7 +512,6 @@ impl ProfileModal {
             .child(div().flex().gap(px(8.)).children(slots))
     }
 
-    /// The card of what plays; `None` when there is nothing and `hide_idle` is set.
     fn now_playing(&self, hide_idle: bool, cx: &mut Context<Self>) -> Option<gpui::Div> {
         let colors = cx.colors().clone();
         let player = Player::global(cx);
@@ -655,7 +642,6 @@ impl ProfileModal {
         )
     }
 
-    /// The card of one module, `width` wide.
     pub(super) fn module(
         &self,
         key: &str,

@@ -1,5 +1,3 @@
-//! Limusic community/mirrored word-timed lyrics (`lyrics.limusic.app`).
-
 use serde::Deserialize;
 use url::Url;
 

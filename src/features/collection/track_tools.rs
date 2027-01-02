@@ -1,5 +1,3 @@
-//! The in-page track search and sort of `TrackSearch.tsx` and `TrackSort.tsx`.
-
 use gpui::{
     App, Entity, Focusable as _, FontWeight, InteractiveElement as _, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
@@ -35,7 +33,6 @@ impl SortOption {
     }
 }
 
-/// "Added" only when some track has a date.
 pub fn sort_options(tracks: &[Track]) -> Vec<SortOption> {
     use SortOption::*;
     let dated = tracks.iter().any(|track| track.added_at.is_some());
@@ -45,7 +42,6 @@ pub fn sort_options(tracks: &[Track]) -> Vec<SortOption> {
         .collect()
 }
 
-/// Case-insensitive, with runs of digits compared as numbers (`numeric: true`).
 fn natural_key(text: &str) -> Vec<(u64, String)> {
     let mut key: Vec<(u64, String)> = Vec::new();
     let mut digits = false;
@@ -65,14 +61,12 @@ fn natural_key(text: &str) -> Vec<(u64, String)> {
     key
 }
 
-/// Indices of `tracks` in the order of `option`; ties keep the source order.
 pub fn sorted_order(tracks: &[Track], option: SortOption) -> Vec<usize> {
     let mut order: Vec<usize> = (0..tracks.len()).collect();
     match option {
         SortOption::Default => {}
         SortOption::Title => order.sort_by_cached_key(|&ix| natural_key(&tracks[ix].title)),
         SortOption::Duration => order.sort_by_key(|&ix| tracks[ix].duration_ms),
-        // newest first; RFC 3339 strings order as their times
         SortOption::Added => order.sort_by(|&a, &b| tracks[b].added_at.cmp(&tracks[a].added_at)),
         SortOption::Popularity => {
             order.sort_by_key(|&ix| std::cmp::Reverse(tracks[ix].plays.unwrap_or(0)))
@@ -81,7 +75,6 @@ pub fn sorted_order(tracks: &[Track], option: SortOption) -> Vec<usize> {
     order
 }
 
-/// Every word of the query is somewhere in the title, the artists or the album.
 pub fn matches(track: &Track, query: &str) -> bool {
     let haystack = format!(
         "{} {} {}",
@@ -97,7 +90,6 @@ pub fn matches(track: &Track, query: &str) -> bool {
         .all(|word| !find_highlight_ranges(&haystack, word).is_empty())
 }
 
-/// The 220px search box of the banner. `found` is the number of matches while filtering.
 pub fn search_field(
     input: &Entity<TextInput>,
     found: Option<usize>,
@@ -155,7 +147,6 @@ pub fn search_field(
                                 icon.text_color(colors.text_primary)
                             }),
                     )
-                    // keeps the focus in the field while clearing
                     .on_mouse_down(gpui::MouseButton::Left, |_, window, _| {
                         window.prevent_default()
                     })
@@ -171,7 +162,6 @@ pub fn search_field(
         })
 }
 
-/// What the list shows when nothing matches.
 pub fn search_empty(
     query: &str,
     input: &Entity<TextInput>,

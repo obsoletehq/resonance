@@ -1,5 +1,3 @@
-//! The public commands of [`Player`]: `playerEngine.ts`.
-
 use gpui::{Context, SharedString};
 
 use super::{
@@ -20,7 +18,6 @@ impl Player {
         self.after_change(cx);
     }
 
-    /// Plays `track` in `queue`. A `playlist:` context shuffles lazily.
     pub fn play_track(
         &mut self,
         track: Track,
@@ -56,7 +53,6 @@ impl Player {
         }
     }
 
-    /// A row of the queue panel: the order stays.
     pub fn play_from_queue(&mut self, index: usize, cx: &mut Context<Self>) {
         if self.core.play_index(index) {
             self.start(cx);
@@ -81,7 +77,6 @@ impl Player {
         self.fetching = false;
     }
 
-    /// An endless station seeded by `track`.
     pub fn start_radio_station(&mut self, track: Track, cx: &mut Context<Self>) {
         if track.is_local() {
             return;
@@ -93,7 +88,6 @@ impl Player {
         self.schedule_extension(Duration::ZERO, cx);
     }
 
-    /// "My wave": the radio of a random one of `seeds` (likes, history). False without a seed.
     pub fn start_wave(&mut self, seeds: Vec<Track>, cx: &mut Context<Self>) -> bool {
         let seeds: Vec<Track> = seeds.into_iter().filter(|t| !t.is_local()).collect();
         if seeds.is_empty() {
@@ -147,7 +141,6 @@ impl Player {
         true
     }
 
-    /// Call after a track or artist was hidden.
     pub fn drop_hidden(&mut self, cx: &mut Context<Self>) {
         if self.core.drop_hidden(hooks::is_hidden) {
             self.advance(false, cx);
@@ -157,7 +150,6 @@ impl Player {
         }
     }
 
-    /// More of the playing playlist has loaded.
     pub fn sync_playlist_tracks(
         &mut self,
         context: &str,
@@ -181,7 +173,6 @@ impl Player {
             return;
         }
         if self.load_task.is_some() {
-            // still resolving: cancel, resume loads again
             self.unload();
         } else {
             self.core.state.position_ms = self.position_now();
@@ -304,7 +295,6 @@ impl Player {
         }
     }
 
-    /// The playing track is not removable: skip it instead.
     pub fn remove_from_queue(&mut self, index: usize, cx: &mut Context<Self>) -> Option<Track> {
         let track = self.core.remove_from_queue(index)?;
         self.after_change(cx);
@@ -332,7 +322,6 @@ impl Player {
         self.commit(cx);
     }
 
-    /// Stops and forgets the listening session (sign out).
     pub fn stop_and_clear(&mut self, cx: &mut Context<Self>) {
         self.drop_extension();
         self.unload();
@@ -345,8 +334,6 @@ impl Player {
         self.commit(cx);
     }
 
-    /// Runs the "double click on a track" setting. On `Play` the caller starts playback itself;
-    /// for the others it shows the toast.
     pub fn double_click(&mut self, track: Track, cx: &mut Context<Self>) -> DoubleClick {
         let behavior = self.core.state.double_click;
         match behavior {

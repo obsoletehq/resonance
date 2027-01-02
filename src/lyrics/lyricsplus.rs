@@ -1,5 +1,3 @@
-//! LyricsPlus (YouLyPlus backend): Apple Music word-timed lyrics as KPOE JSON.
-
 use serde::Deserialize;
 use url::Url;
 
@@ -53,9 +51,12 @@ struct KpoeSyllable {
     text: String,
 }
 
-/// Restores inter-word spaces from `line_text` when a source sends bare words without spaces.
 fn restore_spaces(line_text: &str, words: &mut [LyricWord]) {
-    if words.len() < 2 || words.iter().any(|w| w.text.chars().any(char::is_whitespace)) {
+    if words.len() < 2
+        || words
+            .iter()
+            .any(|w| w.text.chars().any(char::is_whitespace))
+    {
         return;
     }
     let mut cursor = 0usize;
@@ -78,7 +79,11 @@ fn restore_spaces(line_text: &str, words: &mut [LyricWord]) {
 
 fn to_lyrics(kpoe: Kpoe, wanted_ms: u64) -> Option<Lyrics> {
     if wanted_ms > 0
-        && let Some(theirs_ms) = kpoe.metadata.total_duration.as_deref().and_then(ttml::parse_time)
+        && let Some(theirs_ms) = kpoe
+            .metadata
+            .total_duration
+            .as_deref()
+            .and_then(ttml::parse_time)
     {
         let diff = (wanted_ms as f64 - theirs_ms as f64).abs() / 1000.;
         if diff > MATCH_TOLERANCE_SECS {

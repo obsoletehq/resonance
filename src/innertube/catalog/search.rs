@@ -1,5 +1,3 @@
-//! Search: three requests merged for songs, two for the other kinds (`search.ts`).
-
 use std::collections::{HashMap, HashSet};
 
 use serde_json::json;
@@ -17,7 +15,6 @@ use crate::{
     models::{SearchResult, SearchType, Track},
 };
 
-/// The filter chips of YouTube Music's search.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SearchFilter {
     Track,
@@ -51,7 +48,6 @@ async fn raw(
     Ok(map_search_response(&transport.post("search", body).await?))
 }
 
-/// One InnerTube search: every hit of its first page, in page order.
 pub async fn search_raw(query: &str, filter: Option<SearchFilter>) -> Result<Vec<SearchResult>> {
     raw(&Live, query, filter).await
 }
@@ -71,7 +67,6 @@ fn matches(query: &str, track: &Track) -> bool {
     matches_query_well(query, &track.title, &artists)
 }
 
-/// Keeps the first of each hit; a track without a duration takes its twin from the song search.
 #[derive(Default)]
 struct Collector {
     enrichment: HashMap<String, Track>,
@@ -180,7 +175,6 @@ async fn typed(
     Ok(collector.results)
 }
 
-/// The merged search of the original, repeated recordings included.
 pub async fn search_catalog(
     transport: &impl Transport,
     query: &str,
@@ -210,7 +204,6 @@ pub async fn search_catalog(
     }
 }
 
-/// A search as the app shows it: merged, one copy of each recording (`clientCatalog.search`).
 pub async fn search(query: &str, kind: SearchType) -> Result<Vec<SearchResult>> {
     Ok(without_repeated_recordings(
         search_catalog(&Live, query, kind).await?,

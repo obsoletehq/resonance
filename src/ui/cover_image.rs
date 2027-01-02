@@ -1,6 +1,3 @@
-//! `features/covers/ui/{CoverImage,AppImage}.tsx` and `lib/coverArt.ts`: artwork with placeholder,
-//! retries, the `hqdefault` fallback and the letterbox crop.
-
 use std::{
     hash::{Hash, Hasher},
     sync::Arc,
@@ -24,9 +21,7 @@ const DEFAULT_DISPLAY: f32 = 140.;
 
 #[derive(Clone, Debug)]
 struct CoverKey {
-    /// Canonical cache key with volatile `i.ytimg.com` signing params stripped.
     cache_key: SharedString,
-    /// Full URL passed to HTTP fetch on a cache miss.
     url: SharedString,
     square: bool,
     max_side: u32,
@@ -69,15 +64,12 @@ impl Asset for CoverAsset {
     type Source = CoverKey;
     type Output = Result<Arc<RenderImage>, Arc<anyhow::Error>>;
 
-    // the trait needs a `Send + 'static` future; an `async fn` would capture `&mut App`
     #[allow(clippy::manual_async_fn)]
     fn load(key: CoverKey, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         async move { load_cover(key).await.map_err(Arc::new) }
     }
 }
 
-/// Snaps pixel sizes to shared cache tiers so sidebar, row, hero, and card covers reuse
-/// the same downloaded and decoded asset instead of fetching separate sizes (64/128/192/320/384).
 fn cover_tier(pixels: f32) -> u32 {
     let needed = pixels.ceil().max(1.) as u32;
     if needed <= 128 {
@@ -133,7 +125,6 @@ async fn load_cover(key: CoverKey) -> anyhow::Result<Arc<RenderImage>> {
     };
     blur::blocking(move || {
         let (width, height) = (image.width(), image.height());
-        // a 4:3 video thumbnail has black bars: take the centre square inside them (`scale(1.34)`)
         if key.square && width as f32 >= height as f32 * 1.2 {
             let side = ((height as f32 / 1.34) as u32).clamp(1, width);
             image = image.crop_imm((width - side) / 2, (height - side) / 2, side, side);
@@ -152,7 +143,6 @@ async fn load_cover(key: CoverKey) -> anyhow::Result<Arc<RenderImage>> {
 
 type Fallback = Box<dyn FnOnce(&mut Window, &mut App) -> AnyElement>;
 
-/// Artwork drawn with `object-fit: cover`. By default it fills its parent.
 #[derive(IntoElement)]
 pub struct CoverImage {
     url: SharedString,
@@ -170,7 +160,6 @@ pub struct CoverImage {
 }
 
 impl CoverImage {
-    /// `url` may be remote, a local file or an `images/…` asset. Empty draws nothing.
     pub fn new(url: impl Into<SharedString>) -> Self {
         Self {
             url: url.into(),
@@ -188,14 +177,12 @@ impl CoverImage {
         }
     }
 
-    /// A fixed square of this side.
     pub fn size(mut self, side: Pixels) -> Self {
         self.size = Some(side);
         self.display = f32::from(side);
         self
     }
 
-    /// The side it is shown at when it fills its parent; picks the downloaded size.
     pub fn display_size(mut self, side: Pixels) -> Self {
         self.display = f32::from(side);
         self
@@ -221,19 +208,16 @@ impl CoverImage {
         self
     }
 
-    /// Color shown while loading; `bg_panel` when unset.
     pub fn placeholder(mut self, color: Hsla) -> Self {
         self.placeholder = Some(color);
         self
     }
 
-    /// Makes the placeholder pulse.
     pub fn pulse(mut self) -> Self {
         self.pulse = true;
         self
     }
 
-    /// For a box that is not square: keeps the whole picture, no letterbox crop.
     pub fn wide(mut self) -> Self {
         self.square = false;
         self
@@ -248,13 +232,11 @@ impl CoverImage {
         self
     }
 
-    /// A centred monochrome icon as the fallback.
     pub fn fallback_icon(mut self, path: impl Into<SharedString>) -> Self {
         self.fallback_icon = Some(path.into());
         self
     }
 
-    /// Brightens while the named group is hovered (`group-hover:brightness-[1.15]`).
     pub fn hover_group(mut self, group: impl Into<SharedString>) -> Self {
         self.hover_group = Some(group.into());
         self
@@ -315,7 +297,6 @@ impl RenderOnce for CoverImage {
                 .group_hover(group, |style| style.bg(white(0.08)))
         });
 
-        // vector assets go to GPUI's own renderer
         if self.url.ends_with(".svg") {
             let picture = rounded(img(self.url.clone()), corners)
                 .size_full()
@@ -331,8 +312,6 @@ impl RenderOnce for CoverImage {
         let waited = window.use_keyed_state(id.clone(), cx, |_, _| false);
         match window.use_asset::<CoverAsset>(&key, cx) {
             None => {
-                // Show an already-cached 128px thumbnail immediately while the larger tier loads
-                // (for example when opening a playlist page from the sidebar).
                 let preview = (max_side > 128)
                     .then(|| {
                         let preview_key = CoverKey::new(&self.url, self.square, 128);

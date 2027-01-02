@@ -1,6 +1,3 @@
-//! Which track is recognized now, what waits for it, the model downloads and the settings.
-//! Port of `whisper.ts`.
-
 use std::{
     collections::{HashSet, VecDeque},
     sync::Arc,
@@ -35,18 +32,14 @@ use crate::{
 
 const STORAGE_KEY: &str = "resonance_lyrics_recognition";
 pub const AUTO_LANGUAGE: &str = "auto";
-/// The languages offered besides guessing by the title.
 pub const LANGUAGES: [&str; 3] = ["ru", "uk", "en"];
-/// Fewer lines are a stray word heard in music.
 const FEWEST_LINES: usize = 2;
 const TICK: Duration = Duration::from_millis(300);
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Prefs {
-    /// Start by itself when no source has the text.
     pub auto: bool,
-    /// Separate vocals from instruments before running Whisper.
     pub isolate_vocals: bool,
     pub model: Model,
     pub load: Load,
@@ -65,10 +58,8 @@ impl Default for Prefs {
     }
 }
 
-/// How far the recognition of a track is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Progress {
-    /// The model is on its way; percent, once the size is known.
     Model(Option<u64>),
     Audio,
     Vocals,
@@ -101,9 +92,7 @@ struct Active {
     track_id: String,
     model: Model,
     isolate_vocals: bool,
-    /// Part of the batch; goes on when the player moves to another track.
     background: bool,
-    /// Whether live partial lyrics were pushed to `LyricsState::preview`.
     previewed: bool,
     progress: Progress,
     _task: Task<()>,
@@ -115,17 +104,14 @@ struct Download {
     _tasks: [Task<()>; 2],
 }
 
-/// Recognition of everything in a list that has no text.
 struct Batch {
     queue: VecDeque<Track>,
     total: usize,
     found: usize,
-    /// The first of the queue was looked up and has none.
     missing: bool,
     lookup: Option<Task<()>>,
 }
 
-/// The state the views show; one thing runs at a time.
 pub struct Recognition {
     prefs: Prefs,
     installed: [bool; Model::ALL.len()],
@@ -134,11 +120,9 @@ pub struct Recognition {
     vad_download_failed: bool,
     download: Option<Download>,
     active: Option<Active>,
-    /// Starts when the model is there; comes before the batch.
     waiting: Option<Request>,
     batch: Option<Batch>,
     error: Option<(String, SharedString)>,
-    /// Tracks that were started by themselves already.
     tried: HashSet<String>,
     _lyrics: Subscription,
 }
@@ -148,7 +132,6 @@ struct Shared(Entity<Recognition>);
 impl Global for Shared {}
 
 impl Recognition {
-    /// The one instance, created on first use.
     pub fn global(cx: &mut App) -> Entity<Self> {
         if let Some(shared) = cx.try_global::<Shared>() {
             return shared.0.clone();
@@ -227,13 +210,11 @@ impl Recognition {
         }
     }
 
-    /// The asset being downloaded and its percent.
     pub fn downloading(&self) -> Option<(Asset, Option<u64>)> {
         let download = self.download.as_ref()?;
         Some((download.asset, download.received.percent()))
     }
 
-    /// Set while the track is recognized or waits for its model.
     pub fn progress(&self, track_id: &str) -> Option<Progress> {
         if let Some(active) = self.active.as_ref().filter(|a| a.track_id == track_id) {
             return Some(active.progress);
@@ -244,19 +225,16 @@ impl Recognition {
         ))
     }
 
-    /// Why the last recognition of the track gave nothing.
     pub fn error(&self, track_id: &str) -> Option<SharedString> {
         let (id, error) = self.error.as_ref()?;
         (id == track_id).then(|| error.clone())
     }
 
-    /// Tracks checked, all of them, and texts recognized.
     pub fn batch(&self) -> Option<(usize, usize, usize)> {
         let batch = self.batch.as_ref()?;
         Some((batch.total - batch.queue.len(), batch.total, batch.found))
     }
 
-    /// Recognizes a track now, ahead of the batch, downloading the model first if needed.
     pub fn recognize(&mut self, track: Track, model: Model, load: Load, cx: &mut Context<Self>) {
         if self.progress(&track.id).is_some() {
             return;
@@ -273,7 +251,6 @@ impl Recognition {
         cx.notify();
     }
 
-    /// Stops working on a track.
     pub fn cancel(&mut self, track_id: &str, cx: &mut Context<Self>) {
         if self
             .waiting
@@ -283,11 +260,7 @@ impl Recognition {
             self.waiting = None;
             self.download = None;
         }
-        if self
-            .active
-            .as_ref()
-            .is_some_and(|a| a.track_id == track_id)
-        {
+        if self.active.as_ref().is_some_and(|a| a.track_id == track_id) {
             let background = self.active.as_ref().is_some_and(|a| a.background);
             self.clear_active(cx);
             if background {
@@ -298,7 +271,6 @@ impl Recognition {
         cx.notify();
     }
 
-    /// Recognizes every track of a list that no source has a text of.
     pub fn start_batch(&mut self, tracks: &[Track], cx: &mut Context<Self>) {
         let longest = analysis::LONGEST_SECONDS as u64 * 1000;
         let queue: VecDeque<Track> = tracks
@@ -360,7 +332,6 @@ impl Recognition {
         cx.notify();
     }
 
-    /// Stops the download and what waits for it.
     pub fn cancel_download(&mut self, cx: &mut Context<Self>) {
         self.download = None;
         self.waiting = None;
@@ -428,7 +399,6 @@ impl Recognition {
         cx.notify();
     }
 
-    /// Another track drops the work on the previous one; a missing text may start it.
     fn follow(&mut self, lyrics: &Entity<LyricsState>, cx: &mut Context<Self>) {
         let state = lyrics.read(cx);
         let track = state.track().cloned();
@@ -458,8 +428,6 @@ impl Recognition {
             load,
             ..
         } = self.prefs;
-        // Do not gate auto-recognition on the optional 2 MB VAD asset so existing users still
-        // auto-start and fetch it on first run (or fall back to RMS VAD offline).
         let ready = self.is_installed(model) && (!isolate_vocals || self.vocals_installed);
         if let Some(track) = track
             && missing
@@ -471,7 +439,6 @@ impl Recognition {
         }
     }
 
-    /// Starts what is next, unless something runs.
     fn proceed(&mut self, cx: &mut Context<Self>) {
         if self.active.is_some() {
             return;
@@ -620,7 +587,6 @@ impl Recognition {
     }
 }
 
-/// Whether there is a text already or a source has one, which is then kept.
 async fn has_lyrics(
     track: Track,
     read_saved: impl FnOnce() -> Option<Lyrics> + Send + 'static,
@@ -745,8 +711,7 @@ async fn recognize(
         && (matches!(request.model, Model::Medium | Model::Turbo) || request.load == Load::High)
     {
         SamplingMode::Beam2
-    } else if cfg!(target_os = "macos")
-        && (request.isolate_vocals || request.model == Model::Turbo)
+    } else if cfg!(target_os = "macos") && (request.isolate_vocals || request.model == Model::Turbo)
     {
         SamplingMode::GreedyBestOf2
     } else {

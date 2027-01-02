@@ -1,5 +1,3 @@
-//! The bottom player (`MiniPlayer.tsx`).
-
 mod avatar;
 mod info;
 #[cfg(test)]
@@ -34,16 +32,12 @@ use crate::{
     ui::{sync_layer, use_layer},
 };
 
-/// Runs when Escape is pressed over the popup.
 type CloseHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 const HEIGHT: f32 = 66.;
-/// How far above the player's bottom edge a popup ends.
 const POPUP_BOTTOM: f32 = 76.;
-/// Draw priority of the popups: over the page, under dialogs and menus.
 const POPUP_PRIORITY: usize = 50;
 
-/// What the middle of the player draws from.
 #[derive(Clone, Copy, PartialEq)]
 struct Shown {
     status: PlayerStatus,
@@ -68,11 +62,9 @@ struct Popup {
     origin: PopupOrigin,
     right: f32,
     open: bool,
-    /// Drops the popup once its way out has played.
     _closing: Option<Task<()>>,
 }
 
-/// Cover and title, transport and timeline, tools.
 pub struct MiniPlayer {
     shown: Shown,
     embedded: bool,
@@ -85,7 +77,6 @@ pub struct MiniPlayer {
 }
 
 impl MiniPlayer {
-    /// The player as the app frame shows it (`embedded`).
     pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
         let info = cx.new(InfoPane::new);
         let tools = cx.new(ToolsPane::new);
@@ -104,7 +95,6 @@ impl MiniPlayer {
                 ToolsEvent::Toggle(picker) => this.toggle(*picker, cx),
                 ToolsEvent::ClosePopups => this.close_popup(cx),
             }),
-            // whatever opens the drawer or a dialog takes the popup's place
             cx.observe(&modals, |this: &mut Self, modals, cx| {
                 let modals = modals.read(cx);
                 if modals.right_drawer_open || modals.open.is_some() {
@@ -124,7 +114,6 @@ impl MiniPlayer {
         }
     }
 
-    /// `false` draws the free-standing player, which follows the "mini player style" setting.
     pub fn set_embedded(&mut self, embedded: bool, cx: &mut Context<Self>) {
         self.embedded = embedded;
         cx.notify();
@@ -137,7 +126,6 @@ impl MiniPlayer {
         });
     }
 
-    /// Opens a picker over its toggle, or closes it if it is the one shown.
     fn toggle(&mut self, picker: Picker, cx: &mut Context<Self>) {
         if self
             .popup
@@ -198,7 +186,6 @@ impl MiniPlayer {
         let close: CloseHandler = Rc::new(move |_, cx| {
             this.update(cx, |this, cx| this.close_popup(cx)).ok();
         });
-        // Escape closes the popup, as it does a dialog
         let layer = use_layer(ElementId::Name("mini-popup-layer".into()), window, cx);
         let open = self.popup.as_ref().is_some_and(|p| p.open);
         sync_layer(&layer, open.then(|| close.clone()), cx);
@@ -218,7 +205,6 @@ impl MiniPlayer {
                     .occlude()
                     .when(popup.open, |d| {
                         d.on_mouse_down_out(move |event, window, cx| {
-                            // the toggle closes its own popup
                             if !toggle.get().contains(&event.position) {
                                 close(window, cx);
                             }
@@ -240,7 +226,6 @@ impl Render for MiniPlayer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = cx.colors().clone();
         let rounded = !self.embedded && self.shown.style == MiniPlayerStyle::Rounded;
-        // no backdrop blur: over a page backdrop the panel is all but solid instead
         let glass = self.embedded && has_page_backdrop(cx);
         let surface = if glass {
             colors.surface_glass.alpha(0.96)

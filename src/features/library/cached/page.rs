@@ -1,5 +1,3 @@
-//! `CachedTracksPage.tsx`, `CachedTrackList.tsx` and `CachedSongsCard.tsx`.
-
 use gpui::{AnyElement, App, Context, IntoElement, Subscription, Window};
 
 use crate::{
@@ -13,10 +11,8 @@ use crate::{
     ui::LibraryCoverKind,
 };
 
-/// The songs kept while listening.
 pub type CachedTracksPage = TrackPage<Cached>;
 
-/// The cached songs page has no state of its own.
 pub struct Cached;
 
 impl PageKind for Cached {

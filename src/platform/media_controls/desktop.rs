@@ -6,9 +6,9 @@ use futures::{
     StreamExt as _,
     channel::mpsc::{UnboundedSender, unbounded},
 };
-use gpui::{App, AppContext as _, Context, Entity, Global, Subscription, Task};
 #[cfg(target_os = "windows")]
 use gpui::Window;
+use gpui::{App, AppContext as _, Context, Entity, Global, Subscription, Task};
 use souvlaki::{
     MediaControlEvent, MediaControls, MediaMetadata, MediaPlayback, MediaPosition, PlatformConfig,
     SeekDirection,
@@ -283,7 +283,10 @@ impl DesktopMediaControls {
             self.sent_metadata = next_meta;
         }
 
-        if let Err(error) = self.controls.set_playback(to_playback(now_snapshot.as_ref())) {
+        if let Err(error) = self
+            .controls
+            .set_playback(to_playback(now_snapshot.as_ref()))
+        {
             log::debug!("media controls set_playback: {error}");
         }
 

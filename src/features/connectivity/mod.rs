@@ -1,5 +1,3 @@
-//! Connection problems: port of `src/features/connectivity/ui`.
-
 mod banner;
 mod sidebar_status_badge;
 

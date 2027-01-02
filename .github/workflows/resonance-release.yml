@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version, e.g. 2.0.1 (default: the version in Cargo.toml)"
+        description: "Release version, e.g. 1.0.7 (default: the version in Cargo.toml)"
         required: false
         type: string
 
@@ -31,7 +31,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: Cargo.toml
           sparse-checkout-cone-mode: false
@@ -40,9 +40,15 @@ jobs:
         env:
           VERSION_INPUT: ${{ inputs.version }}
         run: |
-          version="${VERSION_INPUT}"
+          version="$(printf '%s' "${VERSION_INPUT}" | xargs)"
+          version="${version#resonance-v}"
+          version="${version#v}"
           if [ -z "$version" ]; then
             version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          fi
+          if ! printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$'; then
+            echo "Invalid semver release version: $version" >&2
+            exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=resonance-v$version" >> "$GITHUB_OUTPUT"
@@ -67,15 +73,15 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       # the build knows which release it is, so an installed copy compares itself with the next one
       RESONANCE_VERSION: ${{ needs.plan.outputs.version }}
-      MACOSX_DEPLOYMENT_TARGET: "12.0"
+      MACOSX_DEPLOYMENT_TARGET: "13.4"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # azure.archive.ubuntu.com served these packages at 146 kB/s on a runner, which made the
       # installation 12.5 minutes of the 20 a Linux build takes; the same files come back from
       # the cache at ~100 MB/s
       - name: Restore the Linux packages
         if: runner.os == 'Linux'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/resonance-debs
           # bump the number when the package list below changes
@@ -164,7 +170,7 @@ jobs:
                 "out/Resonance_${VERSION}_${{ matrix.name }}.dmg"
               ;;
           esac
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: resonance-${{ matrix.name }}
           path: out/*
@@ -183,19 +189,70 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: resonance-*
           merge-multiple: true
           path: out
+      - name: Sync Cargo version
+        id: sync_version
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          target_sha="$GITHUB_SHA"
+          if [ "$GITHUB_REF_TYPE" = "branch" ]; then
+            python3 - <<'PY'
+          import os, re
+
+          version = os.environ["VERSION"]
+
+          with open("Cargo.toml", "r", encoding="utf-8") as f:
+              cargo_toml = f.read()
+          updated_toml, count = re.subn(
+              r'(?m)^(version\s*=\s*")[^"]+(")',
+              rf'\g<1>{version}\g<2>',
+              cargo_toml,
+              count=1,
+          )
+          assert count == 1, "failed to update version in Cargo.toml"
+          if updated_toml != cargo_toml:
+              with open("Cargo.toml", "w", encoding="utf-8") as f:
+                  f.write(updated_toml)
+
+          with open("Cargo.lock", "r", encoding="utf-8") as f:
+              cargo_lock = f.read()
+          updated_lock, lock_count = re.subn(
+              r'(name = "resonance-gpui"\nversion = ")[^"]+(")',
+              rf'\g<1>{version}\g<2>',
+              cargo_lock,
+              count=1,
+          )
+          assert lock_count == 1, "failed to update resonance-gpui version in Cargo.lock"
+          if updated_lock != cargo_lock:
+              with open("Cargo.lock", "w", encoding="utf-8") as f:
+                  f.write(updated_lock)
+          PY
+            if ! git diff --quiet -- Cargo.toml Cargo.lock; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add Cargo.toml Cargo.lock
+              git commit -m "chore(release): bump version to v${VERSION}"
+              if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+                target_sha="$(git rev-parse HEAD)"
+              else
+                echo "::warning::Could not push Cargo.toml version bump to ${GITHUB_REF_NAME}; tagging ${GITHUB_SHA}."
+              fi
+            fi
+          fi
+          echo "target_sha=$target_sha" >> "$GITHUB_OUTPUT"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd out && sha256sum -- *.exe *.dmg *.AppImage > SHA256SUMS)
           gh release create "${{ needs.plan.outputs.tag }}" \
-            --target "$GITHUB_SHA" --generate-notes \
+            --target "${{ steps.sync_version.outputs.target_sha }}" --generate-notes \
             --title "Resonance v${{ needs.plan.outputs.version }}"
           # the three files add up to 100 MB and one connection to the upload host was good for
           # ~340 kB/s, so they go up at the same time instead of one after another

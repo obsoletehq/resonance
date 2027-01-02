@@ -1,5 +1,3 @@
-//! The `animate-spin rounded-full border-t-transparent` ring.
-
 use std::{f32::consts::TAU, panic::Location, time::Duration};
 
 use gpui::{
@@ -9,8 +7,6 @@ use gpui::{
 
 use crate::theme::ActiveTheme as _;
 
-/// A turning ring: three quarters of `color`, or with [`Spinner::track`] one quarter over a full
-/// ring of the track color.
 #[derive(IntoElement)]
 pub struct Spinner {
     id: ElementId,
@@ -47,7 +43,6 @@ impl Spinner {
         self
     }
 
-    /// Defaults to `text_primary`.
     pub fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
@@ -59,7 +54,6 @@ impl Spinner {
     }
 }
 
-/// Strokes `sweep` radians clockwise from `start` on the circle inside `bounds`.
 fn paint_arc(
     bounds: Bounds<Pixels>,
     thickness: Pixels,

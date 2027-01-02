@@ -1,5 +1,3 @@
-//! `UserAvatar.tsx` and `entities/user/lib/userDisplayName.ts`.
-
 use gpui::{
     App, Hsla, IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString, Styled as _,
     Window, div, prelude::FluentBuilder as _, px, svg,
@@ -10,7 +8,6 @@ use crate::{
     ui::CoverImage,
 };
 
-/// `displayName`, else `username`, else the part of the email before `@`.
 pub fn user_display_name(
     display_name: Option<&str>,
     username: Option<&str>,
@@ -22,7 +19,6 @@ pub fn user_display_name(
         .or_else(|| filled(email.and_then(|email| email.split('@').next())))
 }
 
-/// A picture, else the first letter of the name, else a person glyph.
 #[derive(IntoElement)]
 pub struct UserAvatar {
     name: Option<SharedString>,
@@ -65,7 +61,6 @@ impl UserAvatar {
         self
     }
 
-    /// `border-0`.
     pub fn borderless(mut self) -> Self {
         self.border = false;
         self

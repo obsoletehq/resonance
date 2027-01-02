@@ -1,6 +1,3 @@
-//! The signed-in account's likes and playlists: `tracks_mine` and `playlists_mine` of
-//! `backend/soundcloud.rs`.
-
 use std::{
     collections::{HashMap, HashSet},
     sync::LazyLock,
@@ -18,7 +15,6 @@ use crate::{
 
 const PLAYLIST_PREFIX: &str = "sc:playlist:";
 
-/// The numeric id of a SoundCloud playlist's collection id.
 pub fn native_playlist_id(id: &str) -> Option<u64> {
     id.strip_prefix(PLAYLIST_PREFIX)?.parse().ok()
 }
@@ -29,7 +25,6 @@ fn user() -> Result<u64> {
         .ok_or(Error::SoundCloudSignInRequired)
 }
 
-/// Every liked track, the newest first.
 pub async fn liked() -> Result<Vec<Track>> {
     library::likes(user()?, true).await
 }
@@ -48,7 +43,6 @@ fn cover(playlist: &Value) -> Option<Cover> {
     })
 }
 
-/// A playlist of `/playlists/liked_and_owned` (inside `playlist`) or `/playlists`.
 pub(super) fn release(item: &Value) -> Option<Release> {
     let playlist = json::object(item, "playlist").unwrap_or(item);
     let id = number(playlist, "id");
@@ -72,7 +66,6 @@ pub(super) fn release(item: &Value) -> Option<Release> {
     })
 }
 
-/// The account's own and liked playlists.
 pub async fn playlists() -> Result<Vec<Release>> {
     let user = user()?;
     let mut answer =
@@ -89,12 +82,9 @@ pub async fn playlists() -> Result<Vec<Release>> {
         .collect())
 }
 
-/// Covers found by [`find_covers`]; `None` for a playlist that has none.
 static COVERS: LazyLock<Mutex<HashMap<String, Option<Cover>>>> = LazyLock::new(Default::default);
 const COVERS_AT_ONCE: usize = 4;
 
-/// Gives playlists without artwork the cover of one of their first tracks. A list of playlists
-/// names no tracks, so each of these is asked for once a run.
 pub async fn find_covers(playlists: &mut [Release]) {
     let missing: Vec<_> = playlists
         .iter()
@@ -118,7 +108,6 @@ pub async fn find_covers(playlists: &mut [Release]) {
     }
 }
 
-/// A playlist with all its tracks.
 pub async fn playlist(id: u64) -> Result<CollectionDetails> {
     let path = format!("/playlists/{id}");
     let found = client::get(&path, &[("representation", "full")]).await?;
@@ -138,7 +127,6 @@ pub async fn playlist(id: u64) -> Result<CollectionDetails> {
     })
 }
 
-/// Whether an id of a track or a playlist is SoundCloud's.
 pub fn is_soundcloud_id(id: &str) -> bool {
     id.starts_with(ID_PREFIX)
 }

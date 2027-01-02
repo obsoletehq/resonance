@@ -1,5 +1,3 @@
-//! In-page search and sorting of a track list (`trackSearch.ts`, `TrackSort.tsx`).
-
 use std::cmp::Ordering;
 
 use unicode_normalization::{UnicodeNormalization as _, char::is_combining_mark};
@@ -27,7 +25,6 @@ impl SortOption {
         }
     }
 
-    /// "By date added" only when some track has a date.
     pub(crate) fn available(tracks: &[Track]) -> Vec<Self> {
         let dated = tracks.iter().any(|track| track.added_at.is_some());
         [
@@ -43,7 +40,6 @@ impl SortOption {
     }
 }
 
-/// Case and accent insensitive, with typographic apostrophes and dashes folded.
 fn normalize(text: &str) -> String {
     text.nfkd()
         .filter(|c| !is_combining_mark(*c))
@@ -56,7 +52,6 @@ fn normalize(text: &str) -> String {
         .collect()
 }
 
-/// Digit runs compare as numbers (`localeCompare` with `numeric`).
 fn natural(a: &str, b: &str) -> Ordering {
     let (mut a, mut b) = (a.chars().peekable(), b.chars().peekable());
     loop {
@@ -84,11 +79,9 @@ fn natural(a: &str, b: &str) -> Ordering {
     }
 }
 
-/// Stable; `Default` keeps the source order.
 pub(crate) fn sort(tracks: &mut [Track], option: SortOption) {
     match option {
         SortOption::Default => {}
-        // RFC 3339 in UTC sorts as text; newest first, undated last
         SortOption::Added => tracks.sort_by(|a, b| b.added_at.cmp(&a.added_at)),
         SortOption::Title => {
             tracks.sort_by(|a, b| natural(&normalize(&a.title), &normalize(&b.title)));
@@ -100,7 +93,6 @@ pub(crate) fn sort(tracks: &mut [Track], option: SortOption) {
     }
 }
 
-/// Indices of the tracks that hold every word of the query.
 pub(crate) fn matches(tracks: &[Track], query: &str) -> Vec<usize> {
     let query = normalize(query);
     let words: Vec<_> = query.split_whitespace().collect();

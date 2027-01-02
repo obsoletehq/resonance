@@ -1,10 +1,9 @@
-//! The `Player` entity: the runtime half of `playerRuntime.ts` (loading, engine events, stalls,
-//! devices, persistence, refill and preload). The commands are in `commands.rs`.
-
 use std::time::{Duration, Instant};
 
 use futures::{StreamExt as _, channel::mpsc::unbounded};
-use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Global, SharedString, Subscription, Task};
+use gpui::{
+    App, AppContext as _, Context, Entity, EventEmitter, Global, SharedString, Subscription, Task,
+};
 
 use super::{
     audio::{Engine, EngineEvent, decode::Input, dsp::DspParams, output},
@@ -32,10 +31,8 @@ const EXTEND_DEBOUNCE: Duration = Duration::from_millis(400);
 const SAVE_DELAY: Duration = Duration::from_millis(300);
 /// A buffering hiccup shorter than this never shows.
 const WAITING_GRACE: Duration = Duration::from_millis(300);
-/// Playback must get this far past a recovery before it may recover again.
 const RECOVERY_HOLD_MS: u64 = 3000;
 
-/// What listeners (history, toasts) hear about.
 // boxing `Track` would change the public event shape for no runtime gain here
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug)]
@@ -45,14 +42,12 @@ pub enum PlayerEvent {
     Error(Failure),
 }
 
-/// The track handed to the engine, or about to be.
 pub(super) struct Loaded {
     load: u64,
     pub(super) prepared: Prepared,
     pub(super) ready: bool,
 }
 
-/// The one player of the app.
 pub struct Player {
     pub(super) core: Core,
     pub(super) engine: Engine,
@@ -68,9 +63,7 @@ pub struct Player {
     pub(super) preloaded: Option<Prepared>,
     pub(super) preloading: Option<String>,
     pub(super) fetching: bool,
-    /// The request whose answer added no tracks; it is not asked again for this track.
     empty_extension: Option<Extension>,
-    /// The queue ran dry and waits for similar tracks (`Some(auto_end)`).
     pub(super) waiting_advance: Option<bool>,
     pub(super) muted_level: f32,
     resume_saved: Instant,
@@ -80,7 +73,6 @@ pub struct Player {
     pub(super) preload_task: Option<Task<()>>,
     pub(super) extend_task: Option<Task<()>>,
     save_task: Option<Task<()>>,
-    /// Waits for the answer to the sign-in dialog.
     sign_in: Option<Subscription>,
     _background: Vec<Task<()>>,
 }
@@ -124,7 +116,6 @@ fn forget_stream(track_id: &str, error: Option<&innertube::Error>) {
 }
 
 impl Player {
-    /// Creates the player and restores the last session, paused.
     pub fn init(cx: &mut App) {
         let player = cx.new(Self::new);
         cx.set_global(PlayerGlobal(player));
@@ -243,7 +234,6 @@ impl Player {
         self.core.state.current_track()
     }
 
-    /// The exact position, for animations.
     pub fn position_now(&self) -> u64 {
         if self.loaded.is_some() && self.load_task.is_none() {
             let position = self.engine.position_ms();
@@ -258,12 +248,10 @@ impl Player {
         }
     }
 
-    /// The outputs present now.
     pub fn output_devices(&self) -> &[output::OutputDevice] {
         &self.devices.devices
     }
 
-    /// The name of the system default output.
     pub fn default_output_label(&self) -> Option<&str> {
         self.devices.default_label.as_deref()
     }
@@ -300,7 +288,6 @@ impl Player {
         }
     }
 
-    /// Notifies and persists after anything but a position tick.
     pub(super) fn commit(&mut self, cx: &mut Context<Self>) {
         let key = (
             self.current_track().map(|t| t.id.clone()),
@@ -320,7 +307,6 @@ impl Player {
         cx.notify();
     }
 
-    /// Silences the engine and drops whatever was loading.
     pub(super) fn unload(&mut self) {
         self.load_task = None;
         self.loaded = None;
@@ -328,7 +314,6 @@ impl Player {
         self.engine.stop();
     }
 
-    /// `loadAndPlay` of the current track.
     pub(super) fn load(&mut self, start_ms: u64, bypass_cache: bool, cx: &mut Context<Self>) {
         let Some(track) = self.current_track().cloned() else {
             return;
@@ -369,7 +354,6 @@ impl Player {
         } else if track.is_local() {
             let message = format!("no file for {}", track.id);
             self.load_task = Some(cx.spawn(async move |this, cx| {
-                // fail on a later turn, so a queue of missing files does not recurse
                 cx.background_executor()
                     .timer(Duration::from_millis(1))
                     .await;
@@ -429,8 +413,6 @@ impl Player {
         });
     }
 
-    /// Keeps a track YouTube refused and offers to sign in instead of skipping it. `false`: there
-    /// is nothing to offer.
     pub(super) fn ask_to_sign_in(
         &mut self,
         error: &innertube::Error,
@@ -447,7 +429,6 @@ impl Player {
         }
         let load = self.load;
         self.sign_in = Some(cx.subscribe(&youtube, move |this, _, event, cx| {
-            // another track was chosen meanwhile
             if this.load != load {
                 return;
             }
@@ -670,7 +651,6 @@ impl Player {
         }));
     }
 
-    /// Fetches similar tracks; a request already on the wire is left to finish.
     pub(super) fn schedule_extension(&mut self, delay: Duration, cx: &mut Context<Self>) {
         if self.fetching
             || self

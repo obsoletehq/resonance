@@ -1,8 +1,3 @@
-//! The account of a YouTube Music web page: the cookies its sign-in window left. Port of the
-//! credentials part of `yt/identity.rs`; the file has the same format, and playback reads it too.
-//!
-//! Cookies Google refuses are read again from the window's own store without showing it.
-
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -23,7 +18,6 @@ use crate::{
 const SESSION_FILE: &str = "ytmusic-auth.json";
 const ORIGIN: &str = "https://music.youtube.com";
 const SIGNING_COOKIE: &str = "__Secure-3PAPISID";
-/// Wait before the same refused cookies are read again.
 const RENEW_PAUSE: Duration = Duration::from_secs(20);
 
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -34,7 +28,6 @@ struct Profile {
     picture: String,
 }
 
-/// `ytmusic-auth.json`. No `Debug`: the cookies are secrets.
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 struct Stored {
@@ -88,10 +81,8 @@ struct State {
 }
 
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Mutex::default);
-/// The last failed renewal: its cookies and when.
 static RENEWAL: tokio::sync::Mutex<Option<(String, Instant)>> = tokio::sync::Mutex::const_new(None);
 
-/// Why a sign-in did not finish.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum SignInError {
     #[error(transparent)]
@@ -105,10 +96,7 @@ fn path() -> PathBuf {
 }
 
 fn read_from(path: &Path) -> Option<Stored> {
-    storage::read_private(path).filter(|stored: &Stored| {
-        // a file without the signing cookie signs nobody in
-        stored.cookies().is_some()
-    })
+    storage::read_private(path).filter(|stored: &Stored| stored.cookies().is_some())
 }
 
 fn read_first(paths: &[PathBuf]) -> Option<Stored> {
@@ -127,10 +115,14 @@ fn with_state<T>(work: impl FnOnce(&mut State) -> T) -> T {
 fn write(state: &mut State, stored: Option<Stored>) {
     let written = match &stored {
         Some(stored) => storage::write_private(&path(), stored),
-        None => storage::auth_paths(path()).into_iter().fold(Ok(()), |first, path| {
-            let result = storage::remove_private(&path);
-            first.and(result)
-        }),
+        None => {
+            let mut first = Ok(());
+            for path in storage::auth_paths(path()) {
+                let result = storage::remove_private(&path);
+                first = first.and(result);
+            }
+            first
+        }
     };
     if let Err(error) = written {
         log::error!("youtube music session file: {error}");
@@ -138,7 +130,6 @@ fn write(state: &mut State, stored: Option<Stored>) {
     state.stored = stored;
 }
 
-/// The value of one cookie of a `Cookie` header.
 pub fn cookie<'a>(header: &'a str, name: &str) -> Option<&'a str> {
     header.split(';').find_map(|part| {
         let (key, value) = part.trim().split_once('=')?;
@@ -152,7 +143,6 @@ pub(super) fn sapisid_hash(secret: &str, origin: &str, seconds: u64) -> String {
     format!("SAPISIDHASH {seconds}_{hex}")
 }
 
-/// The `Authorization` header that goes with `cookies` to YouTube Music.
 pub(super) fn authorization(cookies: &str) -> Option<String> {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -160,17 +150,14 @@ pub(super) fn authorization(cookies: &str) -> Option<String> {
     Some(sapisid_hash(cookie(cookies, SIGNING_COOKIE)?, ORIGIN, now))
 }
 
-/// Whether an account of the sign-in window is stored.
 pub fn is_signed_in() -> bool {
     cookies().is_some()
 }
 
-/// The stored `Cookie` header.
 pub(super) fn cookies() -> Option<String> {
     with_state(|state| state.stored.as_ref()?.cookies().map(str::to_owned))
 }
 
-/// The stored `X-Goog-AuthUser` value (defaults to `"0"`), read from memory.
 pub(super) fn auth_user() -> String {
     with_state(|state| {
         state
@@ -181,12 +168,10 @@ pub(super) fn auth_user() -> String {
     })
 }
 
-/// The account as last seen.
 pub(super) fn known() -> Option<AccountInfo> {
     with_state(|state| Some(state.stored.as_ref()?.info())).filter(|info| !info.name.is_empty())
 }
 
-/// Keeps who `cookies` belong to, unless they are no longer the stored ones.
 pub(super) fn remember(cookies: &str, info: &AccountInfo) {
     with_state(|state| {
         let Some(mut stored) = state.stored.clone() else {
@@ -211,8 +196,6 @@ fn from_page(page: Page) -> Result<String> {
     }
 }
 
-/// Opens YouTube Music in a window called `title` until an account is signed in there, and keeps
-/// its cookies once YouTube says whose they are.
 pub async fn sign_in(title: String) -> std::result::Result<AccountInfo, SignInError> {
     let cookies = from_page(sign_in_window::ask(Service::YoutubeMusic, &title).await?)?;
     let info = super::account::web::who(&cookies).await?;
@@ -221,8 +204,6 @@ pub async fn sign_in(title: String) -> std::result::Result<AccountInfo, SignInEr
     Ok(info)
 }
 
-/// Reads the cookies again after `refused` was turned away; whether there are others to try.
-/// Requests that fail together share one renewal.
 pub(super) async fn renew(refused: &str) -> bool {
     let mut last = RENEWAL.lock().await;
     match cookies() {
@@ -251,7 +232,6 @@ pub(super) async fn renew(refused: &str) -> bool {
         }
     };
     *last = None;
-    // the listener may have signed out meanwhile
     let kept = with_state(|state| {
         let current = state.stored.as_ref().and_then(Stored::cookies) == Some(refused);
         if current {
@@ -263,7 +243,6 @@ pub(super) async fn renew(refused: &str) -> bool {
     kept
 }
 
-/// Forgets the account and the cookies of its window.
 pub(super) async fn sign_out() {
     with_state(|state| write(state, None));
     sign_in_window::forget(Service::YoutubeMusic).await;
@@ -310,8 +289,14 @@ mod tests {
     #[test]
     fn reads_a_legacy_session_when_the_current_one_is_absent() {
         let dir = std::env::temp_dir();
-        let current = dir.join(format!("ytmusic-session-current-{}.json", std::process::id()));
-        let legacy = dir.join(format!("ytmusic-session-legacy-{}.json", std::process::id()));
+        let current = dir.join(format!(
+            "ytmusic-session-current-{}.json",
+            std::process::id()
+        ));
+        let legacy = dir.join(format!(
+            "ytmusic-session-legacy-{}.json",
+            std::process::id()
+        ));
         let _ = std::fs::remove_file(&current);
         let body = serde_json::json!({ "headers": { "Cookie": "a=b; __Secure-3PAPISID=secret" } });
         std::fs::write(&legacy, body.to_string()).unwrap();

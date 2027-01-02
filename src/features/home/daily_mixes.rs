@@ -1,5 +1,3 @@
-//! "Your Mixes" without the original app's server: the radio of a track of each top artist, one set a day.
-
 use serde::{Deserialize, Serialize};
 
 use super::taste::ArtistTaste;
@@ -10,13 +8,10 @@ const SOUNDCLOUD_STORAGE_KEY: &str = "resonance_daily_mixes_soundcloud_v1";
 const SOUNDCLOUD_ID: &str = "daily-mix-sc-";
 const MIX_LIMIT: usize = 6;
 const ARTIST_LINE: usize = 4;
-/// With fewer distinct tracks than this the page shows public playlists instead.
 pub const MIN_SEEDS: usize = 5;
 
-/// One mix of the day.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct DailyMix {
-    /// `daily-mix-1` and on, `daily-mix-sc-1` for SoundCloud.
     pub id: String,
     pub title: String,
     pub artists: Vec<String>,
@@ -39,7 +34,6 @@ struct Stored {
     mixes: Vec<DailyMix>,
 }
 
-/// The local calendar day.
 pub fn today() -> String {
     chrono::Local::now().date_naive().to_string()
 }
@@ -51,14 +45,12 @@ fn storage_key(service: MusicService) -> &'static str {
     }
 }
 
-/// The mixes already built today.
 pub fn stored(service: MusicService) -> Option<Vec<DailyMix>> {
     storage::load::<Stored>(storage_key(service))
         .filter(|stored| stored.day == today() && !stored.mixes.is_empty())
         .map(|stored| stored.mixes)
 }
 
-/// A stored mix by its id, for the collection page.
 pub fn daily_mix(id: &str) -> Option<DailyMix> {
     let service = if id.starts_with(SOUNDCLOUD_ID) {
         MusicService::SoundCloud
@@ -71,7 +63,6 @@ pub fn daily_mix(id: &str) -> Option<DailyMix> {
         .find(|mix| mix.id == id)
 }
 
-/// The same track of an artist all day, another one tomorrow.
 fn pick(day: &str, artist: &str, count: usize) -> usize {
     let hash = day
         .bytes()
@@ -82,7 +73,6 @@ fn pick(day: &str, artist: &str, count: usize) -> usize {
     (hash % count.max(1) as u64) as usize
 }
 
-/// The artist line of a card: the seed's artist, then others of the mix, without repeats.
 fn artist_line(first: &str, tracks: &[Track]) -> Vec<String> {
     let mut names = vec![first.to_owned()];
     for name in tracks.iter().flat_map(|track| &track.artists) {
@@ -111,7 +101,6 @@ fn title(number: usize) -> String {
     format!("{word} {number}")
 }
 
-/// Asks for a radio per top artist and stores what answered.
 pub async fn build(service: MusicService, artists: Vec<ArtistTaste>) -> Vec<DailyMix> {
     let day = today();
     let seeds: Vec<(String, String)> = artists

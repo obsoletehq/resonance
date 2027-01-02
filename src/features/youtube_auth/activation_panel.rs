@@ -1,6 +1,3 @@
-//! Port of `ActivationPanel.tsx`, `QrTile.tsx` and `ActivationCode.tsx`: the right column of the
-//! sign-in card.
-
 use std::time::Duration;
 
 use gpui::{
@@ -54,7 +51,6 @@ fn qr_tile(code: Option<&DeviceCode>, cx: &App) -> impl IntoElement {
         }))
 }
 
-/// The one-time code; a click copies it.
 fn activation_code(
     code: Option<&DeviceCode>,
     copied: bool,
@@ -107,7 +103,6 @@ fn activation_code(
         })
 }
 
-/// What stands in for the code while the sign-in window is used, with the way to a code.
 pub fn window_panel(cx: &App) -> impl IntoElement {
     let colors = cx.colors();
     let underline = colors.text_primary;
@@ -161,7 +156,6 @@ pub fn window_panel(cx: &App) -> impl IntoElement {
         )
 }
 
-/// QR code, the address to type it at and the code itself.
 pub fn activation_panel(
     code: Option<&DeviceCode>,
     copied: bool,

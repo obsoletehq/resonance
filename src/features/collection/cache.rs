@@ -1,6 +1,3 @@
-//! The collection half of `useCollection.ts`: pages are kept for five minutes and concurrent
-//! requests for one page share the answer.
-
 use std::{
     collections::{HashMap, VecDeque},
     sync::{Arc, LazyLock},
@@ -27,16 +24,16 @@ type Key = (CollectionKind, String);
 #[derive(Default)]
 struct Entry {
     cell: Arc<OnceCell<(Instant, Arc<CollectionDetails>)>>,
-    /// The last answer, shown while a stale page is fetched again.
     last: Option<Arc<CollectionDetails>>,
     tracks: usize,
 }
 
 impl Entry {
     fn tracks(&self) -> usize {
-        self.cell
-            .get()
-            .map_or_else(|| self.last.as_ref().map_or(0, |data| data.tracks.len()), |_| self.tracks)
+        self.cell.get().map_or_else(
+            || self.last.as_ref().map_or(0, |data| data.tracks.len()),
+            |_| self.tracks,
+        )
     }
 }
 
@@ -59,7 +56,6 @@ impl Cache {
         }
     }
 
-    /// The page being loaded, evicting old ones and moving a stale cell aside.
     fn prepare(&mut self, key: Slot) -> Arc<OnceCell<(Instant, Arc<CollectionDetails>)>> {
         self.evict_lru(&key);
         let entry = self.entries.entry(key.clone()).or_default();
@@ -74,7 +70,6 @@ impl Cache {
         cell
     }
 
-    /// Records the answer of a load and trims the cache again.
     fn finish(
         &mut self,
         key: &Slot,
@@ -84,7 +79,6 @@ impl Cache {
         let previous = if let Some(entry) = self.entries.get_mut(key)
             && Arc::ptr_eq(&entry.cell, cell)
         {
-            // the fresh page replaces the copy shown while it was loading
             let previous = entry.tracks;
             entry.last = None;
             entry.tracks = data.tracks.len();
@@ -124,7 +118,6 @@ fn slot((kind, id): &Key) -> Slot {
     (*kind == CollectionKind::Album, id.clone())
 }
 
-/// The page as last seen, however old.
 pub fn cached(kind: CollectionKind, id: &str) -> Option<Arc<CollectionDetails>> {
     let key = slot(&(kind, id.to_owned()));
     let mut cache = CACHE.lock();
@@ -146,14 +139,12 @@ async fn load(kind: CollectionKind, id: &str) -> innertube::Result<CollectionDet
             soundcloud::account::playlist(id.ok_or(innertube::Error::NotFound)?).await
         }
         CollectionKind::Playlist => match catalog::playlist(id).await {
-            // the user's own playlists have no public page
             Err(_) if auth::is_signed_in() => account::playlist(id).await,
             answer => answer,
         },
     }
 }
 
-/// The page, from the cache when it is fresh. Runs on the network runtime.
 pub async fn fetch(kind: CollectionKind, id: String) -> innertube::Result<Arc<CollectionDetails>> {
     let key = (kind, id);
     let slot_key = slot(&key);
@@ -174,18 +165,12 @@ pub async fn fetch(kind: CollectionKind, id: String) -> innertube::Result<Arc<Co
     }
 }
 
-/// Drops cached pages older than `STALE` to free memory while hidden or closed.
 pub fn clear_stale() {
     let mut cache = CACHE.lock();
     let expired: Vec<Slot> = cache
         .entries
         .iter()
-        .filter(|(_, entry)| {
-            entry
-                .cell
-                .get()
-                .is_some_and(|(at, _)| at.elapsed() > STALE)
-        })
+        .filter(|(_, entry)| entry.cell.get().is_some_and(|(at, _)| at.elapsed() > STALE))
         .map(|(key, _)| key.clone())
         .collect();
     for key in expired {
@@ -198,7 +183,6 @@ pub fn clear_stale() {
     }
 }
 
-/// Starts loading a page the pointer is pressing on.
 pub fn prefetch(kind: CollectionKind, id: &str) {
     let id = id.to_owned();
     runtime::detach(async move {
@@ -214,9 +198,10 @@ mod tests {
 
     fn add(cache: &mut Cache, key: (bool, String), tracks: usize) {
         let cell = cache.prepare(key.clone());
-        let mut data = CollectionDetails::default();
-        data.tracks = vec![Default::default(); tracks];
-        let data = Arc::new(data);
+        let data = Arc::new(CollectionDetails {
+            tracks: vec![Default::default(); tracks],
+            ..Default::default()
+        });
         let _ = cell.set((Instant::now(), data.clone()));
         cache.finish(&key, &cell, &data);
     }

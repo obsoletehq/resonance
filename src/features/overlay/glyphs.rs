@@ -1,8 +1,5 @@
-//! The filled (`weight="Bold"`) skip icons; the bundled files only have the outline.
-
 use gpui::{Hsla, IntoElement, PathBuilder, Pixels, Styled as _, canvas, point, px};
 
-/// `SkipNext`, or `SkipPrevious` when mirrored, in the 24 unit box of the original.
 pub fn skip(side: Pixels, color: Hsla, back: bool) -> impl IntoElement {
     canvas(
         |_, _, _| (),

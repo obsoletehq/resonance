@@ -1,5 +1,3 @@
-//! Small helpers: `src/shared/utils`, `src/shared/lib`.
-
 pub mod blur;
 pub mod color;
 pub mod cover;

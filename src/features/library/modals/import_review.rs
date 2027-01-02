@@ -1,5 +1,3 @@
-//! `ImportReviewModal.tsx`: approve or skip the matches of an import.
-
 use std::{collections::HashSet, rc::Rc};
 
 use gpui::{
@@ -19,12 +17,10 @@ use crate::{
     util::format,
 };
 
-/// Card heights with and without a candidate, and the space between cards.
 const CARD: f32 = 115.;
 const EMPTY_CARD: f32 = 101.;
 const GAP: f32 = 10.;
 
-/// The dialog of one waiting import job.
 pub(super) struct ImportReviewDialog {
     job_id: String,
     items: Rc<Vec<ImportReview>>,
@@ -56,7 +52,6 @@ impl ImportReviewDialog {
         import.job.as_ref().is_some_and(|job| job.id == self.job_id)
     }
 
-    /// Takes the review items of the job, each once.
     fn load(&mut self, cx: &mut Context<Self>) {
         let import = Import::global(cx).read(cx);
         let mut seen = HashSet::new();
@@ -564,7 +559,6 @@ impl Render for ImportReviewDialog {
                 })
                 .sum::<f32>()
                 - GAP;
-            // what the window leaves beside the header, the summary and the buttons
             let room = f32::from(window.viewport_size().height) * 0.85 - 270.;
             let height = total.min(460.).min(room.max(140.));
             div()

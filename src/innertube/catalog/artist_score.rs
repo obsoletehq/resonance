@@ -1,5 +1,3 @@
-//! How alike two credit lists are (`shared/media/matching/artistScore.ts`).
-
 use super::{
     artists::artists_match,
     phonetic::{normalize_track_string, to_phonetic_latin},

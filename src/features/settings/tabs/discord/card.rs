@@ -1,5 +1,3 @@
-//! `DiscordAccountCard.tsx`: whether Rich Presence is on.
-
 use gpui::{AnyElement, App, IntoElement};
 
 use crate::{
@@ -17,7 +15,6 @@ const SEARCH_KEYS: [&str; 5] = [
     "settings.discord.app.off",
 ];
 
-/// The card with the main switch, `None` when the search rules it out.
 pub fn discord_card(query: &str, cx: &App) -> Option<AnyElement> {
     let enabled = DiscordSettings::global(cx).read(cx).values().enabled;
     let title = t("settings.discord.app.title");

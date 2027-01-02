@@ -1,5 +1,3 @@
-//! Real playback into a buffer: nothing is opened on the machine's audio devices.
-
 use std::{
     sync::{Arc, atomic::AtomicBool},
     time::{Duration, Instant},
@@ -74,7 +72,6 @@ fn streams_decodes_and_seeks_a_youtube_track() {
         assert!(started.elapsed() < Duration::from_secs(20));
     }
 
-    // what is left after a seek matches the duration, so the seek landed on the target
     decoder.seek(200.0).expect("seeks");
     let (mut frames, mut decoded) = (0usize, Vec::new());
     while decoder.next(&mut decoded).expect("decodes") {
@@ -86,8 +83,6 @@ fn streams_decodes_and_seeks_a_youtube_track() {
     assert!((left - (decoder.duration - 200.0)).abs() < 0.1);
 }
 
-/// A refusal opens the sign-in card and keeps the track; closing the card skips it, and the card
-/// does not come back.
 #[test]
 #[ignore = "draws pictures"]
 fn walk_refusal_offers_to_sign_in() {

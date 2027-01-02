@@ -1,6 +1,3 @@
-//! Clickable artist names (`ArtistLink.tsx`). Text styles are inherited from the parent. A line that
-//! does not fit scrolls to its end while hovered.
-
 use std::{rc::Rc, time::Duration};
 
 use gpui::{
@@ -52,13 +49,11 @@ impl ArtistLink {
         self
     }
 
-    /// The names as text only, without links.
     pub fn plain(mut self) -> Self {
         self.plain = true;
         self
     }
 
-    /// The background the cut edge fades into; `bg_primary` when unset.
     pub fn fade_color(mut self, color: Hsla) -> Self {
         self.fade = Some(color);
         self
@@ -101,7 +96,6 @@ fn open(
                     }
                     router::navigate(Route::Artist { id: id.into() }, cx);
                 }
-                // redraws the name as plain text
                 None => App::notify(cx, view),
             })
             .ok();
@@ -154,7 +148,6 @@ impl RenderOnce for ArtistLink {
                             }
                         })
                     })
-                    // a press on a name is not a press on its row
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
@@ -254,7 +247,6 @@ impl RenderOnce for ArtistLink {
                     .flex()
                     .min_w_0()
                     .on_children_prepainted(measure)
-                    // the first child spans the box, the second keeps the natural width
                     .relative()
                     .child(
                         canvas(|_, _, _| (), |_, (), _, _| {})

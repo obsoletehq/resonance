@@ -1,5 +1,3 @@
-//! `ArtistProfileModal.tsx`: the avatar and the formatted biography.
-
 use std::sync::LazyLock;
 
 use gpui::{
@@ -33,7 +31,6 @@ static SMUSHED: LazyLock<Vec<(Option<Regex>, &str)>> = LazyLock::new(|| {
     .collect()
 });
 
-/// One line of a biography.
 #[derive(Debug, PartialEq)]
 enum Line {
     Gap,
@@ -86,7 +83,6 @@ struct Inline {
     links: Vec<(std::ops::Range<usize>, String)>,
 }
 
-/// Markdown links, bold text and bare urls of one line.
 fn inline(source: &str) -> Inline {
     let mut out = Inline::default();
     let mut last = 0;
@@ -154,7 +150,6 @@ fn rich_line(index: usize, source: &str, primary: Hsla, underline: Hsla) -> AnyE
         .into_any_element()
 }
 
-/// Who the dialog is about.
 #[derive(Clone, Debug, Default)]
 pub struct ProfileSubject {
     pub name: SharedString,
@@ -163,7 +158,6 @@ pub struct ProfileSubject {
     pub bio: Option<SharedString>,
 }
 
-/// The artist page's "about" dialog.
 pub struct ArtistProfileModal {
     subject: Option<ProfileSubject>,
     scroll: ScrollHandle,
@@ -217,7 +211,6 @@ impl ArtistProfileModal {
                 Line::Text(paragraph) => div().child(rich(&paragraph)),
             }
         });
-        // the edge fade, only on the side that has more
         let scrolled = -f32::from(self.scroll.offset().y);
         let below = f32::from(self.scroll.max_offset().y) - scrolled;
         let fade = |angle: f32| {
@@ -346,7 +339,6 @@ impl Render for ArtistProfileModal {
                     .when(subject.verified, |name| name.child(verified_badge(18.))),
             )
             .child(close);
-        // the fill over the dialog's surface, for the edge fade
         let panel = surface.blend(colors.fill);
         let body = match &subject.bio {
             Some(bio) => Panel::fill()
