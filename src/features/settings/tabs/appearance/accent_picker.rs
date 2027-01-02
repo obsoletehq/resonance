@@ -10,7 +10,7 @@ use gpui::{
 
 use crate::{
     state::{
-        Accent,
+        Accent, ArtworkPalette,
         accent_store::{ACCENT_COLORS, MONO_ACCENT, accent_tones, is_custom_accent},
     },
     theme::{self, ActiveTheme},
@@ -87,6 +87,8 @@ impl AccentPicker {
         let accent = Accent::global(cx).read(cx).accent().to_owned();
         cx.observe(&Accent::global(cx), |_, _, cx| cx.notify())
             .detach();
+        cx.observe(&ArtworkPalette::global(cx), |_, _, cx| cx.notify())
+            .detach();
         Self {
             open: false,
             last_custom: if is_custom_accent(&accent) {
@@ -99,6 +101,7 @@ impl AccentPicker {
     }
 
     fn set(&mut self, color: &str, cx: &mut Context<Self>) {
+        ArtworkPalette::global(cx).update(cx, |palette, cx| palette.set_enabled(false, cx));
         Accent::global(cx).update(cx, |accent, cx| accent.set_accent(color, cx));
         cx.notify();
     }
@@ -170,6 +173,7 @@ impl Render for AccentPicker {
         );
 
         let dark = cx.theme().is_dark;
+        let artwork_active = ArtworkPalette::global(cx).read(cx).enabled();
         let value = Accent::global(cx).read(cx).accent().to_owned();
         let presets: Vec<&'static str> =
             std::iter::once(MONO_ACCENT).chain(ACCENT_COLORS).collect();
@@ -254,6 +258,7 @@ impl Render for AccentPicker {
             .flex()
             .items_center()
             .gap(px(GAP))
+            .when(artwork_active, |row| row.opacity(0.45))
             .child(measure)
             .child(ring)
             .children(swatches)

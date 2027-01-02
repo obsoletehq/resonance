@@ -13,14 +13,14 @@ use crate::{
     window_state,
     features::settings::controls::{SettingBlock, SettingRow, SettingSection},
     i18n::{self, t},
-    state::{self, MotionPrefs, SidebarPrefs},
+    state::{self, ArtworkPalette, MotionPrefs, SidebarPrefs},
     ui::{MenuIcon, MenuSelect, SelectOption, ToggleSwitch},
 };
 
 /// Language, theme, accent, motion and what the sidebar shows.
 pub struct AppearanceTab {
     accent: Entity<AccentPicker>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl AppearanceTab {
@@ -28,6 +28,7 @@ impl AppearanceTab {
         Self {
             accent: cx.new(AccentPicker::new),
             _subscriptions: [
+                cx.observe(&ArtworkPalette::global(cx), |_, _, cx| cx.notify()),
                 cx.observe(&MotionPrefs::global(cx), |_, _, cx| cx.notify()),
                 cx.observe(&SidebarPrefs::global(cx), |_, _, cx| cx.notify()),
             ],
@@ -81,6 +82,7 @@ impl Render for AppearanceTab {
             SelectOption::new(code, name).icon(MenuIcon::Text(flag.into()))
         });
         let popup_morph = MotionPrefs::global(cx).read(cx).popup_morph();
+        let artwork_palette = ArtworkPalette::global(cx).read(cx).enabled();
         // the modal, less its sidebar, card margin, page padding and row padding
         let picker_width =
             px(940.).min(window.viewport_size().width - px(32.)) - px(240. + 8. + 40. + 32.);
@@ -101,6 +103,20 @@ impl Render for AppearanceTab {
             .block(
                 SettingBlock::keyed("settings.theme.title", "settings.theme.description")
                     .child(ThemePicker::new(state::stored_theme_mode(), picker_width)),
+            )
+            .row(
+                SettingRow::keyed(
+                    "settings.artwork_palette.title",
+                    "settings.artwork_palette.description",
+                )
+                .control(
+                    ToggleSwitch::new("artwork-palette", artwork_palette).on_change(
+                        |on, _, cx| {
+                            ArtworkPalette::global(cx)
+                                .update(cx, |prefs, cx| prefs.set_enabled(on, cx))
+                        },
+                    ),
+                ),
             )
             .row(
                 SettingRow::keyed("settings.accent.title", "settings.accent.description")

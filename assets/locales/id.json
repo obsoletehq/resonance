@@ -991,6 +991,10 @@
       "dark": "Gelap",
       "system": "Sistem"
     },
+    "artwork_palette": {
+      "title": "Palet sampul",
+      "description": "Warnai latar belakang dan aksen dari sampul lagu yang sedang diputar."
+    },
     "accent": {
       "title": "Warna aksen",
       "description": "Tombol, penggeser, dan sorotan."

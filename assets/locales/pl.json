@@ -992,6 +992,10 @@
       "dark": "Ciemny",
       "system": "Systemowy"
     },
+    "artwork_palette": {
+      "title": "Paleta okładki",
+      "description": "Barwi tło i akcenty na podstawie okładki bieżącego utworu."
+    },
     "accent": {
       "title": "Kolor akcentu",
       "description": "Przyciski, suwaki i wyróżnienia."

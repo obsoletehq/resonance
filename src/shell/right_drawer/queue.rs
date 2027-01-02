@@ -588,7 +588,7 @@ impl RightDrawer {
                 .pt(px(OVERHANG + PAD_TOP))
                 .pb(px(OVERHANG + PAD_BOTTOM)),
         )
-        .when(scrolled, |area| {
+        .when(scrolled && !crate::state::has_artwork_background(cx), |area| {
             area.child(
                 div()
                     .absolute()

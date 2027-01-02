@@ -1,12 +1,12 @@
 //! `MyWaveBackdrop`: the blurred, accent-tinted shape of `my-wave-backdrop.png` behind the hero,
 //! baked into one picture because GPUI has neither masks nor blur.
 
-use std::sync::Arc;
+use std::{collections::VecDeque, sync::Arc};
 
 use gpui::{
     App, Asset, ContentMask, Corners, IntoElement, RenderImage, Styled as _, Window, canvas, px,
 };
-use image::{GrayImage, Luma, Rgba, RgbaImage, imageops};
+use image::{Frame, GrayImage, Luma, Rgba, RgbaImage, imageops};
 
 use crate::{
     theme::ActiveTheme as _,
@@ -20,33 +20,40 @@ const ZOOM: f32 = 1.06;
 /// Baked texels the picture reaches past its box: the atlas blends half a texel beyond the
 /// picture's edge, so the box's borders must fall a texel inside it or a seam shows along them.
 const RING: u32 = 1;
+const RETIRED_RING: usize = 4;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-struct Key {
+struct MaskKey {
     width: u32,
-    color: [u8; 3],
     dark: bool,
 }
 
-enum Shape {}
+enum Mask {}
 
-impl Asset for Shape {
-    type Source = Key;
-    type Output = Option<Arc<RenderImage>>;
+impl Asset for Mask {
+    type Source = MaskKey;
+    type Output = Option<Arc<GrayImage>>;
 
     // the trait needs a `Send + 'static` future; an `async fn` would capture `&mut App`
     #[allow(clippy::manual_async_fn)]
-    fn load(key: Key, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
+    fn load(key: MaskKey, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         async move {
             let work = async {
                 let shape = blur::load_image("images/my-wave-backdrop.png".into()).await?;
-                blur::blocking(move || blur::render_image(bake(&shape.to_rgba8(), key))).await
+                blur::blocking(move || Arc::new(bake_mask(&shape.to_rgba8(), key))).await
             };
             work.await
                 .inspect_err(|error: &anyhow::Error| log::warn!("wave backdrop: {error}"))
                 .ok()
         }
     }
+}
+
+#[derive(Default)]
+struct TintedState {
+    key: Option<(MaskKey, [u8; 3])>,
+    image: Option<Arc<RenderImage>>,
+    retired: VecDeque<Arc<RenderImage>>,
 }
 
 /// The CSS mask of the whole block: `.95 0%, .68 38%, .2 70%, 0 100%`.
@@ -61,8 +68,8 @@ fn fade(at: f32) -> f32 {
     0.
 }
 
-/// The shape covering a `key.width` x 520 box from the top centre, zoomed, blurred and faded.
-fn bake(shape: &RgbaImage, key: Key) -> RgbaImage {
+/// The blurred, vertically faded alpha mask for a `key.width` x 520 box.
+fn bake_mask(shape: &RgbaImage, key: MaskKey) -> GrayImage {
     let width = key.width as f32;
     let (w, h) = (
         (width / SHRINK) as u32 + 2 * RING,
@@ -85,12 +92,18 @@ fn bake(shape: &RgbaImage, key: Key) -> RgbaImage {
     });
     let (sigma, opacity) = if key.dark { (22., 0.5) } else { (18., 0.55) };
     let soft = imageops::blur(&mask, sigma / SHRINK);
-    let [r, g, b] = key.color;
-    RgbaImage::from_fn(w, h, |x, y| {
+    GrayImage::from_fn(w, h, |x, y| {
         let at = (((y as f32 + 0.5) - ring) * SHRINK / HEIGHT).clamp(0., 1.);
         let alpha = f32::from(soft.get_pixel(x, y)[0]) * opacity * fade(at);
-        Rgba([r, g, b, alpha.round() as u8])
+        Luma([alpha.round() as u8])
     })
+}
+
+/// Applies `[r, g, b]` to a pre-blurred alpha mask in GPUI's BGRA byte order.
+fn tint_mask(mask: &GrayImage, [r, g, b]: [u8; 3]) -> Arc<RenderImage> {
+    let (w, h) = mask.dimensions();
+    let pixels = RgbaImage::from_fn(w, h, |x, y| Rgba([b, g, r, mask.get_pixel(x, y)[0]]));
+    Arc::new(RenderImage::new(vec![Frame::new(pixels)]))
 }
 
 /// The 520px high backdrop; size its width and position like a `div`.
@@ -107,26 +120,42 @@ pub fn wave_backdrop(cx: &App) -> impl IntoElement {
         move |bounds, window: &mut Window, cx: &mut App| {
             // steps of 32px keep a resize from baking a picture per frame
             let width = (f32::from(bounds.size.width) / 32.).ceil() as u32 * 32;
-            let key = Key { width, color, dark };
-            let picture = window.use_asset::<Shape>(&key, cx).flatten();
-            if let Some(ref image) = picture {
-                let asset_id = image_cache::asset_id::<Shape>(&key);
-                let bytes = image_cache::image_bytes(image);
+            let mask_key = MaskKey { width, dark };
+            let state =
+                window.use_keyed_state("wave-backdrop-tint", cx, |_, _| TintedState::default());
+            if let Some(mask) = window.use_asset::<Mask>(&mask_key, cx).flatten() {
+                let asset_id = image_cache::asset_id::<Mask>(&mask_key);
+                let bytes = mask.len();
                 image_cache::track(
                     asset_id,
                     bytes,
                     move || {
                         Box::new(move |cx| {
-                            if let Some(Some(image)) = cx.fetch_asset::<Shape>(&key) {
-                                cx.drop_image(image, None);
-                            }
-                            cx.remove_asset::<Shape>(&key);
+                            cx.remove_asset::<Mask>(&mask_key);
                         })
                     },
                     cx,
                 );
+                let target = Some((mask_key, color));
+                let needs_tint = state.read(cx).key != target;
+                if needs_tint {
+                    let next = tint_mask(&mask, color);
+                    state.update(cx, |state, _| {
+                        state.key = target;
+                        if let Some(prev) = state.image.replace(next) {
+                            state.retired.push_back(prev);
+                            while state.retired.len() > RETIRED_RING {
+                                if let Some(old) = state.retired.pop_front()
+                                    && let Err(error) = window.drop_image(old)
+                                {
+                                    log::debug!("wave backdrop frame not freed: {error}");
+                                }
+                            }
+                        }
+                    });
+                }
             }
-            picture
+            state.read(cx).image.clone()
         },
         |bounds, picture, window, _| {
             if let Some(picture) = picture {
@@ -154,26 +183,30 @@ mod tests {
     #[test]
     fn the_picture_covers_a_texel_past_the_box() {
         let shape = RgbaImage::from_pixel(64, 32, Rgba([255, 255, 255, 255]));
-        let picture = bake(
+        let mask = bake_mask(
             &shape,
-            Key {
+            MaskKey {
                 width: 128,
-                color: [0, 0, 0],
                 dark: true,
             },
         );
         assert_eq!(
-            picture.dimensions(),
+            mask.dimensions(),
             (
                 (128. / SHRINK) as u32 + 2 * RING,
                 (HEIGHT / SHRINK) as u32 + 2 * RING,
             )
         );
         // the margin carries the shape's edge, so the box's borders fall inside the picture
-        let (w, h) = picture.dimensions();
-        let middle = picture.get_pixel(w / 2, h / 2)[3];
+        let (w, h) = mask.dimensions();
+        let middle = mask.get_pixel(w / 2, h / 2)[0];
         assert!(middle > 0);
-        assert_eq!(picture.get_pixel(RING, h / 2)[3], middle);
-        assert_eq!(picture.get_pixel(w - 1 - RING, h / 2)[3], middle);
+        assert_eq!(mask.get_pixel(RING, h / 2)[0], middle);
+        assert_eq!(mask.get_pixel(w - 1 - RING, h / 2)[0], middle);
+
+        let tinted = tint_mask(&mask, [10, 20, 30]);
+        let bytes = tinted.as_bytes(0).unwrap();
+        let center_offset = ((h / 2) * w + (w / 2)) as usize * 4;
+        assert_eq!(&bytes[center_offset..center_offset + 4], &[30, 20, 10, middle]);
     }
 }

@@ -1110,6 +1110,10 @@
       "dark": "Oscuro",
       "system": "Sistema"
     },
+    "artwork_palette": {
+      "title": "Paleta de portada",
+      "description": "Tiñe el fondo y los colores de acento con la portada actual."
+    },
     "accent": {
       "title": "Color de énfasis",
       "description": "Botones, controles deslizantes y resaltados."

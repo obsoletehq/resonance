@@ -988,6 +988,10 @@
       "dark": "Koyu",
       "system": "Sistem"
     },
+    "artwork_palette": {
+      "title": "Kapak paleti",
+      "description": "Arka planı ve vurgu renklerini çalan parçanın kapağından alır."
+    },
     "accent": {
       "title": "Vurgu rengi",
       "description": "Düğmeler, kaydırıcılar ve vurgular."

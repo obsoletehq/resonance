@@ -1188,6 +1188,10 @@
       "dark": "Dark",
       "system": "System"
     },
+    "artwork_palette": {
+      "title": "Artwork palette",
+      "description": "Tint the background and accent colors from the current track's artwork."
+    },
     "accent": {
       "title": "Accent color",
       "description": "Buttons, sliders and highlights."

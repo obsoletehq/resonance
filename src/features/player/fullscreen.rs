@@ -1,7 +1,7 @@
 //! Port of `FullscreenPlayer.tsx` and the way `AppFrame.tsx` mounts it: it slides over the window
 //! while `PlayerState::fullscreen` is set. The window itself does not change.
 
-mod backdrop;
+pub(crate) mod backdrop;
 mod column;
 mod controls;
 
@@ -499,9 +499,9 @@ impl Render for FullscreenPlayer {
             .current_track()
             .map(|track| track.cover_url().to_owned())
             .unwrap_or_default();
-        let backdrop = self
-            .backdrop
-            .element(&cover_url, |this| &mut this.backdrop, window, cx);
+        let backdrop =
+            self.backdrop
+                .element(&cover_url, true, px(0.), |this| &mut this.backdrop, window, cx);
         let column = self.column(compact, window, cx);
         let lyrics = matches!(phase, Phase::Ready(_)).then(|| {
             let track = LyricsState::global(cx)

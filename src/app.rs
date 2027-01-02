@@ -71,6 +71,7 @@ pub fn run() -> anyhow::Result<()> {
         crate::ui::init_text_input(cx);
         crate::ui::init_toasts(cx);
         crate::player::Player::init(cx);
+        state::artwork_palette_store::init(cx);
         crate::platform::init(cx);
         crate::bridge::init(cx);
         features::shortcuts::init(cx);

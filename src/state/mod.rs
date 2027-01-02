@@ -108,6 +108,7 @@ fn test_data_dir() -> std::path::PathBuf {
 
 pub mod accent_store;
 pub mod account_likes;
+pub mod artwork_palette_store;
 pub mod audio_cache;
 pub mod cached_tracks_store;
 pub mod chosen_lyrics;
@@ -149,6 +150,7 @@ pub mod youtube_sign_in_store;
 pub use self::{
     accent_store::{Accent, accented},
     account_likes::AccountLikes,
+    artwork_palette_store::{ArtworkPalette, has_artwork_background},
     cached_tracks_store::{CachedTrack, CachedTracks},
     connectivity_store::{ConnectionIssue, Connectivity},
     discord_link_store::DiscordLink,
@@ -190,8 +192,13 @@ pub fn stored_theme_mode() -> ThemeMode {
 /// Creates every store. Call once, after the theme and the router.
 pub fn init(cx: &mut App) {
     let accent = install(Accent::load(), cx);
+    let artwork_palette = install(ArtworkPalette::load(), cx);
     cx.observe(&accent, |_, cx| apply_theme(cx.window_appearance(), cx))
         .detach();
+    cx.observe(&artwork_palette, |_, cx| {
+        apply_theme(cx.window_appearance(), cx)
+    })
+    .detach();
     apply_theme(cx.window_appearance(), cx);
 
     install(MotionPrefs::load(), cx);
@@ -237,8 +244,39 @@ pub fn init(cx: &mut App) {
 pub fn apply_theme(appearance: WindowAppearance, cx: &mut App) {
     let mut theme = Theme::resolve(stored_theme_mode(), appearance);
     if let Some(accent) = cx.try_global::<Handle<Accent>>() {
-        let accent = accent.0.read(cx).accent().to_owned();
-        theme.colors = accented(theme.colors, &accent, theme.is_dark);
+        let manual = accent.0.read(cx).accent().to_owned();
+        let (tones, animating) = match cx.try_global::<Handle<ArtworkPalette>>() {
+            Some(palette) => {
+                let palette = palette.0.clone();
+                palette.update(cx, |state, _| {
+                    let active = artwork_palette_store::resolve_accent(
+                        state.enabled(),
+                        state.extracted(),
+                        &manual,
+                    );
+                    let target = accent_store::accent_tones(active, theme.is_dark);
+                    if state.enabled() {
+                        state.advance_tones(target, theme.is_dark, std::time::Instant::now())
+                    } else {
+                        state.snap_tones(target, theme.is_dark)
+                    }
+                })
+            }
+            None => (accent_store::accent_tones(&manual, theme.is_dark), false),
+        };
+        theme.colors = theme.colors.with_accent(
+            gpui::rgb(tones.fill).into(),
+            gpui::rgb(tones.text).into(),
+            gpui::rgb(tones.ink).into(),
+        );
+        cx.set_global(theme);
+        cx.refresh_windows();
+        if animating {
+            artwork_palette_store::schedule_transition_tick(cx);
+        } else if let Some(palette) = cx.try_global::<Handle<ArtworkPalette>>() {
+            palette.0.clone().update(cx, |state, _| state.clear_transition());
+        }
+        return;
     }
     cx.set_global(theme);
     cx.refresh_windows();

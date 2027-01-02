@@ -19,9 +19,10 @@ use super::{
     window_controls::{uses_native_controls, window_controls_capsule, window_controls_notch},
 };
 use crate::{
+    features::player::{Backdrop, BackdropSample},
     player::{Player, PlayerStatus},
     router::{Route, Router},
-    state::Modals,
+    state::{ArtworkPalette, Modals, has_artwork_background},
     theme::{self, ActiveTheme as _, layout, radius},
     util::ease,
 };
@@ -64,22 +65,29 @@ impl Slide {
 }
 
 /// The playback facts the frame's layout depends on.
-#[derive(Clone, Copy, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 struct Playing {
     mini_player: bool,
     has_track: bool,
+    is_playing: bool,
     fullscreen: bool,
+    cover_url: String,
 }
 
 fn playing(cx: &gpui::App) -> Playing {
     let player = Player::global(cx);
     let player = player.read(cx);
     let state = player.state();
-    let has_track = player.current_track().is_some();
+    let track = player.current_track();
+    let has_track = track.is_some();
     Playing {
         mini_player: has_track && state.status != PlayerStatus::Idle,
         has_track,
+        is_playing: state.status == PlayerStatus::Playing,
         fullscreen: state.fullscreen,
+        cover_url: track
+            .map(|track| track.cover_url().to_owned())
+            .unwrap_or_default(),
     }
 }
 
@@ -89,6 +97,7 @@ pub struct AppFrame {
     header: Entity<Header>,
     outlet: Entity<Outlet>,
     layers: Layers,
+    artwork_backdrop: Backdrop,
     /// Takes the focus from text fields, so the shortcuts work again.
     focus: FocusHandle,
     playing: Playing,
@@ -106,6 +115,7 @@ impl AppFrame {
         let player = Player::global(cx);
         let modals = Modals::global(cx);
         let router = Router::global(cx);
+        let artwork = ArtworkPalette::global(cx);
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
 
@@ -113,6 +123,7 @@ impl AppFrame {
         let mut subscriptions = toasts::subscribe(cx);
         subscriptions.extend([
             cx.observe(&player, |this, _, cx| this.follow_player(cx)),
+            cx.observe(&artwork, |_, _, cx| cx.notify()),
             cx.observe_in(&modals, window, |this, modals, window, cx| {
                 let search = modals.read(cx).search_open;
                 // the keys come back to the frame when the search field goes away
@@ -133,6 +144,7 @@ impl AppFrame {
             header: cx.new(Header::new),
             outlet: cx.new(|cx| Outlet::new(window, cx)),
             layers,
+            artwork_backdrop: Backdrop::new(),
             focus,
             playing: playing(cx),
             fullscreen: Slide::default(),
@@ -158,8 +170,9 @@ impl AppFrame {
             return;
         }
         let opened = now.fullscreen && !self.playing.fullscreen;
+        let stop_fullscreen = now.fullscreen && !now.has_track;
         self.playing = now;
-        if now.fullscreen && !now.has_track {
+        if stop_fullscreen {
             cx.defer(|cx| {
                 Player::global(cx).update(cx, |player, cx| player.set_fullscreen(false, cx));
             });
@@ -192,19 +205,45 @@ fn wake_hover(event: &DragMoveEvent<ExternalPaths>, window: &mut Window, cx: &mu
     });
 }
 
-/// The canvas color outside the 14px arc of one corner of the page.
-fn corner(right: bool, bottom: bool, color: gpui::Hsla) -> impl IntoElement {
+/// The color outside the 14px arc of one corner of the page (GPUI clips children to rects,
+/// not rounded rects). In artwork mode, samples the exact backdrop pixel + scrim behind the corner.
+fn corner(
+    right: bool,
+    bottom: bool,
+    color: gpui::Hsla,
+    sample: Option<BackdropSample>,
+) -> impl IntoElement {
     let r = f32::from(layout::PAGE_RADIUS);
     let paint = canvas(
         |_, _, _| (),
         move |bounds, (), window, _| {
+            let fill = match &sample {
+                Some(sample) => {
+                    let probe = point(
+                        if right {
+                            bounds.right() - px(r * 0.25)
+                        } else {
+                            bounds.left() + px(r * 0.25)
+                        },
+                        if bottom {
+                            bounds.bottom() - px(r * 0.25)
+                        } else {
+                            bounds.top() + px(r * 0.25)
+                        },
+                    );
+                    sample.sample_at(probe, window.viewport_size())
+                }
+                None => color,
+            };
             let at = |x: f32, y: f32| {
                 let x = if right { r - x } else { x };
                 let y = if bottom { r - y } else { y };
                 bounds.origin + point(px(x), px(y))
             };
             let mut path = PathBuilder::fill();
-            path.move_to(at(0., 0.));
+            // Half-pixel outward bleed avoids subpixel hairline seams along the page edge.
+            path.move_to(at(-0.5, -0.5));
+            path.line_to(at(r, -0.5));
             path.line_to(at(r, 0.));
             // mirrored once, the arc runs the other way
             path.arc_to(
@@ -214,9 +253,10 @@ fn corner(right: bool, bottom: bool, color: gpui::Hsla) -> impl IntoElement {
                 right != bottom,
                 at(0., r),
             );
+            path.line_to(at(-0.5, r));
             path.close();
             if let Ok(path) = path.build() {
-                window.paint_path(path, color);
+                window.paint_path(path, fill);
             }
         },
     )
@@ -231,8 +271,15 @@ fn corner(right: bool, bottom: bool, color: gpui::Hsla) -> impl IntoElement {
 
 impl AppFrame {
     /// The header, page, drawer and mini player.
-    fn main_column(&mut self, width: Pixels, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn main_column(
+        &mut self,
+        width: Pixels,
+        artwork_active: bool,
+        backdrop_sample: Option<BackdropSample>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let colors = cx.colors().clone();
+        let is_dark = cx.theme().is_dark;
         let search_open = Modals::global(cx).read(cx).search_open;
         let fullscreen = self.playing.fullscreen;
         let covered = self.layers.drawer.read(cx).inset();
@@ -245,6 +292,15 @@ impl AppFrame {
             });
         };
 
+        let page_bg = if artwork_active {
+            if is_dark {
+                theme::black(0.24)
+            } else {
+                theme::white(0.45)
+            }
+        } else {
+            colors.bg_primary
+        };
         let page = div()
             .absolute()
             .top_0()
@@ -253,7 +309,7 @@ impl AppFrame {
             .w(width - covered)
             .overflow_hidden()
             .rounded(layout::PAGE_RADIUS)
-            .bg(colors.bg_primary)
+            .bg(page_bg)
             // the queue does not squeeze the page: it keeps its width and is clipped
             .child(
                 div()
@@ -270,10 +326,24 @@ impl AppFrame {
                     )
                     .child(div().relative().size_full().child(self.outlet.clone())),
             )
-            .child(corner(false, false, colors.bg_canvas))
-            .child(corner(true, false, colors.bg_canvas))
-            .child(corner(false, true, colors.bg_canvas))
-            .child(corner(true, true, colors.bg_canvas));
+            .child(corner(false, false, colors.bg_canvas, backdrop_sample.clone()))
+            .child(corner(true, false, colors.bg_canvas, backdrop_sample.clone()))
+            .child(corner(false, true, colors.bg_canvas, backdrop_sample.clone()))
+            .child(corner(true, true, colors.bg_canvas, backdrop_sample))
+            .when(artwork_active, |page| {
+                page.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(layout::PAGE_RADIUS)
+                        .border_1()
+                        .border_color(if is_dark {
+                            theme::white(0.06)
+                        } else {
+                            theme::black(0.06)
+                        }),
+                )
+            });
 
         div()
             .flex()
@@ -328,8 +398,42 @@ impl Render for AppFrame {
         let colors = cx.colors().clone();
         let viewport = window.viewport_size();
         let edge_to_edge = window.is_maximized() || window.is_fullscreen();
+        let outer_radius = if edge_to_edge {
+            px(0.)
+        } else {
+            radius::ITEM
+        };
         let login = *Router::global(cx).read(cx).current() == Route::Login;
+        let is_dark = cx.theme().is_dark;
         let fullscreen = self.playing.fullscreen;
+        let artwork_active = !login && has_artwork_background(cx);
+        // Dark scrim is 0.70 (2x darker than fullscreen's 0.40 scrim).
+        let scrim = if is_dark {
+            theme::black(0.70)
+        } else {
+            theme::white(0.74)
+        };
+        let (artwork_layer, backdrop_sample) = if artwork_active {
+            let url = Player::global(cx)
+                .read(cx)
+                .current_track()
+                .map(|track| track.cover_url().to_owned())
+                .unwrap_or_default();
+            let animate = self.playing.is_playing && !fullscreen;
+            let layer = self.artwork_backdrop.element(
+                &url,
+                animate,
+                outer_radius,
+                |this| &mut this.artwork_backdrop,
+                window,
+                cx,
+            );
+            let sample = self.artwork_backdrop.sample(colors.bg_canvas, scrim);
+            (Some(layer), Some(sample))
+        } else {
+            self.artwork_backdrop.stop(window);
+            (None, None)
+        };
         let slide = self.fullscreen.advance(fullscreen, window);
         // The fullscreen player covers the window, so the native titlebar must not sit above it.
         // While it slides away, bring the titlebar back as soon as the overlay's top edge clears
@@ -407,8 +511,23 @@ impl Render for AppFrame {
                         .h_full()
                         .child(self.sidebar.clone()),
                 )
-                .child(self.main_column(width, cx));
-            root.child(row)
+                .child(self.main_column(width, artwork_active, backdrop_sample, cx));
+            root.when_some(artwork_layer, |root, layer| {
+                root.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .child(layer)
+                        .child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .when(!edge_to_edge, |d| d.rounded(outer_radius))
+                                .bg(scrim),
+                        ),
+                )
+            })
+            .child(row)
                 .child(strip_top)
                 .child(strip_logo)
                 .when(slide > 0., |root| {
