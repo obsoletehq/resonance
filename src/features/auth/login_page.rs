@@ -17,7 +17,7 @@ use crate::{
         YoutubeAuth,
         youtube_sign_in_store::{SignInReason, YoutubeAuthEvent},
     },
-    theme::{self, ActiveTheme as _, font, radius},
+    theme::{self, ActiveTheme as _, radius},
     ui::Button,
 };
 
@@ -90,7 +90,7 @@ impl Render for LoginPage {
             .mb(px(20.))
             .child(
                 div()
-                    .font_family(font::DISPLAY)
+                    .font_family(cx.fonts().display.clone())
                     .text_size(px(24.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .line_height(px(27.6))

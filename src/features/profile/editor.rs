@@ -23,7 +23,7 @@ use crate::{
             file_url, validate_draft,
         },
     },
-    theme::{self, ActiveTheme as _, font, radius, text},
+    theme::{self, ActiveTheme as _, radius, text},
     ui::{
         CoverImage, Spinner, TextInput, TextInputEvent, ToastOptions, ToastVariant, UserAvatar,
         show_toast, tooltip,
@@ -99,7 +99,7 @@ impl Editor {
             apply(&self.avatar, &mut shown.avatar);
         }
         apply(&self.banner, &mut shown.banner);
-        shown.font = name_family(self.font.as_deref());
+        shown.font = name_family(self.font.as_deref(), cx);
     }
 }
 
@@ -623,8 +623,8 @@ impl ProfileModal {
             shown.name.chars().take(12).collect::<String>().into()
         };
         let fonts =
-            std::iter::once((None, font::DISPLAY))
-                .chain(NAME_FONTS.map(|(key, family)| (Some(key), family)))
+            std::iter::once((None, cx.fonts().display.clone()))
+                .chain(NAME_FONTS.map(|(key, family)| (Some(key), SharedString::from(family))))
                 .enumerate()
                 .map(|(ix, (key, family))| {
                     let active = selected.as_deref() == key;

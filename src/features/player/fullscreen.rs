@@ -24,7 +24,7 @@ use crate::{
     player::{Player, PlayerStatus, Repeat},
     shell::uses_native_controls,
     state::Library,
-    theme::{self, Colors, black, radius, white},
+    theme::{self, ActiveTheme as _, Colors, black, radius, white},
     ui::{Notch, NotchAlign, NotchTone, Spinner, sync_layer, use_layer},
     util::ease::cubic_bezier,
 };
@@ -527,7 +527,7 @@ impl Render for FullscreenPlayer {
             .size_full()
             .overflow_hidden()
             .bg(black(1.))
-            .font_family(theme::font::SANS)
+            .font_family(cx.fonts().sans.clone())
             .text_color(white(1.))
             .on_mouse_move(cx.listener(|this, _: &MouseMoveEvent, _, cx| this.wake(cx)))
             .child(div().absolute().inset_0().bg(Colors::dark().bg_primary))

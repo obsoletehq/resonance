@@ -1488,6 +1488,20 @@
       "error_connect": "Could not reach ListenBrainz. Check your connection and try again.",
       "toast_connected": "Connected to ListenBrainz as {user}",
       "toast_token_expired": "ListenBrainz token is no longer valid. Please reconnect in Settings."
+    },
+    "font": {
+      "title": "Font",
+      "description": "UI typeface. Search and install from Google Fonts.",
+      "default_name": "Default",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Search Google Fonts...",
+      "section_installed": "Installed",
+      "section_google": "Google Fonts",
+      "loading": "Loading Google Fonts...",
+      "no_results": "No fonts found.",
+      "catalog_error": "Could not load Google Fonts.",
+      "retry": "Retry",
+      "install_error": "Could not install {family}."
     }
   },
   "toast": {

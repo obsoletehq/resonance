@@ -1300,6 +1300,20 @@
       "error_connect": "ListenBrainz'e ulaşılamadı. Lütfen tekrar dene.",
       "toast_connected": "{user} olarak ListenBrainz'e bağlandı",
       "toast_token_expired": "ListenBrainz belirteci artık geçerli değil. Lütfen Ayarlar'dan yeniden bağlan."
+    },
+    "font": {
+      "title": "Yazı tipi",
+      "description": "Arayüz yazı tipi. Google Fonts'tan arayın ve yükleyin.",
+      "default_name": "Varsayılan",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Google Fonts'ta ara...",
+      "section_installed": "Yüklü",
+      "section_google": "Google Fonts",
+      "loading": "Google Fonts yükleniyor...",
+      "no_results": "Yazı tipi bulunamadı.",
+      "catalog_error": "Google Fonts yüklenemedi.",
+      "retry": "Tekrar dene",
+      "install_error": "{family} yüklenemedi."
     }
   },
   "toast": {

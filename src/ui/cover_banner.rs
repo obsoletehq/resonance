@@ -26,7 +26,7 @@ const SOLID: f32 = 0.55;
 pub fn banner_title(title: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .min_w_0()
-        .font_family(font::DISPLAY_TIGHT)
+        .font_family(cx.fonts().display_tight.clone())
         .font_weight(FontWeight::BOLD)
         .text_size(px(48.))
         .line_height(relative(1.05))

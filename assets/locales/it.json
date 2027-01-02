@@ -1300,6 +1300,20 @@
       "error_connect": "Impossibile raggiungere ListenBrainz. Riprova.",
       "toast_connected": "Connesso a ListenBrainz come {user}",
       "toast_token_expired": "Il token ListenBrainz non è più valido. Riconnettiti dalle Impostazioni."
+    },
+    "font": {
+      "title": "Carattere",
+      "description": "Carattere dell'interfaccia. Cerca e installa da Google Fonts.",
+      "default_name": "Predefinito",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Cerca su Google Fonts...",
+      "section_installed": "Installati",
+      "section_google": "Google Fonts",
+      "loading": "Caricamento di Google Fonts...",
+      "no_results": "Nessun carattere trovato.",
+      "catalog_error": "Impossibile caricare Google Fonts.",
+      "retry": "Riprova",
+      "install_error": "Impossibile installare {family}."
     }
   },
   "toast": {

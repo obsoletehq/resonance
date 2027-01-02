@@ -83,7 +83,7 @@ pub fn mini_profile(
                     div()
                         .truncate()
                         .pb(px(2.))
-                        .font_family(theme::font::DISPLAY)
+                        .font_family(cx.fonts().display.clone())
                         .text_size(px(28.))
                         .line_height(px(32.2))
                         .font_weight(FontWeight::SEMIBOLD)

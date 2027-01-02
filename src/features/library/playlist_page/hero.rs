@@ -18,7 +18,7 @@ use crate::{
     player::Player,
     state::{SavedTracks, Services, profile::Identity},
     storage,
-    theme::{ActiveTheme as _, black, font, text, white},
+    theme::{ActiveTheme as _, black, text, white},
     ui::{
         Button, CoverBanner, CoverCollage, CoverImage, DropdownMenu, HeroMeta, LibraryCover,
         LibraryCoverKind, MenuAlign, MenuItem, PauseIcon, PlayIcon, Spinner, ToastOptions,
@@ -187,7 +187,7 @@ impl PlaylistPage {
                 .h(px(50.))
                 .w(px(520.))
                 .max_w_full()
-                .font_family(font::DISPLAY_TIGHT)
+                .font_family(cx.fonts().display_tight.clone())
                 .font_weight(FontWeight::BOLD)
                 .text_size(px(48.))
                 .line_height(relative(1.05))

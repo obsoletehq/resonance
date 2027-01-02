@@ -101,7 +101,7 @@ impl RenderOnce for FriendsShell {
                                     .truncate()
                                     .text_size(px(22.))
                                     .line_height(px(26.4))
-                                    .font_family(crate::theme::font::DISPLAY)
+                                    .font_family(cx.fonts().display.clone())
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(colors.text_primary)
                                     .child(self.title),

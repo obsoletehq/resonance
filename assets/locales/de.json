@@ -1305,6 +1305,20 @@
       "error_connect": "ListenBrainz ist nicht erreichbar. Bitte erneut versuchen.",
       "toast_connected": "Mit ListenBrainz verbunden als {user}",
       "toast_token_expired": "ListenBrainz-Token ist nicht mehr gültig. Bitte in den Einstellungen neu verbinden."
+    },
+    "font": {
+      "title": "Schriftart",
+      "description": "Schriftart der Oberfläche. Aus Google Fonts suchen und installieren.",
+      "default_name": "Standard",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Google Fonts durchsuchen...",
+      "section_installed": "Installiert",
+      "section_google": "Google Fonts",
+      "loading": "Google Fonts werden geladen...",
+      "no_results": "Keine Schriftarten gefunden.",
+      "catalog_error": "Google Fonts konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "install_error": "{family} konnte nicht installiert werden."
     }
   },
   "toast": {

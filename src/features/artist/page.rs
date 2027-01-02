@@ -38,7 +38,7 @@ use crate::{
         modal_store::{LibraryItemDetail, RemoveLibraryDetail},
         share_store::{ShareKind, SharedItem, open_share},
     },
-    theme::{ActiveTheme as _, font, text},
+    theme::{ActiveTheme as _, text},
     ui::{
         Button, CoverImage, OverlayScrollbar, PauseIcon, PlayIcon, ScrollableRow, StickyHeader,
         hero_subtitle_line,
@@ -362,7 +362,7 @@ impl ArtistPage {
                 div()
                     .min_w_0()
                     .truncate()
-                    .font_family(font::DISPLAY_TIGHT)
+                    .font_family(cx.fonts().display_tight.clone())
                     .font_weight(FontWeight::BOLD)
                     .text_size(px(48.))
                     .line_height(relative(1.05))
@@ -773,7 +773,7 @@ fn card_cover(release: &Release) -> SharedString {
 
 fn section_title(title: SharedString, cx: &gpui::App) -> gpui::Div {
     div()
-        .font_family(font::DISPLAY)
+        .font_family(cx.fonts().display.clone())
         .text_size(px(22.))
         .font_weight(FontWeight::MEDIUM)
         .line_height(relative(1.5))
