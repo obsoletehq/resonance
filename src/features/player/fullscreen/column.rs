@@ -18,7 +18,7 @@ use crate::{
     i18n::t,
     models::Track,
     player::{Player, PlayerStatus, Repeat},
-    theme::{self, black, radius, white},
+    theme::{self, ActiveTheme as _, black, radius, white},
     ui::{CoverImage, ScrollableText, Spinner},
     util::{cover, ease::cubic_bezier, format},
 };
@@ -205,7 +205,7 @@ impl FullscreenPlayer {
                     track.title.clone(),
                 )
                 .no_fade()
-                .font_family(theme::font::DISPLAY)
+                .font_family(cx.fonts().display.clone())
                 .text_size(px(20.))
                 .line_height(px(24.))
                 .font_weight(FontWeight::SEMIBOLD)

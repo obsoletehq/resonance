@@ -162,7 +162,7 @@ impl RenderOnce for UsageOverview {
             .flex_col()
             .px(px(2.))
             .pt(px(4.))
-            .font_family(font::SANS)
+            .font_family(cx.fonts().sans.clone())
             .child(
                 div()
                     .flex()
@@ -176,7 +176,7 @@ impl RenderOnce for UsageOverview {
                             .gap(px(5.))
                             .child(
                                 div()
-                                    .font_family(font::DISPLAY)
+                                    .font_family(cx.fonts().display.clone())
                                     .text_size(px(28.))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .line_height(relative(1.))

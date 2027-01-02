@@ -16,7 +16,7 @@ use super::super::{
 };
 use crate::{
     lyrics::language::is_rtl,
-    theme::{self, white},
+    theme::{white},
     util::blur::Lru,
 };
 
@@ -53,8 +53,8 @@ pub(super) struct Laid {
     pub spans: Vec<Span>,
 }
 
-fn text_run(len: usize, color: Hsla) -> TextRun {
-    let mut face = font(theme::font::DISPLAY);
+fn text_run(len: usize, font_family: &SharedString, color: Hsla) -> TextRun {
+    let mut face = font(font_family.clone());
     face.weight = FontWeight::SEMIBOLD;
     TextRun {
         len,
@@ -66,8 +66,8 @@ fn text_run(len: usize, color: Hsla) -> TextRun {
     }
 }
 
-fn measure(text: &str, window: &mut Window) -> f32 {
-    let run = text_run(text.len(), white(1.));
+fn measure(text: &str, font_family: &SharedString, window: &mut Window) -> f32 {
+    let run = text_run(text.len(), font_family, white(1.));
     f32::from(
         window
             .text_system()
@@ -76,9 +76,14 @@ fn measure(text: &str, window: &mut Window) -> f32 {
     )
 }
 
-pub(super) fn lay_out(model: &Model, width: f32, window: &mut Window) -> Laid {
+pub(super) fn lay_out(
+    model: &Model,
+    width: f32,
+    font_family: &SharedString,
+    window: &mut Window,
+) -> Laid {
     let column = (width - SIDE * 2.).max(1.);
-    let space = measure(" ", window);
+    let space = measure(" ", font_family, window);
     let mut laid = Laid::default();
     let mut top = TOP_INSET;
     for line in &model.lines {
@@ -89,7 +94,7 @@ pub(super) fn lay_out(model: &Model, width: f32, window: &mut Window) -> Laid {
                 parts.push((index, String::new(), space, 0., space, true));
                 continue;
             }
-            let width = measure(&token.text, window);
+            let width = measure(&token.text, font_family, window);
             if width <= column {
                 parts.push((index, token.text.clone(), width, 0., width, false));
                 continue;
@@ -97,7 +102,7 @@ pub(super) fn lay_out(model: &Model, width: f32, window: &mut Window) -> Laid {
             let mut offset = 0.;
             for ch in token.text.chars() {
                 let text = ch.to_string();
-                let advance = measure(&text, window);
+                let advance = measure(&text, font_family, window);
                 parts.push((index, text, advance, offset, width, false));
                 offset += advance;
             }
@@ -262,6 +267,7 @@ pub(super) fn draws(
 
 fn paint_text(
     text: &SharedString,
+    font_family: &SharedString,
     at: Point<Pixels>,
     alpha: f32,
     window: &mut Window,
@@ -269,14 +275,14 @@ fn paint_text(
 ) {
     // fog changes alpha gradually; a hundred steps are indistinguishable and keep the cache warm
     let alpha = (alpha * 100.).round() / 100.;
-    static SHAPED: LazyLock<Mutex<Lru<(SharedString, u32), ShapedLine>>> =
+    static SHAPED: LazyLock<Mutex<Lru<(SharedString, SharedString, u32), ShapedLine>>> =
         LazyLock::new(|| Mutex::new(Lru::new(512)));
-    let key = (text.clone(), alpha.to_bits());
+    let key = (font_family.clone(), text.clone(), alpha.to_bits());
     let cached = SHAPED.lock().get(&key);
     let line = match cached {
         Some(line) => line,
         None => {
-            let run = text_run(text.len(), white(alpha));
+            let run = text_run(text.len(), font_family, white(alpha));
             let line = window
                 .text_system()
                 .shape_line(text.clone(), px(SIZE), &[run], None);
@@ -312,7 +318,13 @@ fn paint_note(bounds: Bounds<Pixels>, color: Hsla, window: &mut Window, cx: &mut
 }
 
 impl Draw {
-    pub(super) fn paint(&self, origin: Point<Pixels>, window: &mut Window, cx: &mut App) {
+    pub(super) fn paint(
+        &self,
+        origin: Point<Pixels>,
+        font_family: &SharedString,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         let (ox, oy) = (f32::from(origin.x), f32::from(origin.y));
         match self {
             Self::Word {
@@ -324,7 +336,7 @@ impl Draw {
                 lit,
             } => {
                 let at = point(px(ox + x), px(oy + y));
-                paint_text(text, at, *alpha, window, cx);
+                paint_text(text, font_family, at, *alpha, window, cx);
                 let Some((highlight, left, token_width, rtl)) = lit else {
                     return;
                 };
@@ -348,7 +360,7 @@ impl Draw {
                     }
                     let mask = clip(ox + start, oy + y - 8., end - start, LINE_HEIGHT + 16.);
                     window.with_content_mask(Some(ContentMask { bounds: mask }), |window| {
-                        paint_text(text, at, highlight.opacity * share, window, cx)
+                        paint_text(text, font_family, at, highlight.opacity * share, window, cx)
                     });
                 }
             }

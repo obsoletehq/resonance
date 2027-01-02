@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 
 use crate::{
     storage,
-    theme::{Theme, ThemeMode},
+    theme::{Fonts, Theme, ThemeMode},
 };
 
 const THEME_KEY: &str = "theme";
@@ -114,7 +114,9 @@ pub mod chosen_lyrics;
 pub mod connectivity_store;
 pub mod discord_link_store;
 pub mod discord_settings_store;
+pub mod font_store;
 pub mod friends_store;
+pub mod google_fonts;
 pub mod hidden_store;
 pub mod history;
 pub mod import_match;
@@ -153,6 +155,7 @@ pub use self::{
     connectivity_store::{ConnectionIssue, Connectivity},
     discord_link_store::DiscordLink,
     discord_settings_store::DiscordSettings,
+    font_store::FontPrefs,
     friends_store::Friends,
     hidden_store::{HiddenItem, HiddenKind},
     history::{History, HistoryItem},
@@ -172,7 +175,7 @@ pub use self::{
     profile::Profile,
     saved_tracks_store::SavedTracks,
     search_history_store::{SearchHistory, SearchHistoryItem},
-    services::{MusicService, Services, is_liked, liked_songs},
+    services::{MusicService, Services, has_liked_station_seed, is_liked, liked_count, liked_songs},
     share_store::Share,
     shortcuts_store::Shortcuts,
     sidebar_prefs_store::SidebarPrefs,
@@ -191,6 +194,10 @@ pub fn stored_theme_mode() -> ThemeMode {
 pub fn init(cx: &mut App) {
     let accent = install(Accent::load(), cx);
     cx.observe(&accent, |_, cx| apply_theme(cx.window_appearance(), cx))
+        .detach();
+    let fonts = install(FontPrefs::load(), cx);
+    fonts.update(cx, |fonts, cx| fonts.load_active_on_startup(cx));
+    cx.observe(&fonts, |_, cx| apply_theme(cx.window_appearance(), cx))
         .detach();
     apply_theme(cx.window_appearance(), cx);
 
@@ -239,6 +246,12 @@ pub fn apply_theme(appearance: WindowAppearance, cx: &mut App) {
     if let Some(accent) = cx.try_global::<Handle<Accent>>() {
         let accent = accent.0.read(cx).accent().to_owned();
         theme.colors = accented(theme.colors, &accent, theme.is_dark);
+    }
+    if let Some(fonts) = cx.try_global::<Handle<FontPrefs>>() {
+        theme.fonts = match fonts.0.read(cx).active() {
+            Some(family) => Fonts::custom(family.to_owned()),
+            None => Fonts::default(),
+        };
     }
     cx.set_global(theme);
     cx.refresh_windows();

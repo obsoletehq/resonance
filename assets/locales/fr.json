@@ -634,6 +634,7 @@
     "min": "min",
     "sec": "s",
     "empty_title": "Cette playlist est vide",
+    "station_empty": "Aucun titre lisible trouvé pour cette station",
     "empty_subtitle": "Recherche des titres à ajouter",
     "likes_empty": "Aucun titre aimé pour l'instant",
     "likes_load_failed": "Impossible de charger tes titres aimés",
@@ -1435,6 +1436,20 @@
       "error_connect": "Impossible de joindre ListenBrainz. Veuillez réessayer.",
       "toast_connected": "Connecté à ListenBrainz en tant que {user}",
       "toast_token_expired": "Le jeton ListenBrainz n'est plus valide. Veuillez vous reconnecter dans les paramètres."
+    },
+    "font": {
+      "title": "Police",
+      "description": "Police de l'interface. Recherchez et installez depuis Google Fonts.",
+      "default_name": "Par défaut",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Rechercher sur Google Fonts...",
+      "section_installed": "Installées",
+      "section_google": "Google Fonts",
+      "loading": "Chargement de Google Fonts...",
+      "no_results": "Aucune police trouvée.",
+      "catalog_error": "Impossible de charger Google Fonts.",
+      "retry": "Réessayer",
+      "install_error": "Impossible d'installer {family}."
     }
   },
   "toast": {

@@ -518,6 +518,7 @@
     "min": "min",
     "sec": "s",
     "empty_title": "Ta playlista jest pusta",
+    "station_empty": "Nie znaleziono utworów do odtworzenia dla tej stacji",
     "empty_subtitle": "Wyszukaj utwory, aby je dodać"
   },
   "search": {
@@ -1311,6 +1312,20 @@
       "error_connect": "Nie udało się połączyć z ListenBrainz. Spróbuj ponownie.",
       "toast_connected": "Połączono z ListenBrainz jako {user}",
       "toast_token_expired": "Token ListenBrainz wygasł. Połącz się ponownie w Ustawieniach."
+    },
+    "font": {
+      "title": "Czcionka",
+      "description": "Krój pisma interfejsu. Wyszukuj i instaluj z Google Fonts.",
+      "default_name": "Domyślna",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Szukaj w Google Fonts...",
+      "section_installed": "Zainstalowane",
+      "section_google": "Google Fonts",
+      "loading": "Ładowanie Google Fonts...",
+      "no_results": "Nie znaleziono czcionek.",
+      "catalog_error": "Nie udało się załadować Google Fonts.",
+      "retry": "Ponów",
+      "install_error": "Nie udało się zainstalować {family}."
     }
   },
   "toast": {

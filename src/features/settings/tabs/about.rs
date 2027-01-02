@@ -130,7 +130,7 @@ impl Render for AboutTab {
                     .child(brand_mark(colors.text_primary).w(px(43.7)).h(px(30.4)))
                     .child(
                         div()
-                            .font_family(theme::font::DISPLAY)
+                            .font_family(cx.fonts().display.clone())
                             .text_size(px(22.))
                             .line_height(px(22.))
                             .font_weight(FontWeight::BOLD)

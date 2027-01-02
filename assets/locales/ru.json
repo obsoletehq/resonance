@@ -710,6 +710,7 @@
     "min": "мин",
     "sec": "сек",
     "empty_title": "Этот плейлист пуст",
+    "station_empty": "Не найдено треков для запуска этой станции",
     "empty_subtitle": "Найдите песни, чтобы добавить их",
     "likes_empty": "Пока нет понравившихся треков",
     "likes_load_failed": "Не удалось загрузить любимые песни",
@@ -1534,6 +1535,20 @@
       "error_connect": "Не удалось связаться с ListenBrainz. Попробуйте ещё раз.",
       "toast_connected": "Подключено к ListenBrainz как {user}",
       "toast_token_expired": "Токен ListenBrainz больше недействителен. Подключите аккаунт заново в настройках."
+    },
+    "font": {
+      "title": "Шрифт",
+      "description": "Шрифт интерфейса. Поиск и установка из Google Fonts.",
+      "default_name": "По умолчанию",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Поиск в Google Fonts...",
+      "section_installed": "Установленные",
+      "section_google": "Google Fonts",
+      "loading": "Загрузка Google Fonts...",
+      "no_results": "Шрифты не найдены.",
+      "catalog_error": "Не удалось загрузить Google Fonts.",
+      "retry": "Повторить",
+      "install_error": "Не удалось установить {family}."
     }
   },
   "toast": {

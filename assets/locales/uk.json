@@ -703,6 +703,7 @@
     "min": "хв",
     "sec": "сек",
     "empty_title": "Цей плейліст порожній",
+    "station_empty": "Не знайдено треків для запуску цієї станції",
     "empty_subtitle": "Знайдіть пісні, щоб додати їх",
     "likes_empty": "Поки немає вподобаних треків",
     "likes_load_failed": "Не вдалося завантажити улюблені пісні",
@@ -1527,6 +1528,20 @@
       "error_connect": "Не вдалося зв'язатися з ListenBrainz. Спробуйте ще раз.",
       "toast_connected": "Підключено до ListenBrainz як {user}",
       "toast_token_expired": "Токен ListenBrainz більше недійсний. Підключіть обліковий запис знову в налаштуваннях."
+    },
+    "font": {
+      "title": "Шрифт",
+      "description": "Шрифт інтерфейсу. Пошук і встановлення з Google Fonts.",
+      "default_name": "За замовчуванням",
+      "default_hint": "Resonance Sans",
+      "search_placeholder": "Пошук у Google Fonts...",
+      "section_installed": "Встановлені",
+      "section_google": "Google Fonts",
+      "loading": "Завантаження Google Fonts...",
+      "no_results": "Шрифти не знайдено.",
+      "catalog_error": "Не вдалося завантажити Google Fonts.",
+      "retry": "Повторити",
+      "install_error": "Не вдалося встановити {family}."
     }
   },
   "toast": {

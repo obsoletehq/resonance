@@ -15,10 +15,10 @@ use crate::{
         lyrics::batch_button,
     },
     i18n::{t, t_with},
-    player::Player,
+    player::{Player, radio::has_station_seed},
     state::{SavedTracks, Services, profile::Identity},
     storage,
-    theme::{ActiveTheme as _, black, font, text, white},
+    theme::{ActiveTheme as _, black, text, white},
     ui::{
         Button, CoverBanner, CoverCollage, CoverImage, DropdownMenu, HeroMeta, LibraryCover,
         LibraryCoverKind, MenuAlign, MenuItem, PauseIcon, PlayIcon, Spinner, ToastOptions,
@@ -185,7 +185,7 @@ impl PlaylistPage {
                 .h(px(50.))
                 .w(px(520.))
                 .max_w_full()
-                .font_family(font::DISPLAY_TIGHT)
+                .font_family(cx.fonts().display_tight.clone())
                 .font_weight(FontWeight::BOLD)
                 .text_size(px(48.))
                 .line_height(relative(1.05))
@@ -395,6 +395,17 @@ impl PlaylistPage {
             .disabled(empty)
             .tooltip(t("common.shuffle"))
             .on_click(cx.listener(|this, _, _, cx| this.shuffle_play(cx)));
+        let radio = glass_square("playlist-radio", "icons/lu/lu-radio.svg", cx)
+            .icon_size(px(18.))
+            .disabled(!has_station_seed(&self.sorted))
+            .tooltip(t("common.start_radio"))
+            .on_click(cx.listener(|this, _, _, cx| {
+                let id = this.id.to_string();
+                let tracks = this.sorted.as_ref().clone();
+                Player::global(cx).update(cx, |p, cx| {
+                    p.start_playlist_station(id, None, tracks, cx);
+                });
+            }));
         let count = (!self.query.is_empty()).then(|| {
             t_with(
                 "track_search.count",
@@ -447,6 +458,7 @@ impl PlaylistPage {
             .meta(self.meta(cx))
             .action(play)
             .action(shuffle)
+            .action(radio)
             .trailing(search)
             .trailing(queue)
             .trailing(recognize)

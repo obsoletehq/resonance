@@ -12,7 +12,7 @@ use super::text::counted;
 use crate::{
     i18n::t,
     state::{LocalTracks, local::LOCAL_AUDIO_EXTENSIONS},
-    theme::{self, font},
+    theme::{self, ActiveTheme as _},
     ui::{LibraryCover, LibraryCoverKind, ToastOptions, ToastVariant, show_toast},
 };
 
@@ -89,7 +89,8 @@ impl Render for LocalDropZone {
             )
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| this.drop_paths(paths, cx)))
             .when(cx.has_active_drag(), |zone| {
-                zone.child(ring()).child(message(self.file_count))
+                zone.child(ring())
+                    .child(message(self.file_count, cx.fonts().display.clone()))
             });
         deferred(anchored().position(point(px(0.), px(0.))).child(zone)).with_priority(9999)
     }
@@ -142,7 +143,7 @@ fn stack(file_count: usize) -> impl IntoElement {
         )
 }
 
-fn message(file_count: usize) -> impl IntoElement {
+fn message(file_count: usize, display_font: gpui::SharedString) -> impl IntoElement {
     div()
         .flex()
         .flex_col()
@@ -157,7 +158,7 @@ fn message(file_count: usize) -> impl IntoElement {
                 .gap(px(6.))
                 .child(
                     div()
-                        .font_family(font::DISPLAY)
+                        .font_family(display_font)
                         .text_size(px(22.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(theme::white(1.))

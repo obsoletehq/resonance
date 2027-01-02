@@ -15,7 +15,7 @@ use crate::{
     player::Player,
     state::{Modal, Modals},
     storage,
-    theme::{self, ActiveTheme as _, font, radius},
+    theme::{self, ActiveTheme as _, radius},
     ui::{Button, Spinner},
 };
 
@@ -214,11 +214,16 @@ impl Render for MyWaveHero {
         let pause = starting || wave::playing(player.read(cx).state());
         let (line1, line2) = title_lines();
 
+        let wave_font = cx.fonts().wave.clone();
+        let is_custom_wave = wave_font.as_ref() != theme::font::WAVE;
         let title = div()
             .flex()
             .flex_col()
             .items_start()
-            .font_family(font::WAVE)
+            .font_family(wave_font)
+            .when(is_custom_wave, |title| {
+                title.font_weight(gpui::FontWeight::BOLD)
+            })
             .child(
                 div()
                     .text_size(px(50.))

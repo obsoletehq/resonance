@@ -338,7 +338,7 @@ impl ToastLayer {
             .max_w(px(520.).min(window.viewport_size().width - px(32.)))
             .rounded(radius::ITEM)
             .bg(colors.bg_elevated)
-            .font_family(theme::font::SANS)
+            .font_family(cx.fonts().sans.clone())
             .text_size(theme::text::BODY)
             .line_height(px(16.25))
             .opacity(card.opacity.position.clamp(0., 1.));

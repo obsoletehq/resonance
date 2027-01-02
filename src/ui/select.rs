@@ -375,7 +375,7 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
                 .border_1()
                 .border_color(colors.border_primary)
                 .bg(colors.bg_primary)
-                .font_family(theme::font::SANS)
+                .font_family(cx.fonts().sans.clone())
                 .text_size(theme::text::BODY)
                 .on_mouse_down_out(move |event, window, cx| {
                     if !trigger_bounds.contains(&event.position) {

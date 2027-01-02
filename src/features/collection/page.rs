@@ -20,7 +20,7 @@ use crate::{
     i18n::t,
     innertube::{self, catalog},
     models::{CollectionDetails, Track, TrackArtist},
-    player::{Player, PlayerStatus},
+    player::{Player, PlayerStatus, radio::has_station_seed},
     router::{self, CollectionKind, Preview, Route, Router},
     runtime,
     soundcloud::account::is_soundcloud_id,
@@ -807,7 +807,27 @@ impl CollectionPage {
             .title(banner_title(title, cx))
             .meta(meta)
             .action(play)
-            .action(shuffle)
+            .action(shuffle);
+        if self.kind == CollectionKind::Playlist {
+            let can_radio = if self.is_daily_mix() || is_soundcloud_id(&self.id) {
+                has_station_seed(&self.tracks)
+            } else {
+                !empty
+            };
+            let radio = glass_action("collection-radio", "icons/lu/lu-radio.svg", 18., cx)
+                .disabled(!can_radio)
+                .tooltip(t("common.start_radio"))
+                .on_click(cx.listener(|page, _, _, cx| {
+                    let playlist_id = page.id.to_string();
+                    let remote_id = (!page.is_daily_mix()).then(|| playlist_id.clone());
+                    let tracks = page.tracks.clone();
+                    Player::global(cx).update(cx, |p, cx| {
+                        p.start_playlist_station(playlist_id, remote_id, tracks, cx);
+                    });
+                }));
+            banner = banner.action(radio);
+        }
+        banner = banner
             .trailing(search)
             .trailing(queue)
             .trailing(sort);

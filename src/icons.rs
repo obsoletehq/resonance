@@ -192,6 +192,7 @@ pub fn semantic_slug(path: &str) -> Option<&'static str> {
         "icons/mingcute/refresh1-line.svg" | "icons/mingcute/refresh2-line.svg" => "refresh",
         "icons/mingcute/share-forward-line.svg" => "share",
         "icons/mingcute/share-forward-fill.svg" => "share-fill",
+        "icons/mingcute/download2-line.svg" => "download",
         "icons/mingcute/link-line.svg" => "link",
         "icons/lu/lu-arrow-up-narrow-wide.svg" => "sort",
         "icons/mingcute/more1-fill.svg" => "more-horizontal",

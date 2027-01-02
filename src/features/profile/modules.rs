@@ -21,7 +21,7 @@ use crate::{
     player::{Player, PlayerStatus},
     router::{self, CollectionKind, Preview, Route},
     state::{library::SavedItem, profile::ProfileRange},
-    theme::{self, ActiveTheme as _, font, radius, text},
+    theme::{self, ActiveTheme as _, radius, text},
     ui::{CoverImage, ScrollableText, tooltip},
     util::cover,
 };
@@ -63,7 +63,7 @@ pub(super) fn heading(
     let color = cx.colors().text_primary.opacity(0.8);
     let big = move || {
         div()
-            .font_family(font::DISPLAY)
+            .font_family(cx.fonts().display.clone())
             .text_size(px(20.))
             .line_height(px(28.))
             .font_weight(FontWeight::SEMIBOLD)
